@@ -9,7 +9,7 @@ import type { Core } from '@go-automation/go-common';
 import type { SendExtendTtlConfig, ShipmentRow } from '../types/index.js';
 
 /** Path del file di configurazione spedito con lo script. */
-export const CONFIG_PATH: string = path.join(import.meta.dirname, '..', '..', 'configs', 'config.json');
+const CONFIG_PATH: string = path.join(import.meta.dirname, '..', '..', 'configs', 'config.json');
 
 /** La forma di `configs/config.json`. */
 interface ShippedConfig {
