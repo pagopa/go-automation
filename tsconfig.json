@@ -124,6 +124,9 @@
       "path": "./scripts/send/send-download-safestorage-attachments"
     },
     {
+      "path": "./scripts/send/send-extend-ttl"
+    },
+    {
       "path": "./scripts/send/send-fetch-timeline-from-iun"
     },
     {

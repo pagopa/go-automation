@@ -1,0 +1,49 @@
+import type { Core } from '@go-automation/go-common';
+
+/**
+ * Script configuration interface
+ * Represents all validated configuration parameters
+ */
+export interface SendExtendTtlConfig {
+  /** File holding the request ids, one per line or as the first CSV column. */
+  readonly inputFile: string;
+
+  /** Profile of the core account, which is the only one that owns the table. */
+  readonly awsProfile: string;
+
+  /** AWS region holding the table. */
+  readonly awsRegion: string;
+
+  /** Selection window override; when absent it is computed from today. */
+  readonly expiresDays: number | undefined;
+
+  /** Whether the TTLs are written; off unless asked for. */
+  readonly extend: boolean;
+
+  /** Days each extension adds to the TTL already on the row. */
+  readonly extensionDays: number;
+
+  /** Whether the confirmation covering every write is skipped. */
+  readonly yes: boolean;
+
+  /** Report file name. */
+  readonly outputFile: string | undefined;
+
+  /** Report format. */
+  readonly outputFormat: Core.GOExportFormat;
+
+  /** Table holding the shipment addresses. */
+  readonly tableName: string;
+
+  /** Partition key attribute of that table. */
+  readonly tablePartitionKey: string;
+
+  /** Sort key attribute of that table. */
+  readonly tableSortKey: string;
+
+  /** Attribute DynamoDB expires the item on. */
+  readonly tableTtlAttribute: string;
+
+  /** Profile-name fragment marking the account that owns the table. */
+  readonly accountsCore: string;
+}

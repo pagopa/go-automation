@@ -1,0 +1,159 @@
+/**
+ * Rendering, export and exit code.
+ *
+ * A shipment that is not due is not a failure: it is the answer the check was
+ * asked for. What fails the run is not being able to answer — a read that was
+ * refused, a request id the table does not hold — and, once writing, a row
+ * that did not get written.
+ */
+
+import { Core } from '@go-automation/go-common';
+
+import { ttlAsIso } from './expiryWindow.js';
+import type { ExtendOutcome, ShipmentTtl, TtlStatus } from '../types/index.js';
+
+/** Statuses that mean the run could not answer. */
+const BLOCKING: ReadonlyArray<TtlStatus> = ['not-found', 'failed'];
+
+/** How many request ids are listed before the report file takes over. */
+const SAMPLE_SIZE = 10;
+
+/** Counts the outcomes carrying a given status. */
+function count(outcomes: ReadonlyArray<ShipmentTtl>, status: TtlStatus): number {
+  return outcomes.filter((outcome) => outcome.status === status).length;
+}
+
+/**
+ * Prints what the check found, grouped by verdict.
+ *
+ * @param script - The GOScript instance
+ * @param outcomes - One outcome per request id
+ */
+export function renderCheck(script: Core.GOScript, outcomes: ReadonlyArray<ShipmentTtl>): void {
+  script.logger.section('TTL check');
+
+  for (const status of ['failed', 'not-found', 'expired', 'to-extend', 'not-due'] as const) {
+    const matching = outcomes.filter((outcome) => outcome.status === status);
+    if (matching.length === 0) continue;
+
+    const line = `${status}: ${String(matching.length)} request id(s)`;
+    if (BLOCKING.includes(status)) script.logger.error(line);
+    else if (status === 'expired') script.logger.warning(line);
+    else script.logger.info(line);
+
+    for (const outcome of matching.slice(0, SAMPLE_SIZE)) {
+      script.logger.text(`    ${outcome.requestId}: ${outcome.detail}`);
+    }
+    if (matching.length > SAMPLE_SIZE) {
+      script.logger.text(`    … ${String(matching.length - SAMPLE_SIZE)} more, in the report`);
+    }
+  }
+}
+
+/**
+ * Prints the tally, including the window that selected it.
+ *
+ * @param script - The GOScript instance
+ * @param outcomes - One outcome per request id
+ * @param windowDays - The selection window used
+ * @param duplicates - Repeats dropped from the input
+ */
+export function renderSummary(
+  script: Core.GOScript,
+  outcomes: ReadonlyArray<ShipmentTtl>,
+  windowDays: number,
+  duplicates: number,
+): void {
+  script.logger.section('Summary');
+  script.logger.info(
+    `${String(outcomes.length)} request id(s) against a ${String(windowDays)}-day window: ` +
+      `${String(count(outcomes, 'to-extend'))} to extend, ${String(count(outcomes, 'not-due'))} not due, ` +
+      `${String(count(outcomes, 'expired'))} already expired, ` +
+      `${String(count(outcomes, 'not-found') + count(outcomes, 'failed'))} needing attention`,
+  );
+
+  if (duplicates > 0) {
+    // Worth saying rather than silently collapsing: each repeat would have
+    // been a second extension on the same shipment.
+    script.logger.warning(`${String(duplicates)} duplicate line(s) in the input were dropped`);
+  }
+}
+
+/**
+ * Prints what the writes did.
+ *
+ * @param script - The GOScript instance
+ * @param outcomes - One outcome per written row
+ */
+export function renderWrites(script: Core.GOScript, outcomes: ReadonlyArray<ExtendOutcome>): void {
+  script.logger.section('Write results');
+
+  const extended = outcomes.filter((outcome) => outcome.status === 'extended');
+  script.logger.success(`${String(extended.length)} row(s) extended`);
+
+  for (const outcome of outcomes.filter((entry) => entry.status !== 'extended')) {
+    script.logger.error(
+      `${outcome.requestId} / ${outcome.addressType}: ${outcome.status} — ${outcome.detail ?? 'no detail'}`,
+    );
+  }
+}
+
+/**
+ * Writes the report, which is the only place every request id appears.
+ *
+ * @param script - The GOScript instance
+ * @param outputFile - File name, or undefined to write nothing
+ * @param format - Export format
+ * @param outcomes - One outcome per request id
+ * @param writes - What the writes did, when there were any
+ */
+export async function exportReport(
+  script: Core.GOScript,
+  outputFile: string | undefined,
+  format: Core.GOExportFormat,
+  outcomes: ReadonlyArray<ShipmentTtl>,
+  writes: ReadonlyArray<ExtendOutcome>,
+): Promise<void> {
+  if (outputFile === undefined || outcomes.length === 0) return;
+
+  const written = new Map(writes.map((write) => [`${write.requestId}\u0000${write.addressType}`, write]));
+
+  const rows: ReadonlyArray<Record<string, unknown>> = outcomes.map((outcome) => ({
+    requestId: outcome.requestId,
+    status: outcome.status,
+    detail: outcome.detail,
+    daysRemaining: outcome.daysRemaining,
+    earliestTtl: outcome.earliestTtl,
+    earliestTtlIso: outcome.earliestTtl === undefined ? undefined : ttlAsIso(outcome.earliestTtl),
+    rows: outcome.rows.map((row) => ({
+      addressType: row.addressType,
+      ttl: row.ttl,
+      ttlIso: ttlAsIso(row.ttl),
+      ...Core.omitUndefined({ write: written.get(`${row.requestId}\u0000${row.addressType}`)?.status }),
+    })),
+  }));
+
+  const outputPath = script.paths.resolvePath(outputFile, Core.GOPathType.OUTPUT);
+  await Core.createRowListExporter<Record<string, unknown>>({ outputPath, format }).export(rows);
+  script.logger.success(`Report written to: ${outputPath}`);
+}
+
+/**
+ * Whether the check could not answer for some request id.
+ *
+ * @param outcomes - One outcome per request id
+ * @returns Whether any outcome is blocking
+ */
+export function hasBlocking(outcomes: ReadonlyArray<ShipmentTtl>): boolean {
+  return outcomes.some((outcome) => BLOCKING.includes(outcome.status));
+}
+
+/**
+ * Whether any planned write did not land.
+ *
+ * @param writes - What the writes did
+ * @returns Whether anything was refused or had moved
+ */
+export function hasFailedWrites(writes: ReadonlyArray<ExtendOutcome>): boolean {
+  return writes.some((write) => write.status !== 'extended');
+}

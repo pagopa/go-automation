@@ -1,0 +1,98 @@
+/**
+ * Test del cancello davanti alle scritture.
+ *
+ * La conferma viene chiesta **anche** sotto `--dry-run`, con un testo diverso,
+ * e nomina il profilo: questo e' l'unico script del gruppo il cui lavoro vero
+ * sta in produzione, quindi "su quale account sto scrivendo" non e' una cosa
+ * da ricostruire dallo scrollback.
+ */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { runExtend } from '../libs/runExtend.js';
+import type { ShipmentTtl, TtlStatus } from '../types/index.js';
+
+import { fakeScript, makeConfig, makeRow, makeShape } from './fixtures.js';
+
+/** Un esito di check. */
+function outcome(status: TtlStatus): ShipmentTtl {
+  return {
+    requestId: 'REQ_1',
+    status,
+    earliestTtl: 1_000_000,
+    daysRemaining: 10,
+    rows: [makeRow('AR_ADDRESS', 1_000_000), makeRow('RECEIVER_ADDRESS', 1_000_000)],
+    detail: '',
+  };
+}
+
+describe('runExtend with nothing in the window', () => {
+  it('says so and never asks', async () => {
+    const { script, questions, logs } = fakeScript(undefined, { confirm: true });
+
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('not-due')]);
+
+    assert.deepEqual([...(written ?? [])], []);
+    assert.deepEqual(questions, []);
+    assert.ok(logs.lines.some((line) => line.includes('Nothing to extend')));
+  });
+});
+
+describe('runExtend confirmation', () => {
+  it('writes nothing when the operator says no', async () => {
+    const { script, questions } = fakeScript(undefined, { confirm: false });
+
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.equal(written, undefined);
+    assert.equal(questions.length, 1);
+  });
+
+  it('treats a cancelled prompt as a refusal, not as a yes', async () => {
+    const { script } = fakeScript(undefined, { confirm: undefined });
+
+    assert.equal(await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]), undefined);
+  });
+
+  it('names the table, the row count and the profile being written to', async () => {
+    const { script, questions } = fakeScript(undefined, { confirm: false });
+
+    await runExtend(script, makeConfig({ extend: true, awsProfile: 'send-core-prod' }), makeShape(), [
+      outcome('to-extend'),
+    ]);
+
+    assert.match(questions[0] ?? '', /^WRITE 2 row\(s\) of pn-PaperAddress on send-core-prod, adding 365 day\(s\)/);
+  });
+
+  it('does not ask when --yes was given', async () => {
+    const { script, questions } = fakeScript(undefined, { confirm: false, isDryRun: true });
+
+    await runExtend(script, makeConfig({ extend: true, yes: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.deepEqual(questions, []);
+  });
+});
+
+describe('runExtend under --dry-run', () => {
+  it('asks before withholding the write, with wording that says nothing happens', async () => {
+    const { script, questions, logs } = fakeScript(undefined, { confirm: true, isDryRun: true });
+
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.match(questions[0] ?? '', /^Dry run — nothing will be written/);
+    assert.deepEqual([...(written ?? [])], []);
+    assert.ok(logs.warnings.some((line) => line.includes('no UpdateItem call was made')));
+  });
+});
+
+describe('runExtend plan rendering', () => {
+  it('shows each row moving from one instant to another', async () => {
+    const { script, logs } = fakeScript(undefined, { confirm: false });
+
+    await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.ok(logs.lines.some((line) => line.includes('AR_ADDRESS') && line.includes('→')));
+    assert.ok(logs.warnings.some((line) => line.includes('2 row(s) across 1 shipment(s)')));
+  });
+});
