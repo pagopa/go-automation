@@ -79,6 +79,24 @@ export const scriptParameters: ReadonlyArray<Core.GOConfigParameterOptions> = [
     validator: Core.positiveIntegerValidator('--extension-days'),
   },
   {
+    name: 'strict.not.found',
+    type: Core.GOConfigParameterType.BOOL,
+    description:
+      'Treat a request id the table does not hold as a failure. Off by default: a CSV straight from the task carries a header row, which answers not-found and is not a problem',
+    required: false,
+    defaultValue: false,
+    aliases: ['snf'],
+  },
+  {
+    name: 'force.unconditional',
+    type: Core.GOConfigParameterType.BOOL,
+    description:
+      'Write the new TTL without conditioning it on the one that was read. Removes the only protection against running the extension twice on the same shipment',
+    required: false,
+    defaultValue: false,
+    aliases: ['fu'],
+  },
+  {
     name: 'yes',
     type: Core.GOConfigParameterType.BOOL,
     description: 'Skip the confirmation that covers every planned write',

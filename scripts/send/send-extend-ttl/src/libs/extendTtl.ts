@@ -50,6 +50,7 @@ export function planWrites(outcomes: ReadonlyArray<ShipmentTtl>, days: number): 
  * @param service - DynamoDB service bound to the core account
  * @param shape - Table and attribute names
  * @param writes - The rows to touch
+ * @param unconditional - Write without comparing against the TTL that was read
  * @returns What happened to each row
  */
 export async function extendTtls(
@@ -57,6 +58,7 @@ export async function extendTtls(
   service: AWS.AWSDynamoDBService,
   shape: TableShape,
   writes: ReadonlyArray<PlannedWrite>,
+  unconditional = false,
 ): Promise<ReadonlyArray<ExtendOutcome>> {
   const outcomes: ExtendOutcome[] = [];
 
@@ -67,13 +69,7 @@ export async function extendTtls(
     };
 
     try {
-      const written = await service.updateItemIfUnchanged(
-        shape.tableName,
-        key,
-        shape.ttlAttribute,
-        write.row.ttl,
-        write.to,
-      );
+      const written = await writeOne(service, shape, key, write, unconditional);
 
       outcomes.push({
         requestId: write.row.requestId,
@@ -103,4 +99,42 @@ export async function extendTtls(
   }
 
   return outcomes;
+}
+
+/**
+ * Writes one row, with or without the compare-and-set.
+ *
+ * The condition is what makes a second run a reported refusal instead of a
+ * second year added on top of the first, so it is the default and taking it
+ * off is a deliberate `--force-unconditional`. There are rows it cannot cover
+ * — one whose TTL moved for an unrelated reason between the check and the
+ * write — and that judgement belongs to the operator.
+ *
+ * @param service - DynamoDB service bound to the core account
+ * @param shape - Table and attribute names
+ * @param key - Full item key
+ * @param write - The row and the value to set
+ * @param unconditional - Write without comparing against the TTL that was read
+ * @returns Whether the write happened
+ */
+async function writeOne(
+  service: AWS.AWSDynamoDBService,
+  shape: TableShape,
+  key: Record<string, unknown>,
+  write: PlannedWrite,
+  unconditional: boolean,
+): Promise<boolean> {
+  if (!unconditional) {
+    return await service.updateItemIfUnchanged(shape.tableName, key, shape.ttlAttribute, write.row.ttl, write.to);
+  }
+
+  await service.updateItem(
+    shape.tableName,
+    key,
+    'SET #a = :updated',
+    { ':updated': write.to },
+    { '#a': shape.ttlAttribute },
+  );
+
+  return true;
 }

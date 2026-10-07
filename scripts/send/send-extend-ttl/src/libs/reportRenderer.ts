@@ -13,7 +13,10 @@ import { ttlAsIso } from './expiryWindow.js';
 import type { ExtendOutcome, ShipmentTtl, TtlStatus } from '../types/index.js';
 
 /** Statuses that mean the run could not answer. */
-const BLOCKING: ReadonlyArray<TtlStatus> = ['not-found', 'failed'];
+const BLOCKING: ReadonlyArray<TtlStatus> = ['failed'];
+
+/** Statuses that mean the table does not hold the shipment at all. */
+const ABSENT: ReadonlyArray<TtlStatus> = ['not-found'];
 
 /** How many request ids are listed before the report file takes over. */
 const SAMPLE_SIZE = 10;
@@ -141,11 +144,21 @@ export async function exportReport(
 /**
  * Whether the check could not answer for some request id.
  *
+ * `not-found` is not one of those answers by default, and that is the point:
+ * the procedure hands the operator a CSV and this script reads it directly
+ * rather than filtering a header row it might guess wrong about, so the header
+ * comes back `not-found` on every single run. Failing on it made the
+ * documented happy path exit 1. `--strict-not-found` is for the operator who
+ * knows every id in the file should be on the table.
+ *
  * @param outcomes - One outcome per request id
+ * @param strictNotFound - Whether an absent request id counts as a failure
  * @returns Whether any outcome is blocking
  */
-export function hasBlocking(outcomes: ReadonlyArray<ShipmentTtl>): boolean {
-  return outcomes.some((outcome) => BLOCKING.includes(outcome.status));
+export function hasBlocking(outcomes: ReadonlyArray<ShipmentTtl>, strictNotFound: boolean): boolean {
+  const blocking = strictNotFound ? [...BLOCKING, ...ABSENT] : BLOCKING;
+
+  return outcomes.some((outcome) => blocking.includes(outcome.status));
 }
 
 /**

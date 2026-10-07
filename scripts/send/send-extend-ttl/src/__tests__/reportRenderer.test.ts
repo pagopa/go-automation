@@ -137,17 +137,30 @@ describe('renderWrites', () => {
 });
 
 describe('hasBlocking', () => {
-  for (const status of ['not-found', 'failed'] as const) {
-    it(`is true for ${status}`, () => {
-      assert.equal(hasBlocking([outcome(status)]), true);
-    });
-  }
+  it('is true for failed, which is the run not being able to answer', () => {
+    assert.equal(hasBlocking([outcome('failed')], false), true);
+  });
 
   for (const status of ['to-extend', 'not-due', 'expired'] as const) {
     it(`is false for ${status}, which is an answer`, () => {
-      assert.equal(hasBlocking([outcome(status)]), false);
+      assert.equal(hasBlocking([outcome(status)], false), false);
     });
   }
+
+  it('is false for not-found by default, because the CSV header always answers that', () => {
+    // The procedure hands the operator a CSV straight from the task and this
+    // script reads it directly rather than guessing which line is a header.
+    // Failing on not-found made the documented happy path exit 1 every time.
+    assert.equal(hasBlocking([outcome('not-found')], false), false);
+  });
+
+  it('is true for not-found under --strict-not-found', () => {
+    assert.equal(hasBlocking([outcome('not-found')], true), true);
+  });
+
+  it('never lets --strict-not-found hide a failed read', () => {
+    assert.equal(hasBlocking([outcome('failed')], true), true);
+  });
 });
 
 describe('hasFailedWrites', () => {

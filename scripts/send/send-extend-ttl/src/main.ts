@@ -70,7 +70,7 @@ export async function main(script: Core.GOScript): Promise<void> {
   renderCheck(script, outcomes);
   renderSummary(script, outcomes, windowDays, duplicates);
 
-  const blocked = hasBlocking(outcomes);
+  const blocked = hasBlocking(outcomes, config.strictNotFound);
 
   if (!config.extend) {
     script.logger.info('Check only. Pass --extend to move the TTLs forward.');

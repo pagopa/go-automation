@@ -23,6 +23,12 @@ export interface SendExtendTtlConfig {
   /** Days each extension adds to the TTL already on the row. */
   readonly extensionDays: number;
 
+  /** Treat a request id the table does not hold as a failure */
+  readonly strictNotFound: boolean;
+
+  /** Write the new TTL without conditioning it on the one that was read */
+  readonly forceUnconditional: boolean;
+
   /** Whether the confirmation covering every write is skipped. */
   readonly yes: boolean;
 

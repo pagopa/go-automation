@@ -164,3 +164,41 @@ describe('extendTtls', () => {
     assert.deepEqual(calls, []);
   });
 });
+
+describe('extendTtls under --force-unconditional', () => {
+  it('writes without comparing against the TTL that was read', async () => {
+    const calls: string[] = [];
+    const service = {
+      updateItemIfUnchanged: async (): Promise<boolean> => {
+        calls.push('conditional');
+        return await Promise.resolve(false);
+      },
+      updateItem: async (): Promise<void> => {
+        calls.push('unconditional');
+        await Promise.resolve();
+      },
+    } as unknown as AWS.AWSDynamoDBService;
+
+    const { script } = fakeScript();
+    const outcomes = await extendTtls(script, service, makeShape(), planWrites([outcome('to-extend')], 365), true);
+
+    assert.deepEqual(calls, ['unconditional']);
+    assert.equal(outcomes[0]?.status, 'extended');
+  });
+
+  it('compares by default, so a second run is a reported refusal', async () => {
+    const calls: string[] = [];
+    const service = {
+      updateItemIfUnchanged: async (): Promise<boolean> => {
+        calls.push('conditional');
+        return await Promise.resolve(false);
+      },
+    } as unknown as AWS.AWSDynamoDBService;
+
+    const { script } = fakeScript();
+    const outcomes = await extendTtls(script, service, makeShape(), planWrites([outcome('to-extend')], 365));
+
+    assert.deepEqual(calls, ['conditional']);
+    assert.equal(outcomes[0]?.status, 'moved');
+  });
+});

@@ -38,6 +38,8 @@ export function makeConfig(overrides: Partial<SendExtendTtlConfig> = {}): SendEx
     expiresDays: undefined,
     extend: false,
     extensionDays: 365,
+    strictNotFound: false,
+    forceUnconditional: false,
     yes: false,
     outputFile: undefined,
     outputFormat: 'json',
@@ -85,6 +87,8 @@ export interface FakeScriptOptions {
 
   /** Se la run si dichiara un dry run. */
   readonly isDryRun?: boolean;
+  /** Se c'e' un terminale a cui chiedere. Falso in chain, CI e Lambda */
+  readonly canPromptUser?: boolean;
 }
 
 /** Uno script finto: logger, paths, prompt e dry run. */
@@ -116,6 +120,7 @@ export function fakeScript(
       },
     },
     isDryRun: options.isDryRun ?? false,
+    environment: { canPromptUser: options.canPromptUser ?? true },
   } as unknown as Core.GOScript;
 
   return { script, logs, questions };

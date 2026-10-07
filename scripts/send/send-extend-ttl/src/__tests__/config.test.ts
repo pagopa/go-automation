@@ -123,6 +123,8 @@ describe('scriptParameters', () => {
       'expires.days',
       'extend',
       'extension.days',
+      'strict.not.found',
+      'force.unconditional',
       'yes',
       'output.file',
       'output.format',

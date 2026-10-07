@@ -45,6 +45,14 @@ function renderPlan(script: Core.GOScript, writes: ReadonlyArray<PlannedWrite>, 
 async function confirm(script: Core.GOScript, config: SendExtendTtlConfig, question: string): Promise<boolean> {
   if (config.yes) return true;
 
+  // A dry run writes nothing, so where there is nobody to ask — a chain step,
+  // CI — there is nothing to approve. Without this the preview was refused
+  // exactly where a preview is most wanted.
+  if (script.isDryRun && !script.environment.canPromptUser) {
+    script.logger.info('Dry run with no terminal to ask: proceeding with the preview, which writes nothing.');
+    return true;
+  }
+
   // `!== true` matters: the prompt resolves to undefined when it is cancelled
   // with Ctrl+C, which is a refusal and not a yes.
   if ((await script.prompt.confirm(question, false)) !== true) {
@@ -78,9 +86,17 @@ export async function runExtend(
 
   renderPlan(script, writes, config);
 
+  if (config.forceUnconditional) {
+    script.logger.warning(
+      'force-unconditional: the write is not conditioned on the TTL that was read, so a second run on the ' +
+        'same shipment adds the extension again and nothing afterwards can tell.',
+    );
+  }
+
+  const forced = config.forceUnconditional ? ', unconditionally' : '';
   const what =
     `${String(writes.length)} row(s) of ${shape.tableName} on ${config.awsProfile}, ` +
-    `adding ${String(config.extensionDays)} day(s) to each TTL`;
+    `adding ${String(config.extensionDays)} day(s) to each TTL${forced}`;
 
   const question = script.isDryRun
     ? `Dry run — nothing will be written. Would update ${what}. Continue?`
@@ -96,5 +112,5 @@ export async function runExtend(
   const provider = script.aws.clients.getClientProvider(config.awsProfile);
   const service = new AWS.AWSDynamoDBService(provider.dynamoDB);
 
-  return await extendTtls(script, service, shape, writes);
+  return await extendTtls(script, service, shape, writes, config.forceUnconditional);
 }

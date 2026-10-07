@@ -86,6 +86,49 @@ describe('runExtend under --dry-run', () => {
   });
 });
 
+describe('runExtend in a dry run with no terminal', () => {
+  it('previews instead of refusing, because a dry run writes nothing', async () => {
+    // `prompt.confirm` resolves undefined where there is no TTY — a chain
+    // step, CI — and that was read as a refusal, so the preview never ran.
+    const { script, logs } = fakeScript(undefined, { confirm: undefined, isDryRun: true, canPromptUser: false });
+
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.deepEqual([...(written ?? [])], []);
+    assert.ok(logs.warnings.some((line) => line.includes('no UpdateItem call was made')));
+  });
+
+  it('still refuses a real run with no terminal, where the write is real', async () => {
+    const { script } = fakeScript(undefined, { confirm: undefined, canPromptUser: false });
+
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.equal(written, undefined);
+  });
+});
+
+describe('runExtend under --force-unconditional', () => {
+  it('warns that a second run would compound, and says so in the question', async () => {
+    const { script, questions, logs } = fakeScript(undefined, { confirm: false, isDryRun: true });
+
+    await runExtend(script, makeConfig({ extend: true, forceUnconditional: true }), makeShape(), [
+      outcome('to-extend'),
+    ]);
+
+    assert.match(questions[0] ?? '', /unconditionally/);
+    assert.ok(logs.warnings.some((line) => line.includes('adds the extension again')));
+  });
+
+  it('says nothing about it when the compare-and-set is in place', async () => {
+    const { script, questions, logs } = fakeScript(undefined, { confirm: false, isDryRun: true });
+
+    await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+
+    assert.doesNotMatch(questions[0] ?? '', /unconditionally/);
+    assert.ok(!logs.warnings.some((line) => line.includes('adds the extension again')));
+  });
+});
+
 describe('runExtend plan rendering', () => {
   it('shows each row moving from one instant to another', async () => {
     const { script, logs } = fakeScript(undefined, { confirm: false });
