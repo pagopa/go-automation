@@ -82,16 +82,30 @@ describe('planWrites', () => {
     );
   });
 
-  it('plans nothing for any verdict other than to-extend', () => {
+  it('plans nothing for any verdict other than to-extend by default', () => {
     for (const status of ['not-due', 'expired', 'not-found', 'failed'] as const) {
       assert.deepEqual([...planWrites([outcome(status)], 365)], [], `${status} must not be planned`);
     }
   });
 
-  it('leaves an expired shipment alone rather than reviving it', () => {
+  it('leaves an expired shipment alone by default', () => {
     // Adding a year to a TTL that already passed is a decision about a
     // shipment nobody is tracking, and it is not this procedure's to make.
+    // The operator opts in with --include-expired.
     assert.deepEqual([...planWrites([outcome('expired')], 365)], []);
+  });
+
+  it('plans expired shipments when --include-expired is given', () => {
+    const rows = [makeRow('AR_ADDRESS', 100)];
+    const writes = planWrites([outcome('expired', rows)], 365, true);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0]?.row.ttl, 100);
+  });
+
+  it('plans both to-extend and expired when --include-expired is given', () => {
+    const rows = [makeRow('AR_ADDRESS', 100)];
+    const writes = planWrites([outcome('to-extend', rows), outcome('expired', rows)], 365, true);
+    assert.equal(writes.length, 2);
   });
 });
 

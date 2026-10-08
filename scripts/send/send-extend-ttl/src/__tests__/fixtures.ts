@@ -39,6 +39,7 @@ export function makeConfig(overrides: Partial<SendExtendTtlConfig> = {}): SendEx
     extend: false,
     extensionDays: 365,
     strictNotFound: false,
+    includeExpired: false,
     forceUnconditional: false,
     yes: false,
     outputFile: undefined,

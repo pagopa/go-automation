@@ -88,6 +88,15 @@ export const scriptParameters: ReadonlyArray<Core.GOConfigParameterOptions> = [
     aliases: ['snf'],
   },
   {
+    name: 'include.expired',
+    type: Core.GOConfigParameterType.BOOL,
+    description:
+      'Also extend shipments whose TTL has already passed. Off by default: extending a shipment nobody is tracking is a decision the procedure does not make for the operator',
+    required: false,
+    defaultValue: false,
+    aliases: ['ie'],
+  },
+  {
     name: 'force.unconditional',
     type: Core.GOConfigParameterType.BOOL,
     description:

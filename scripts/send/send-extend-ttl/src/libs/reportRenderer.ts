@@ -95,9 +95,12 @@ export function renderWrites(script: Core.GOScript, outcomes: ReadonlyArray<Exte
   script.logger.success(`${String(extended.length)} row(s) extended`);
 
   for (const outcome of outcomes.filter((entry) => entry.status !== 'extended')) {
-    script.logger.error(
-      `${outcome.requestId} / ${outcome.addressType}: ${outcome.status} — ${outcome.detail ?? 'no detail'}`,
-    );
+    const line = `${outcome.requestId} / ${outcome.addressType}: ${outcome.status} — ${outcome.detail ?? 'no detail'}`;
+    if (outcome.status === 'moved') {
+      script.logger.warning(line);
+    } else {
+      script.logger.error(line);
+    }
   }
 }
 
@@ -162,11 +165,16 @@ export function hasBlocking(outcomes: ReadonlyArray<ShipmentTtl>, strictNotFound
 }
 
 /**
- * Whether any planned write did not land.
+ * Whether any planned write failed with an error.
+ *
+ * `moved` is not a failure: the compare-and-set guard fired because the TTL
+ * was already changed (likely a second run), which is information, not an
+ * error. `--force-unconditional` is the opt-out for the operator who knows
+ * why the TTL moved and wants to overwrite it.
  *
  * @param writes - What the writes did
- * @returns Whether anything was refused or had moved
+ * @returns Whether any write errored out
  */
 export function hasFailedWrites(writes: ReadonlyArray<ExtendOutcome>): boolean {
-  return writes.some((write) => write.status !== 'extended');
+  return writes.some((write) => write.status === 'failed');
 }

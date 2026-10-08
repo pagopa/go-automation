@@ -26,6 +26,9 @@ export interface SendExtendTtlConfig {
   /** Treat a request id the table does not hold as a failure */
   readonly strictNotFound: boolean;
 
+  /** Also extend shipments whose TTL has already passed. */
+  readonly includeExpired: boolean;
+
   /** Write the new TTL without conditioning it on the one that was read */
   readonly forceUnconditional: boolean;
 

@@ -124,6 +124,7 @@ describe('scriptParameters', () => {
       'extend',
       'extension.days',
       'strict.not.found',
+      'include.expired',
       'force.unconditional',
       'yes',
       'output.file',

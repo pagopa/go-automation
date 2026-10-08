@@ -129,10 +129,11 @@ describe('renderWrites', () => {
   it('counts what landed and names what did not', () => {
     const { script, logs } = fakeScript();
 
-    renderWrites(script, [write('extended'), write('moved')]);
+    renderWrites(script, [write('extended'), write('moved'), write('failed')]);
 
     assert.ok(logs.lines.some((line) => line.includes('1 row(s) extended')));
-    assert.ok(logs.errors.some((line) => line.includes('moved — because')));
+    assert.ok(logs.warnings.some((line) => line.includes('moved — because')));
+    assert.ok(logs.errors.some((line) => line.includes('failed — because')));
   });
 });
 
@@ -168,8 +169,11 @@ describe('hasFailedWrites', () => {
     assert.equal(hasFailedWrites([write('extended')]), false);
   });
 
-  it('is true when a row had moved', () => {
-    assert.equal(hasFailedWrites([write('extended'), write('moved')]), true);
+  it('is false when a row had moved: the compare-and-set fired, not an error', () => {
+    // `moved` means the TTL changed between read and write (likely a second run).
+    // That is information for the operator, not a failure. `--force-unconditional`
+    // is the opt-out for the operator who knows why and wants to overwrite it.
+    assert.equal(hasFailedWrites([write('extended'), write('moved')]), false);
   });
 
   it('is true when a row was refused', () => {

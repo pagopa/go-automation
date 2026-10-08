@@ -77,7 +77,7 @@ export async function runExtend(
   shape: TableShape,
   outcomes: ReadonlyArray<ShipmentTtl>,
 ): Promise<ReadonlyArray<ExtendOutcome> | undefined> {
-  const writes = planWrites(outcomes, config.extensionDays);
+  const writes = planWrites(outcomes, config.extensionDays, config.includeExpired);
 
   if (writes.length === 0) {
     script.logger.success('Nothing to extend: no shipment falls inside the window.');

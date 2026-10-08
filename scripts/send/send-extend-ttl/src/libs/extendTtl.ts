@@ -29,17 +29,24 @@ export interface PlannedWrite {
 /**
  * The rows an extension would touch.
  *
- * Only `to-extend` is planned. An expired shipment is deliberately left out:
- * adding a year to a TTL that already passed is a decision about a shipment
- * nobody is tracking any more, and it is not this procedure's to make.
+ * Only `to-extend` is planned by default. An expired shipment is deliberately
+ * left out: adding a year to a TTL that already passed is a decision about a
+ * shipment nobody is tracking any more, and it is not this procedure's to make.
+ * `includeExpired` is the opt-in for the operator who has made that decision.
  *
  * @param outcomes - What the check concluded
  * @param days - Days each extension adds
+ * @param includeExpired - Also plan writes for shipments whose TTL already passed
  * @returns One planned write per row, in check order
  */
-export function planWrites(outcomes: ReadonlyArray<ShipmentTtl>, days: number): ReadonlyArray<PlannedWrite> {
+export function planWrites(
+  outcomes: ReadonlyArray<ShipmentTtl>,
+  days: number,
+  includeExpired = false,
+): ReadonlyArray<PlannedWrite> {
+  const eligible: ReadonlyArray<string> = includeExpired ? ['to-extend', 'expired'] : ['to-extend'];
   return outcomes
-    .filter((outcome) => outcome.status === 'to-extend')
+    .filter((outcome) => eligible.includes(outcome.status))
     .flatMap((outcome) => outcome.rows.map((row) => ({ row, to: extendedTtl(row.ttl, days) })));
 }
 
