@@ -90,6 +90,12 @@ export interface FakeScriptOptions {
   readonly isDryRun?: boolean;
   /** Se c'e' un terminale a cui chiedere. Falso in chain, CI e Lambda */
   readonly canPromptUser?: boolean;
+
+  /** Cio' che l'operatore digita alla conferma di produzione; `undefined` e' Esc */
+  readonly typed?: string | undefined;
+
+  /** L'account a cui risolve il profilo */
+  readonly accountId?: string;
 }
 
 /** Uno script finto: logger, paths, prompt e dry run. */
@@ -100,9 +106,11 @@ export function fakeScript(
   readonly script: Core.GOScript;
   readonly logs: RecordedLogs;
   readonly questions: string[];
+  readonly typed: string[];
 } {
   const logs: RecordedLogs = { errors: [], warnings: [], lines: [], sections: [] };
   const questions: string[] = [];
+  const typed: string[] = [];
 
   const script = {
     logger: {
@@ -119,10 +127,21 @@ export function fakeScript(
         questions.push(question);
         return await Promise.resolve(options.confirm);
       },
+      text: async (question: string): Promise<string | undefined> => {
+        typed.push(question);
+        return await Promise.resolve(options.typed);
+      },
+    },
+    aws: {
+      clients: {
+        getClientProvider: () => ({
+          resolveAccountId: async () => await Promise.resolve(options.accountId ?? '123456789012'),
+        }),
+      },
     },
     isDryRun: options.isDryRun ?? false,
     environment: { canPromptUser: options.canPromptUser ?? true },
   } as unknown as Core.GOScript;
 
-  return { script, logs, questions };
+  return { script, logs, questions, typed };
 }

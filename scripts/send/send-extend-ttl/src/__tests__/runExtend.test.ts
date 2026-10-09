@@ -101,9 +101,22 @@ describe('runExtend in a dry run with no terminal', () => {
   it('still refuses a real run with no terminal, where the write is real', async () => {
     const { script } = fakeScript(undefined, { confirm: undefined, canPromptUser: false });
 
-    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+    // A throw, not a quiet refusal: whatever ran this has to see that nothing was written.
+    await assert.rejects(
+      async () => await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]),
+      /no terminal/,
+    );
+  });
 
-    assert.equal(written, undefined);
+  it('asks for a production account to be typed back, even under --yes', async () => {
+    const { script, typed } = fakeScript(undefined, { typed: undefined, accountId: '350578575906' });
+
+    const written = await runExtend(script, makeConfig({ extend: true, yes: true }), makeShape(), [
+      outcome('to-extend'),
+    ]);
+
+    assert.equal(written, undefined, 'leaving the typed prompt writes nothing');
+    assert.equal(typed.length, 1);
   });
 });
 

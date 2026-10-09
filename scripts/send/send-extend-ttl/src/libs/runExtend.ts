@@ -10,8 +10,7 @@
  * operator should have to reconstruct from scrollback.
  */
 
-import { AWS } from '@go-automation/go-common';
-import type { Core } from '@go-automation/go-common';
+import { AWS, Core } from '@go-automation/go-common';
 
 import { extendTtls, planWrites } from './extendTtl.js';
 import { ttlAsIso } from './expiryWindow.js';
@@ -41,25 +40,22 @@ function renderPlan(script: Core.GOScript, writes: ReadonlyArray<PlannedWrite>, 
   }
 }
 
-/** Asks the operator, unless --yes was given. */
+/**
+ * Asks the operator: the yes/no, which `--yes` answers, then on production the
+ * typed profile, which nothing but the operator answers. No terminal on a real
+ * write throws.
+ */
 async function confirm(script: Core.GOScript, config: SendExtendTtlConfig, question: string): Promise<boolean> {
-  if (config.yes) return true;
+  const approved = await Core.confirmWriteWithProduction(script.prompt, script.logger, {
+    question,
+    targets: await AWS.resolveProductionTargets(script.aws.clients, [config.awsProfile]),
+    assumeYes: config.yes,
+    isDryRun: script.isDryRun,
+    canPromptUser: script.environment.canPromptUser,
+  });
 
-  // A dry run writes nothing, so where there is nobody to ask — a chain step,
-  // CI — there is nothing to approve. Without this the preview was refused
-  // exactly where a preview is most wanted.
-  if (script.isDryRun && !script.environment.canPromptUser) {
-    script.logger.info('Dry run with no terminal to ask: proceeding with the preview, which writes nothing.');
-    return true;
-  }
-
-  // `!== true` matters: the prompt resolves to undefined when it is cancelled
-  // with Ctrl+C, which is a refusal and not a yes.
-  if ((await script.prompt.confirm(question, false)) !== true) {
-    script.logger.warning('Operation cancelled by user. The check above still stands.');
-    return false;
-  }
-  return true;
+  if (!approved) script.logger.info('The check above still stands.');
+  return approved;
 }
 
 /**
