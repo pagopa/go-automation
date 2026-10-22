@@ -19,6 +19,9 @@ import { Core } from '@go-automation/go-common';
 /** Separators a supplied CSV has been seen to use. */
 const SEPARATORS: ReadonlyArray<string> = [';', ','];
 
+/** The header line of the task's CSV, once separators are normalised. */
+const KNOWN_HEADER = 'attemptid,iun';
+
 /** What the input file contained. */
 export interface RequestIdInput {
   /** The ids to work on, de-duplicated, in first-seen order. */
@@ -43,6 +46,22 @@ function firstField(line: string): string {
     .trim();
 }
 
+/** Whether a line is the known header: same fields, any case, quoted or not, `;` or `,`. */
+function isKnownHeader(line: string): boolean {
+  const fields = line
+    .replace(/\r$/, '')
+    .split(/[;,]/)
+    .map((field) =>
+      field
+        .trim()
+        .replace(/^"(.*)"$/, '$1')
+        .trim()
+        .toLowerCase(),
+    );
+
+  return fields.join(',') === KNOWN_HEADER;
+}
+
 /**
  * Loads and de-duplicates the request ids.
  *
@@ -59,6 +78,8 @@ export async function loadRequestIds(inputPath: string): Promise<RequestIdInput>
   let duplicates = 0;
 
   for (const line of raw.split('\n')) {
+    if (isKnownHeader(line)) continue;
+
     const value = firstField(line);
     if (value === '') continue;
 

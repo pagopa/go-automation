@@ -52,9 +52,9 @@ describe('loadRequestIds', () => {
   });
 
   it('takes the first column of a semicolon CSV, quotes included', async () => {
-    const { requestIds } = await loadFrom(`"attemptid";"iun"\n${A};HUXP-RQLA-KRUX-202312-K-1\n`);
+    const { requestIds } = await loadFrom(`"requestid";"iun"\n${A};HUXP-RQLA-KRUX-202312-K-1\n`);
 
-    assert.deepEqual([...requestIds], ['attemptid', A]);
+    assert.deepEqual([...requestIds], ['requestid', A]);
   });
 
   it('takes the first column of a comma CSV too', async () => {
@@ -75,7 +75,15 @@ describe('loadRequestIds', () => {
     assert.deepEqual([...requestIds], [A, B]);
   });
 
-  it('keeps a header row instead of guessing it away', async () => {
+  it('skips the known attemptid,iun header, however it is cased, quoted or separated', async () => {
+    for (const header of ['attemptid,iun', 'AttemptId;IUN', '"attemptid","iun"\r']) {
+      const { requestIds } = await loadFrom(`${header}\n${A},IUN_X\n`);
+
+      assert.deepEqual([...requestIds], [A]);
+    }
+  });
+
+  it('keeps any other header row instead of guessing it away', async () => {
     // It comes back `not-found` from the table, which is visible. A filter
     // that guessed wrong would drop a real shipment in silence.
     const { requestIds } = await loadFrom(`attemptid\n${A}\n`);
