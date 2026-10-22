@@ -27,6 +27,7 @@ import {
   renderCheck,
   renderSummary,
   renderWrites,
+  reportPrefix,
 } from './libs/reportRenderer.js';
 import { runExtend } from './libs/runExtend.js';
 import type { SendExtendTtlConfig } from './types/index.js';
@@ -70,21 +71,28 @@ export async function main(script: Core.GOScript): Promise<void> {
   renderCheck(script, outcomes);
   renderSummary(script, outcomes, windowDays, duplicates);
 
+  const prefix = reportPrefix(config.outputFile, now);
   const blocked = hasBlocking(outcomes, config.strictNotFound);
 
   if (!config.extend) {
     script.logger.info('Check only. Pass --extend to move the TTLs forward.');
-    await exportReport(script, config.outputFile, config.outputFormat, outcomes, []);
+    await exportReport(script, prefix, outcomes, []);
     if (blocked) process.exitCode = 1;
     return;
   }
 
   // Per request id, like the check: only a `to-extend` shipment is ever
   // planned, so a read that failed cannot become a write.
-  const writes = await runExtend(script, config, shape, outcomes);
-
-  if (writes !== undefined && writes.length > 0) renderWrites(script, writes);
-  await exportReport(script, config.outputFile, config.outputFormat, outcomes, writes ?? []);
+  let writes: Awaited<ReturnType<typeof runExtend>>;
+  try {
+    writes = await runExtend(script, config, shape, outcomes);
+    if (writes !== undefined && writes.length > 0) renderWrites(script, writes);
+  } catch (error) {
+    // The check is already in hand: a refused prompt must not take it with it.
+    await exportReport(script, prefix, outcomes, []);
+    throw error;
+  }
+  await exportReport(script, prefix, outcomes, writes ?? []);
 
   if (writes === undefined || hasFailedWrites(writes) || blocked) process.exitCode = 1;
 }

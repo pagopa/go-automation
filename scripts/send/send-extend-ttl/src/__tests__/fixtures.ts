@@ -43,7 +43,6 @@ export function makeConfig(overrides: Partial<SendExtendTtlConfig> = {}): SendEx
     forceUnconditional: false,
     yes: false,
     outputFile: undefined,
-    outputFormat: 'json',
     tableName: SHIPPED.table.name,
     tablePartitionKey: SHIPPED.table.partitionKey,
     tableSortKey: SHIPPED.table.sortKey,

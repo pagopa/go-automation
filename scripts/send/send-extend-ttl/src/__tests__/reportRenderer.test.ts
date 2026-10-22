@@ -19,6 +19,7 @@ import {
   renderCheck,
   renderSummary,
   renderWrites,
+  reportPrefix,
 } from '../libs/reportRenderer.js';
 import type { ExtendOutcome, ExtendStatus, ShipmentTtl, TtlStatus } from '../types/index.js';
 
@@ -182,33 +183,91 @@ describe('hasFailedWrites', () => {
 });
 
 describe('exportReport', () => {
-  it('writes every request id with its rows and what was written to them', async () => {
+  /** Legge un file del report. */
+  async function readReport(directory: string, status: string): Promise<ReadonlyArray<Record<string, unknown>>> {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    const text = await fs.readFile(path.join(directory, `run-${status}.json`), 'utf8');
+    return JSON.parse(text) as ReadonlyArray<Record<string, unknown>>;
+  }
+
+  it('writes five files, each holding only its verdict, with what was written to the rows', async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-extend-ttl-report-'));
     const { script } = fakeScript(directory);
 
     try {
-      await exportReport(script, 'report.json', 'json', [outcome('to-extend')], [write('extended')]);
+      const paths = await exportReport(
+        script,
+        'run',
+        [
+          outcome('to-extend', 'A'),
+          outcome('not-due', 'B'),
+          outcome('not-found', 'C'),
+          outcome('expired', 'D'),
+          outcome('failed', 'E'),
+        ],
+        [{ ...write('extended'), requestId: 'A' }],
+      );
 
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
-      const written = JSON.parse(await fs.readFile(path.join(directory, 'report.json'), 'utf8')) as ReadonlyArray<
-        Record<string, unknown>
-      >;
-      const rows = written[0]?.['rows'] as ReadonlyArray<Record<string, unknown>>;
+      assert.equal(paths.length, 5);
+      const toExtend = await readReport(directory, 'to-extend');
+      const rows = toExtend[0]?.['rows'] as ReadonlyArray<Record<string, unknown>>;
 
-      assert.equal(written[0]?.['requestId'], 'REQ_1');
-      assert.equal(rows[0]?.['addressType'], 'AR_ADDRESS');
+      assert.deepEqual(
+        toExtend.map((row) => row['requestId']),
+        ['A'],
+      );
       assert.equal(rows[0]?.['write'], 'extended');
       assert.equal(rows[0]?.['ttlIso'], '1970-01-12T13:46:40.000Z');
+      assert.deepEqual(
+        (await readReport(directory, 'not-due')).map((row) => row['requestId']),
+        ['B'],
+      );
+      assert.deepEqual(
+        (await readReport(directory, 'not-found')).map((row) => row['requestId']),
+        ['C'],
+      );
+      assert.deepEqual(
+        (await readReport(directory, 'expired')).map((row) => row['requestId']),
+        ['D'],
+      );
+      assert.deepEqual(
+        (await readReport(directory, 'failed')).map((row) => row['requestId']),
+        ['E'],
+      );
     } finally {
       await fs.rm(directory, { recursive: true, force: true });
     }
   });
 
-  it('writes nothing when no report was asked for', async () => {
-    const { script, logs } = fakeScript();
+  it('writes empty files for a verdict with no outcomes, and for no outcomes at all', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-extend-ttl-report-'));
+    const { script } = fakeScript(directory);
 
-    await exportReport(script, undefined, 'json', [outcome('to-extend')], []);
+    try {
+      await exportReport(script, 'run', [], []);
 
-    assert.ok(!logs.lines.some((line) => line.includes('Report written')));
+      for (const status of ['to-extend', 'not-due', 'not-found', 'expired', 'failed']) {
+        assert.deepEqual(await readReport(directory, status), []);
+      }
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('reportPrefix', () => {
+  it('stamps the run time by default', () => {
+    assert.equal(
+      reportPrefix(undefined, new Date('2026-10-22T08:09:10.123Z')),
+      'send-extend-ttl-2026-10-22T08-09-10-123Z',
+    );
+  });
+
+  it('keeps a given prefix', () => {
+    assert.equal(reportPrefix('ttl-check', new Date()), 'ttl-check');
+  });
+
+  it('strips a trailing .json', () => {
+    assert.equal(reportPrefix('ttl-check.json', new Date()), 'ttl-check');
   });
 });

@@ -128,7 +128,6 @@ describe('scriptParameters', () => {
       'force.unconditional',
       'yes',
       'output.file',
-      'output.format',
     ];
     for (const candidate of scriptParameters) {
       const expected = operational.includes(candidate.name) ? undefined : 'Resources';

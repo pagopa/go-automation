@@ -115,17 +115,9 @@ export const scriptParameters: ReadonlyArray<Core.GOConfigParameterOptions> = [
   {
     name: 'output.file',
     type: Core.GOConfigParameterType.STRING,
-    description: 'Report path. Only the report lists every request id and row',
+    description: 'Prefix of the five report files (<prefix>-<status>.json). Default: send-extend-ttl-<timestamp>',
     required: false,
     aliases: ['of'],
-  },
-  {
-    name: 'output.format',
-    type: Core.GOConfigParameterType.STRING,
-    description: 'Report format',
-    required: false,
-    aliases: ['ofm'],
-    defaultValue: 'json',
   },
   {
     name: 'table.name',

@@ -78,17 +78,18 @@ non rilegge mai.
 
 ### Parametri CLI
 
-| Parametro          | Alias    | Obbl. | Default      | Descrizione                                                 |
-| ------------------ | -------- | :---: | ------------ | ----------------------------------------------------------- |
-| `--input-file`     | `--if`   |  si   | —            | File dei requestId, uno per riga o prima colonna di un CSV  |
-| `--aws-profile`    | `--ap`   |  si   | —            | Profilo SSO dell'account **core**                           |
-| `--aws-region`     | `--ar`   |  no   | `eu-south-1` | Regione della tabella                                       |
-| `--expires-days`   | `--exd`  |  no   | calcolato    | Finestra di selezione in giorni                             |
-| `--extend`         | `--ext`  |  no   | `false`      | Scrive le nuove TTL. **L'unica azione che cambia qualcosa** |
-| `--extension-days` | `--exnd` |  no   | `365`        | Giorni che ogni estensione somma alla TTL presente          |
-| `--yes`            | —        |  no   | `false`      | Salta la conferma che copre tutte le scritture              |
-| `--output-file`    | `--of`   |  no   | —            | Report: l'unico posto con **tutti** i requestId e le righe  |
-| `--output-format`  | `--ofm`  |  no   | `json`       | Formato del report                                          |
+| Parametro               | Alias    | Obbl. | Default                       | Descrizione                                                                                                                                             |
+| ----------------------- | -------- | :---: | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--input-file`          | `--if`   |  si   | —                             | File dei requestId, uno per riga o prima colonna di un CSV                                                                                              |
+| `--aws-profile`         | `--ap`   |  si   | —                             | Profilo SSO dell'account **core**                                                                                                                       |
+| `--aws-region`          | `--ar`   |  no   | `eu-south-1`                  | Regione della tabella                                                                                                                                   |
+| `--expires-days`        | `--exd`  |  no   | calcolato                     | Finestra di selezione in giorni                                                                                                                         |
+| `--extend`              | `--ext`  |  no   | `false`                       | Scrive le nuove TTL. **L'unica azione che cambia qualcosa**                                                                                             |
+| `--extension-days`      | `--exnd` |  no   | `365`                         | Giorni che ogni estensione somma alla TTL presente                                                                                                      |
+| `--strict-not-found`    | `--snf`  |  no   | `false`                       | Fa fallire la run su un requestId che la tabella non ha. Spento di default: il CSV della procedura porta un header, che risponde `not-found` a ogni run |
+| `--force-unconditional` | `--fu`   |  no   | `false`                       | Scrive la nuova TTL senza condizionarla su quella letta. Toglie l'unica protezione contro una seconda run che somma un secondo anno                     |
+| `--yes`                 | —        |  no   | `false`                       | Salta la conferma che copre tutte le scritture                                                                                                          |
+| `--output-file`         | `--of`   |  no   | `send-extend-ttl-<timestamp>` | Prefisso dei cinque file del report (`<prefisso>-<status>.json`)                                                                                        |
 
 ### Parametri del gruppo `Resources`
 
@@ -103,6 +104,10 @@ sono sovrascrivibili da riga di comando.
 | `--table-ttl-attribute` | Attributo su cui DynamoDB fa scadere l'item                |
 | `--accounts-core`       | Frammento di nome profilo che marca l'account proprietario |
 
+## Report
+
+A ogni run vengono scritti **sempre** cinque file JSON in `data/send-extend-ttl/outputs/`, uno per esito: `<prefisso>-to-extend.json`, `-not-due`, `-not-found`, `-expired`, `-failed`. Ogni requestId sta in uno solo; un esito senza richieste produce `[]`. Il prefisso di default è `send-extend-ttl-<timestamp>`, sovrascrivibile con `--output-file`.
+
 ## Prerequisiti
 
 - Login SSO sull'account **core** dell'ambiente. La tabella vive solo li', e un
@@ -112,9 +117,58 @@ sono sovrascrivibili da riga di comando.
 
 ## Utilizzo
 
+### Esempi d'uso
+
+Ogni caso e' dato nelle **due forme equivalenti**: `pnpm go` dalla root del monorepo, e il wrapper `go-cli` dove e' installato (vedi [ONBOARDING.md](../../../docs/ONBOARDING.md#pnpm-go-e-go-cli)).
+
+**1. Il check, con la finestra calcolata da oggi**
+
+Sola lettura, ed e' il primo passo della pagina. La finestra — giorni rimanenti del mese corrente + giorni del mese successivo + 3 — la calcola lo script, invece di farla ribattere a mano a ogni esecuzione.
+
+```bash
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check
+```
+
+**2. Il CSV del gruppo di lavoro, passato cosi' com'e'**
+
+Nessuna pipeline di shell: header e prima colonna sono gestiti, e i duplicati vengono scartati **e contati**. L'header noto `attemptid,iun` viene scartato; qualunque altro header risponde `not-found`, che non e' un fallimento.
+
+```bash
+pnpm go send-extend-ttl --if PN-13740.csv --ap send-core-prod
+go-cli  send-extend-ttl --if PN-13740.csv --ap send-core-prod
+```
+
+**3. Una finestra diversa da quella del mese**
+
+`--expires-days` sostituisce il calcolo quando serve guardare piu' avanti o piu' indietro. Il bordo e' inclusivo.
+
+```bash
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --exd 5
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --exd 5
+```
+
+**4. Cosa scriverebbe un'estensione, senza scrivere niente**
+
+Mostra ogni TTL `da → a`, riga per riga. La domanda di conferma nomina tabella, numero di righe **e profilo**.
+
+```bash
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend --dry-run
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend --dry-run
+```
+
+**5. L'estensione vera, e poi la verifica**
+
+La scrittura e' **condizionale** sulla TTL letta: una seconda run alla cieca viene rifiutata (`moved`) invece di sommare un secondo anno. La verifica finale e' lo stesso check, che ora deve dare 0 `to-extend`.
+
+```bash
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend
+```
+
 ```bash
 # Il check: cosa scade dentro la finestra calcolata da oggi
-go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check.json
+go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check
 
 # Cosa scriverebbe un'estensione, senza scrivere niente
 go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend --dry-run
@@ -127,7 +181,10 @@ go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod
 ```
 
 La conferma viene chiesta **anche** sotto `--dry-run`, con un testo diverso: se
-il dry run saltasse la domanda diventerebbe il modo per aggirarla.
+il dry run saltasse la domanda diventerebbe il modo per aggirarla. Sotto `--dry-run` la
+seconda domanda, quella digitata, non viene chiesta: non si scrive niente.
+
+Su un account di **produzione** (profilo con token `prod`/`prd`/`production`, oppure account id di produzione) alla conferma segue una seconda domanda: va **digitato il nome del profilo**. `--yes` non risponde a questa, e nemmeno una variabile d'ambiente, un preset o `configs/config.json`: `--yes` stesso e' accettato solo da riga di comando. Senza terminale lo script si rifiuta, quindi una scrittura in produzione non gira mai non presidiata. Un rifiuto, a una qualunque delle due domande, chiude il run con **exit 1**.
 
 ## Codici di uscita
 

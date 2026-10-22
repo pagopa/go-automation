@@ -104,27 +104,26 @@ export function renderWrites(script: Core.GOScript, outcomes: ReadonlyArray<Exte
   }
 }
 
+/** Verdicts, one report file each: every request id lands in exactly one. */
+const REPORT_STATUSES: ReadonlyArray<TtlStatus> = ['to-extend', 'not-due', 'not-found', 'expired', 'failed'];
+
 /**
- * Writes the report, which is the only place every request id appears.
+ * Names the report files: the given prefix, or one stamped with the run time.
  *
- * @param script - The GOScript instance
- * @param outputFile - File name, or undefined to write nothing
- * @param format - Export format
- * @param outcomes - One outcome per request id
- * @param writes - What the writes did, when there were any
+ * @param outputFile - Prefix given on the command line, if any
+ * @param now - The run time
+ * @returns The prefix the five report files share
  */
-export async function exportReport(
-  script: Core.GOScript,
-  outputFile: string | undefined,
-  format: Core.GOExportFormat,
-  outcomes: ReadonlyArray<ShipmentTtl>,
-  writes: ReadonlyArray<ExtendOutcome>,
-): Promise<void> {
-  if (outputFile === undefined || outcomes.length === 0) return;
+export function reportPrefix(outputFile: string | undefined, now: Date): string {
+  if (outputFile !== undefined) return outputFile.replace(/\.json$/, '');
 
-  const written = new Map(writes.map((write) => [`${write.requestId}\u0000${write.addressType}`, write]));
+  const timestamp = now.toISOString().replaceAll(':', '-').replaceAll('.', '-');
+  return `send-extend-ttl-${timestamp}`;
+}
 
-  const rows: ReadonlyArray<Record<string, unknown>> = outcomes.map((outcome) => ({
+/** Maps one outcome to its report row, with what was written to each of its rows. */
+function toReportRow(outcome: ShipmentTtl, written: ReadonlyMap<string, ExtendOutcome>): Record<string, unknown> {
+  return {
     requestId: outcome.requestId,
     status: outcome.status,
     detail: outcome.detail,
@@ -137,11 +136,41 @@ export async function exportReport(
       ttlIso: ttlAsIso(row.ttl),
       ...Core.omitUndefined({ write: written.get(`${row.requestId}\u0000${row.addressType}`)?.status }),
     })),
-  }));
+  };
+}
 
-  const outputPath = script.paths.resolvePath(outputFile, Core.GOPathType.OUTPUT);
-  await Core.createRowListExporter<Record<string, unknown>>({ outputPath, format }).export(rows);
-  script.logger.success(`Report written to: ${outputPath}`);
+/**
+ * Writes the report: one JSON file per verdict, each written even when empty,
+ * so the absence of a file never has to be interpreted.
+ *
+ * @param script - The GOScript instance
+ * @param prefix - Shared prefix of the files, see {@link reportPrefix}
+ * @param outcomes - One outcome per request id
+ * @param writes - What the writes did, when there were any
+ * @returns The paths written
+ */
+export async function exportReport(
+  script: Core.GOScript,
+  prefix: string,
+  outcomes: ReadonlyArray<ShipmentTtl>,
+  writes: ReadonlyArray<ExtendOutcome>,
+): Promise<ReadonlyArray<string>> {
+  const written = new Map(writes.map((write) => [`${write.requestId}\u0000${write.addressType}`, write]));
+  const paths: string[] = [];
+
+  script.logger.section('Report');
+  for (const status of REPORT_STATUSES) {
+    const rows = outcomes
+      .filter((outcome) => outcome.status === status)
+      .map((outcome) => toReportRow(outcome, written));
+    const outputPath = script.paths.resolvePath(`${prefix}-${status}.json`, Core.GOPathType.OUTPUT);
+
+    await Core.createRowListExporter<Record<string, unknown>>({ outputPath, format: 'json' }).export(rows);
+    script.logger.success(`${status}: ${String(rows.length)} → ${outputPath}`);
+    paths.push(outputPath);
+  }
+
+  return paths;
 }
 
 /**

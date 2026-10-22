@@ -1,5 +1,3 @@
-import type { Core } from '@go-automation/go-common';
-
 /**
  * Script configuration interface
  * Represents all validated configuration parameters
@@ -35,11 +33,8 @@ export interface SendExtendTtlConfig {
   /** Whether the confirmation covering every write is skipped. */
   readonly yes: boolean;
 
-  /** Report file name. */
+  /** Prefix of the report files. */
   readonly outputFile: string | undefined;
-
-  /** Report format. */
-  readonly outputFormat: Core.GOExportFormat;
 
   /** Table holding the shipment addresses. */
   readonly tableName: string;
