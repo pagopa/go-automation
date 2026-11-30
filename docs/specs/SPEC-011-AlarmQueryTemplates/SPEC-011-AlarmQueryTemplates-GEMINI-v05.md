@@ -1,7 +1,7 @@
 # SPEC-011 · Query pronte per tipo di allarme e pattern con Drain in go-report-error-patterns — v05
 
 - Stato: **approvata**. Tutte le decisioni D1–D13 sono chiuse.
-- Autore: Gemini.
+- Autore: Gemini (`Gemini 3.8 Flash (High)`, livello di reasoning: `High`).
 - Origine: richiesta del committente del 25 novembre 2026: rendere facoltativa la query nel file di configurazione e
   sceglierla in base al tipo di allarme, ricavando il `pod_app` dal nome per gli allarmi k8s. La query di riferimento
   è quella condivisa da Gaspare Perricone lo stesso giorno. Richiesta del 26 novembre 2026: ridurre al minimo le query
@@ -15,7 +15,7 @@
     `queryVariables`. Modello `interop-k8s-backend` a catalogo con pipeline di parsing standard e fallback
     `fields coalesce(msg, log) as patternText` (§3.2, §3.7).
   - **D9 (modello API Gateway)**: chiusa. Chi gestisce l'allarme definisce la query e le variabili. Modello
-    `interop-apigw-5xx` a catalogo con `filter apigwId = "{{apigwId}}"` e `apigwId` fornito in `queryVariables` (§3.2).
+    `interop-apigw` a catalogo con `filter apigwId = "{{apigwId}}"`, filtro parametrato `filter status >= {{statusCode}}` (con `statusCode` passato in `queryVariables` o ricavato dal suffisso dell'allarme, es. 500 per `5xx`), e `apigwId` fornito in `queryVariables` (§3.2).
   - **D10 (motore predefinito)**: chiusa. `drain` predefinito per tutte le voci di configurazione; possibilità di
     passare a `cloudwatch` voce per voce con `"patternEngine": "cloudwatch"` (§3.8).
   - **D11 (libreria Drain)**: chiusa. Adozione della libreria `@agentix-e/drain-ts` 1.1.1 con versione bloccata nel
@@ -269,14 +269,14 @@ Catalogo iniziale:
   },
 },
 {
-  id: 'interop-apigw-5xx',
-  description: 'Allarmi 5xx di API Gateway di Interop',
-  alarmNamePattern: /^interop-(?<apiName>[a-z0-9.-]+?)-(?<env>[a-z]+)-apigw-5xx$/,
+  id: 'interop-apigw',
+  description: 'Allarmi API Gateway di Interop',
+  alarmNamePattern: /^interop-(?<apiName>[a-z0-9.-]+?)-(?<env>[a-z]+)-apigw-(?<statusSuffix>5xx|\d{3})$/,
   logGroup: 'amazon-apigateway-interop-access-logs-{{env}}',
   query: {
     lines: [
       'filter apigwId = "{{apigwId}}"',
-      'filter status like /^5\\d\\d$/',
+      'filter status >= {{statusCode}}',
       'fields concat(sourceIp, " - ", status, " - ", requestPath) as msg',
     ],
     patternField: 'msg',
@@ -285,14 +285,18 @@ Catalogo iniziale:
 ```
 
 Nel modello API Gateway `apigwId` non si ricava dal nome: va dato con `queryVariables.apigwId`. Se manca, lo script si
-ferma prima di interrogare AWS (§3.4). Il filtro sui 5xx usa `/^5\d\d$/` invece di `/5./`, che vale per qualunque
-stato con un 5 seguito da un altro carattere.
+ferma prima di interrogare AWS (§3.4). Il codice di stato è parametrizzato con `filter status >= {{statusCode}}`, dove
+`statusCode` può essere passato in `queryVariables.statusCode` oppure dedotto dal suffisso dell'allarme (es. `5xx` ->
+`500`). Se l'allarme richiede campi o filtri differenti (es. `httpMethod` o `integrationError`), si definisce una query
+a mano strutturata (§3.3) oppure un nuovo template dedicato.
 
 ### 3.3 La query a mano (D8)
 
 `queryAwsCloudWatch` (stringa) è sostituita da `query` (un `PatternQuery`, §2). La possibilità di scrivere una query a
 mano resta; cambia la forma. Con `query` è obbligatorio `logGroup`. Le righe passano per la stessa sostituzione delle
 variabili dei modelli, quindi `{{alarmName}}` e `queryVariables` valgono anche qui.
+Se una configurazione presenta ancora la vecchia proprietà stringa `queryAwsCloudWatch`, lo script termina in
+fail-fast con un errore esplicito che guida all'uso del riconoscimento automatico o della struttura `query`.
 
 ### 3.4 Variabili e pod (D2)
 
@@ -780,9 +784,9 @@ dependency-cruiser dopo l'aggiunta della dipendenza.
 - **D7 · Allarme senza modello e senza query.** Errore fail-fast. _Risposta del 25 novembre 2026._
 - **D8 · Forma della query a mano.** `query` strutturata (`lines` + `patternField`) al posto della stringa
   `queryAwsCloudWatch`. _Risposta del 25 novembre 2026._
-- **D9 · Modello API Gateway.** Chiusa. La definizione compete a chi conosce l'allarme; valori puntuali (come `apigwId`)
-  si passano tramite `queryVariables`. Modello `interop-apigw-5xx` a catalogo con `filter apigwId = "{{apigwId}}"` (§3.2).
-  _Risposta del 27 novembre 2026._
+- **D9 · Modello API Gateway.** Chiusa. La definizione compete a chi conosce l'allarme; valori puntuali (come `apigwId`
+  e `statusCode`) si passano tramite `queryVariables`. Modello `interop-apigw` a catalogo con `filter apigwId = "{{apigwId}}"` e `filter status >= {{statusCode}}` (§3.2).
+  _Risposta del 27 novembre 2026, aggiornato il 30 novembre 2026._
 - **D10 · Motore predefinito.** Chiusa. `drain` predefinito per tutte le voci di configurazione; possibilità di passare
   a `cloudwatch` voce per voce con `"patternEngine": "cloudwatch"` (§3.8). _Risposta del 27 novembre 2026._
 - **D11 · Libreria Drain.** Chiusa. `@agentix-e/drain-ts` 1.1.1, a versione esatta nel catalogo del workspace, usata

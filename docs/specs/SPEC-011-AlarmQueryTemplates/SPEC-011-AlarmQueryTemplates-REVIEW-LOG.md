@@ -75,5 +75,21 @@ restano fuori, esempi e test aggiornati. Resta aperta la seconda parte di D12 (m
 
 ## v05 (27 novembre 2026)
 
-Redatta da Gemini in continuità con il ciclo v01–v04. Tutte le decisioni (D1–D13) sono chiuse e approvate. La specifica
+Redatta da Gemini (`Gemini 3.8 Flash (High)`, livello di reasoning: `High`) in continuità con il ciclo v01–v04. Tutte le decisioni (D1–D13) sono chiuse e approvate. La specifica
 è pronta per l'implementazione.
+
+## Intervista e allineamento operativo /grill-me (30 novembre 2026)
+
+- **Modello e reasoning**: `Gemini 3.8 Flash (High)` (`gemini-3.8-flash-high`), livello di reasoning: `High` (effort: `1.0`).
+- **Partecipanti**: Gaspare Perricone (Committente), Gemini (Assistente).
+
+Incontro di chiarimento e walk-through dell'albero decisionale di implementazione:
+- **Template API Gateway (`interop-apigw`)**: generalizzato con filtro `filter status >= {{statusCode}}`, dove `statusCode` è configurabile tramite `queryVariables` o dedotto dal suffisso dell'allarme (`5xx` -> 500). L'architettura valorizza l'estensibilità: facilità di aggiungere nuovi modelli e pieno supporto alla forma a mano `query: { lines, patternField }` per allarmi con campi o log non standard.
+- **Fail-fast su configurazioni legacy**: se un file di configurazione presenta la proprietà deprecata `queryAwsCloudWatch`, l'esecuzione termina immediatamente con un errore esplicito e informativo.
+- **Segnalazione troncamento a 10.000 righe (D13)**: confermata la segnalazione via `logger.warning` nel log di esecuzione durante la lettura con Drain, mantenendo la struttura dei tre report finali inalterata.
+- **Pulizia e standardizzazione `configs/`**: aggiornamento dei 7 file reali k8s (senza query né logGroup), conversione di `interopApiConfig.json` e `auth5xx.json`, aggiornamento di `config.example.json` e rimozione dei file temporanei di test (es. `api.json`).
+- **Sequenza di implementazione a 3 fasi**:
+  - *Fase 1*: Nuovi tipi, Catalogo Template (`query-templates.ts`), aggiornamento risoluzione token regex per il motore CloudWatch (`pattern-analyzer.ts`) e test.
+  - *Fase 2*: Integrazione modulo Drain (`drain-patterns.ts`, dipendenza `@agentix-e/drain-ts`), modulo di lettura log (`log-reader.ts`) con limite 10.000 righe e warning, logica di routing motore in `alarm-analysis.ts` e test.
+  - *Fase 3*: Migrazione dei file in `configs/`, aggiornamento documentazione (`README.md`, `STATIC_TOKEN_RESOLUTION.md`).
+- **Ambiente di lavoro**: isolamento locale confermato all'interno di `scripts/go/go-report-error-patterns/` senza modifiche o ripristini al monorepo radice.
