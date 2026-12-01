@@ -16,9 +16,10 @@ import { positiveIntegerValidator } from './libs/positiveIntegerValidator.js';
 /**
  * Script metadata
  *
- * `supportsDryRun` is declared for `--extend`, the only thing here that
- * writes. The check on its own is a read, and a dry run of it would differ
- * from a real one only by withholding the answer.
+ * Dry-run is the script's own `--dry-run` parameter, not a metadata flag: it
+ * applies to `--extend`, the only thing here that writes. The check on its own
+ * is a read, and a dry run of it would differ from a real one only by
+ * withholding the answer.
  */
 export const scriptMetadata: GOScriptMetadata = {
   name: 'Send Extend Ttl',
