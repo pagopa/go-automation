@@ -1,12 +1,10 @@
 import type { GOLogger } from '@pagopa/go-common/logging';
 
-import type { LogActionRenderer } from '../../../../engine/actions/LogActionRenderer.js';
-import type { LogActionValues } from '../../../../engine/actions/LogActionValues.js';
-import { interpolatePlaceholders } from '../../../../engine/context/templatePlaceholders.js';
-import type { LogAction } from '../../../../engine/types/CaseAction.js';
+import type { LogAction, LogActionRenderer, LogActionValues } from '../../../../engine/index.js';
+import { interpolatePlaceholders } from '../../../../engine/internal.js';
 import { renderLogActionText, resolveLogActionRows, UNAVAILABLE_VALUE } from './renderLogAction.js';
 
-/** Console block of a known or unknown case. */
+/** Console block of a known or unknown error. */
 interface StructuredLogBanner {
   readonly kind: 'success' | 'warning';
   readonly text: string;
@@ -20,8 +18,8 @@ interface StructuredLogBanner {
  * reach `Object.prototype` (e.g. `'toString'`).
  */
 const BANNERS: ReadonlyMap<string, StructuredLogBanner> = new Map([
-  ['known-case', { kind: 'success', text: 'Caso noto rilevato', titleField: 'Caso', dropUnavailable: false }],
-  ['unknown-case', { kind: 'warning', text: 'Caso non riconosciuto', titleField: 'Esito', dropUnavailable: true }],
+  ['known-error', { kind: 'success', text: 'Errore noto rilevato', titleField: 'Caso', dropUnavailable: false }],
+  ['unknown-error', { kind: 'warning', text: 'Errore non riconosciuto', titleField: 'Esito', dropUnavailable: true }],
 ]);
 
 /**

@@ -7,7 +7,7 @@ import { interop } from '../../../../toolkits/interop/index.js';
 import type { Runbook } from '../../../../engine/index.js';
 
 import { ONE_TRUST_NOTICES_ALARM as ALARM } from './alarmDefinition.js';
-import { KNOWN_CASES } from './knownCases.js';
+import { KNOWN_ERRORS } from './knownErrors.js';
 
 /**
  * Builds the k8s-interop-be-one-trust-notices-errors-prod runbook definition.
@@ -16,7 +16,7 @@ import { KNOWN_CASES } from './knownCases.js';
  */
 export function buildRunbook(): Runbook {
   return interop.k8s.createInteropK8sAlarmRunbook({
-    id: ALARM.runbookKey,
+    alarm: ALARM,
     metadata: {
       name: ALARM.runbookKey,
       description: 'Diagnosi degli errori OneTrust del servizio interop-be-one-trust-notices in produzione',
@@ -25,8 +25,6 @@ export function buildRunbook(): Runbook {
       team: 'GO',
       tags: ['interop', 'k8s', 'onetrust'],
     },
-    service: { name: ALARM.podApp, logGroup: ALARM.logGroup, varPrefix: ALARM.varPrefix },
-    resolveAlarmContext: ALARM.resolveContext,
     queryProfile: {
       ...interop.k8s.INTEROP_K8S_QUERY_PROFILE,
       id: 'interop-one-trust-notices-prod',
@@ -40,7 +38,7 @@ export function buildRunbook(): Runbook {
 | display @timestamp, pod_app, cid, @message
 | sort @timestamp asc`,
     },
-    knownCases: KNOWN_CASES,
+    knownErrors: KNOWN_ERRORS,
     analysisDefaults: {
       runbookName: ALARM.runbookKey,
       links: [

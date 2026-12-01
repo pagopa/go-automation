@@ -2,9 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { RunbookOutput } from '../RunbookOutput.js';
-import type { RunbookResultField } from '../RunbookOutputContext.js';
+import type { RunbookResultField } from '../RunbookResultField.js';
 import type { RunbookOutcome } from '../RunbookOutcome.js';
 import { classifyRunbookOutcome } from '../classifyRunbookOutcome.js';
+import type { CoverageEntry } from '../../../../engine/types/CoverageEntry.js';
 
 const RETENTION_ERROR =
   "CloudWatch Logs StartQuery failed: [MalformedQueryException] Query's end date and time is either " +
@@ -17,13 +18,14 @@ function output(
     readonly recordsScanned?: number;
     readonly recordsMatched?: number;
     readonly fields?: ReadonlyArray<RunbookResultField>;
+    readonly incompleteSources?: number;
   } = {},
 ): RunbookOutput {
   const recordsScanned = options.recordsScanned ?? 0;
   const recordsMatched = options.recordsMatched ?? 0;
 
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '5.0.0',
     generatedAt: '2026-09-01T10:00:00.000Z',
     runbook: {
       id: 'test-runbook',
@@ -39,11 +41,15 @@ function output(
       durationMs: 1000,
       status: outcome.kind === 'failed' ? 'failed' : 'completed',
       stepsExecuted: 1,
-      earlyResolution: false,
       recoveredErrors: options.recoveredErrors ?? [],
     },
     input: {},
     outcome,
+    chains: [],
+    coverage: {
+      complete: (options.incompleteSources ?? 0) === 0,
+      sources: incompleteSources(options.incompleteSources ?? 0),
+    },
     telemetry: {
       cloudWatchLogs: {
         queryCount: 1,
@@ -59,28 +65,34 @@ function output(
   };
 }
 
+function incompleteSources(count: number): ReadonlyArray<CoverageEntry> {
+  return Array.from({ length: count }, (_unused, index) => ({
+    stepId: `query-${String(index)}`,
+    complete: false,
+    reason: 'unavailable' as const,
+  }));
+}
+
 describe('classifyRunbookOutcome', () => {
-  it('classifies known cases, unknown cases and failures', () => {
+  it('classifies known errors, unknown errors and failures', () => {
     const hit = output(
       {
-        kind: 'known-case-matched',
-        primaryCaseId: 'lambda-timeout',
-        primaryCaseDescription: 'Timeout',
-        matchedCases: [{ id: 'lambda-timeout', description: 'Timeout', priority: 100 }],
+        kind: 'known-error-matched',
+        detections: [{ code: 'lambda-timeout', description: 'Timeout', evidenceRows: 1, errors: 1, observations: [] }],
         message: 'm',
       },
       { recordsMatched: 1, recordsScanned: 10 },
     );
     const cases: ReadonlyArray<readonly [string, RunbookOutput, string]> = [
-      ['a matched known case', hit, 'HIT'],
+      ['a matched known error', hit, 'HIT'],
       [
-        'an unknown case with matched records',
-        output({ kind: 'unknown-case', casesEvaluated: 2, message: 'm' }, { recordsMatched: 5, recordsScanned: 100 }),
+        'an unknown error with matched records',
+        output({ kind: 'unknown-error', casesEvaluated: 2, message: 'm' }, { recordsMatched: 5, recordsScanned: 100 }),
         'MISS',
       ],
       [
-        'an unknown case with no matched records',
-        output({ kind: 'unknown-case', casesEvaluated: 0, message: 'm' }),
+        'an unknown error with no matched records',
+        output({ kind: 'unknown-error', casesEvaluated: 0, message: 'm' }),
         'NO-DATA',
       ],
       [
@@ -89,12 +101,23 @@ describe('classifyRunbookOutcome', () => {
         'CONFIG-ERROR',
       ],
       ['a generic failure', output({ kind: 'failed', error: 'boom', message: 'm' }), 'EXECUTION-ERROR'],
+      [
+        'an inconclusive case',
+        output({ kind: 'inconclusive', casesEvaluated: 2, message: 'm' }, { incompleteSources: 1 }),
+        'INCONCLUSIVE',
+      ],
     ];
 
     for (const [name, runbookOutput, status] of cases) {
       assert.strictEqual(classifyRunbookOutcome(runbookOutput).status, status, name);
     }
-    assert.strictEqual(classifyRunbookOutcome(hit).primaryCaseId, 'lambda-timeout');
+    assert.deepStrictEqual(classifyRunbookOutcome(hit).matchedKnownErrorCodes, ['lambda-timeout']);
+    assert.deepStrictEqual(
+      classifyRunbookOutcome(
+        output({ kind: 'inconclusive', casesEvaluated: 2, message: 'm' }, { incompleteSources: 2 }),
+      ).incompleteSources,
+      { unavailable: 2 },
+    );
   });
 
   it('classifies a fatal query outside log retention as NO-DATA', () => {
@@ -127,7 +150,7 @@ describe('classifyRunbookOutcome', () => {
   it('does not turn a recoverable retention failure into CONFIG-ERROR when other logs were scanned', () => {
     const result = classifyRunbookOutcome(
       output(
-        { kind: 'unknown-case', casesEvaluated: 1, message: 'No known case' },
+        { kind: 'unknown-error', casesEvaluated: 1, message: 'No known error' },
         {
           recoveredErrors: [{ stepId: 'optional-query', error: RETENTION_ERROR }],
           recordsScanned: 10,
@@ -143,18 +166,16 @@ describe('classifyRunbookOutcome', () => {
     const fields = [{ name: 'apiGwErrorMessage', label: 'Error message API GW', value: 'Internal server error' }];
     const miss = classifyRunbookOutcome(
       output(
-        { kind: 'unknown-case', casesEvaluated: 26, message: 'no match', fallbackMessage: 'Caso non riconosciuto' },
+        { kind: 'unknown-error', casesEvaluated: 26, message: 'no match', fallbackMessage: 'Caso non riconosciuto' },
         { recordsScanned: 100, recordsMatched: 5, fields },
       ),
     );
     // A HIT without CloudWatch statistics reports no scan counters.
     const { telemetry: _withoutTelemetry, ...hitOutput } = output(
       {
-        kind: 'known-case-matched',
-        primaryCaseId: 'c',
-        primaryCaseDescription: 'd',
+        kind: 'known-error-matched',
         message: 'matched',
-        matchedCases: [{ id: 'c', description: 'd', priority: 1 }],
+        detections: [{ code: 'c', description: 'd', evidenceRows: 1, errors: 1, observations: [] }],
       },
       { fields },
     );
@@ -164,7 +185,7 @@ describe('classifyRunbookOutcome', () => {
     assert.deepStrictEqual(miss.fields, fields);
     assert.strictEqual(miss.fallbackMessage, 'Caso non riconosciuto');
     assert.strictEqual(hit.status, 'HIT');
-    assert.deepStrictEqual(hit.matchedCaseIds, ['c']);
+    assert.deepStrictEqual(hit.matchedKnownErrorCodes, ['c']);
     assert.strictEqual(hit.fields, undefined);
     assert.strictEqual(hit.cloudWatchRecordsScanned, undefined);
   });

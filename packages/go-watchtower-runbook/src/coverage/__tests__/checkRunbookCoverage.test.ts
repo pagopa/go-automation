@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { KnownCase, Runbook } from '@pagopa/go-runbook';
-import type { KnownCaseAnalysis } from '@pagopa/go-runbook/output';
+import type { KnownError, Runbook } from '@pagopa/go-runbook';
+import type { KnownErrorAnalysis } from '@pagopa/go-runbook/output';
 import type { RunbookAnalysisDefaults } from '@pagopa/go-runbook/toolkits/common';
 import { INTEROP_DOWNSTREAMS } from '@pagopa/go-runbook/toolkits/interop';
 import { SEND_DOWNSTREAMS } from '@pagopa/go-runbook/toolkits/send';
@@ -31,7 +31,7 @@ describe('checkRunbookCoverage', () => {
 
     assert.deepStrictEqual(report.errors, []);
     assert.strictEqual(report.checkedRunbooks, 1);
-    assert.strictEqual(report.checkedKnownCases, 1);
+    assert.strictEqual(report.checkedKnownErrors, 1);
     assert.ok(report.checkedReferences >= 3);
   });
 
@@ -41,7 +41,7 @@ describe('checkRunbookCoverage', () => {
     const error = report.errors.find((issue) => issue.code === 'DOWNSTREAM_NOT_FOUND');
     assert.ok(error, 'expected a DOWNSTREAM_NOT_FOUND error');
     assert.strictEqual(error.declaredValue, 'Konecta');
-    assert.strictEqual(error.knownCaseId, 'primary');
+    assert.strictEqual(error.knownErrorId, 'SEND_APIGW_COMMON_PRIMARY');
   });
 
   it('suggests the censused value on a case-only or type mismatch without accepting it', async () => {
@@ -88,7 +88,10 @@ describe('checkRunbookCoverage', () => {
     ];
 
     for (const [code, options] of cases) {
-      assert.ok((await run(options)).errors.some((issue) => issue.code === code), code);
+      assert.ok(
+        (await run(options)).errors.some((issue) => issue.code === code),
+        code,
+      );
     }
   });
 
@@ -96,7 +99,7 @@ describe('checkRunbookCoverage', () => {
     const report = await run({
       registrations: [
         registration('send-runbook', 'SEND', [INTEROP_ALARM], runbookOf({}, {})),
-        registration('interop-runbook', 'INTEROP', [ALARM], runbookOf({}, {})),
+        registration('interop-runbook', 'INTEROP', [ALARM], runbookOf({}, {}, 'INTEROP_APIGW_COMMON_PRIMARY')),
       ],
     });
 
@@ -122,7 +125,10 @@ describe('checkRunbookCoverage', () => {
     ];
 
     for (const [code, options] of cases) {
-      assert.ok((await run(options)).errors.some((issue) => issue.code === code), code);
+      assert.ok(
+        (await run(options)).errors.some((issue) => issue.code === code),
+        code,
+      );
     }
   });
 
@@ -164,7 +170,10 @@ describe('checkRunbookCoverage', () => {
       const report = await run(options);
       assert.deepStrictEqual(report.errors, [], codes.join());
       for (const code of codes) {
-        assert.ok(report.warnings.some((issue) => issue.code === code), code);
+        assert.ok(
+          report.warnings.some((issue) => issue.code === code),
+          code,
+        );
       }
     }
   });
@@ -194,7 +203,7 @@ describe('checkRunbookCoverage', () => {
 // ─── fixtures ─────────────────────────────────────────────────────────────────
 
 interface RunOptions {
-  readonly analysis?: Partial<KnownCaseAnalysis>;
+  readonly analysis?: Partial<KnownErrorAnalysis>;
   readonly defaults?: RunbookAnalysisDefaults;
   readonly alarmNames?: ReadonlyArray<string>;
   readonly ignoreReasons?: ReadonlyArray<IgnoreReasonDto>;
@@ -207,7 +216,12 @@ interface RunOptions {
 /** Checks one SEND runbook (or `registrations`) against the SEND and INTEROP census. */
 async function run(options: RunOptions = {}): ReturnType<typeof checkRunbookCoverage> {
   const registrations = options.registrations ?? [
-    registration('rb', 'SEND', options.alarmNames ?? [ALARM], runbookOf(options.defaults ?? {}, options.analysis ?? {})),
+    registration(
+      'rb',
+      'SEND',
+      options.alarmNames ?? [ALARM],
+      runbookOf(options.defaults ?? {}, options.analysis ?? {}),
+    ),
   ];
   return await checkRunbookCoverage({
     registry: registryOf(registrations),
@@ -242,7 +256,11 @@ function registration(
   };
 }
 
-function runbookOf(defaults: RunbookAnalysisDefaults, analysis: Partial<KnownCaseAnalysis>): Runbook {
+function runbookOf(
+  defaults: RunbookAnalysisDefaults,
+  analysis: Partial<KnownErrorAnalysis>,
+  code = 'SEND_APIGW_COMMON_PRIMARY',
+): Runbook {
   return {
     metadata: {
       id: 'rb',
@@ -254,20 +272,19 @@ function runbookOf(defaults: RunbookAnalysisDefaults, analysis: Partial<KnownCas
       tags: [],
     },
     steps: [],
-    knownCases: [knownCase(analysis)],
+    knownErrors: [knownError(analysis, code)],
     fallbackAction: { type: 'log', level: 'info', title: 'fallback' },
     cloudExecutionPolicy: { sideEffects: 'NONE' },
     analysisDefaults: defaults,
   };
 }
 
-function knownCase(analysis: Partial<KnownCaseAnalysis>): KnownCase {
+function knownError(analysis: Partial<KnownErrorAnalysis>, code: string): KnownError {
   return {
-    id: 'primary',
+    code,
     description: 'primary',
-    priority: 100,
     condition: { type: 'contains', ref: 'steps.query', regex: 'boom' },
-    action: { type: 'log', level: 'info', renderAs: 'known-case', title: 'primary' },
+    action: { type: 'log', level: 'info', renderAs: 'known-error', title: 'primary' },
     analysis: {
       resolution: 'Chiusura - caso noto.',
       proposedStatus: 'COMPLETED',

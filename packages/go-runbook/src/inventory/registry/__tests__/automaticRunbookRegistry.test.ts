@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { logAction } from '../../../engine/actions/ActionFactories.js';
-import type { Runbook } from '../../../engine/types/Runbook.js';
 import { RunbookCatalog } from '../../../toolkits/common/registration/RunbookCatalog.js';
 import { RunbookKinds } from '../../../toolkits/common/registration/RunbookKind.js';
 import { RunbookProducts } from '../../../toolkits/common/registration/RunbookProduct.js';
@@ -26,37 +24,6 @@ function registrationOf(key: string): RunbookRegistration {
   };
 }
 
-/** A minimal runbook, with or without the explicit cloud policy. */
-function minimalRunbook(withPolicy: boolean): Runbook {
-  return {
-    metadata: {
-      id: 'test',
-      name: 'test',
-      description: 'test',
-      version: '1.0.0',
-      type: 'alarm-resolution',
-      team: 'GO',
-      tags: [],
-    },
-    steps: [
-      {
-        step: {
-          id: 'read-only',
-          label: 'Read only',
-          kind: 'data',
-          async execute() {
-            await Promise.resolve();
-            return { success: true };
-          },
-        },
-      },
-    ],
-    knownCases: [],
-    fallbackAction: logAction({ level: 'info', title: 'done' }),
-    ...(withPolicy ? { cloudExecutionPolicy: { sideEffects: 'NONE' as const } } : {}),
-  };
-}
-
 describe('RUNBOOK_CATALOG', () => {
   it('resolves every alarm name to the descriptor of its key and nothing else', () => {
     for (const descriptor of RUNBOOK_CATALOG.listDescriptors()) {
@@ -76,16 +43,35 @@ describe('RUNBOOK_CATALOG', () => {
       first.map(({ key }) => key).sort(),
     );
     assert.ok(first.every(({ definitionDigest }) => /^sha256-[a-f0-9]{64}$/.test(definitionDigest)));
-    // The default registry delegates to RUNBOOK_CATALOG.validateForCloud().
     assert.doesNotThrow(() => validateCloudRunbookRegistry());
   });
 
-  it('rejects a custom registry entry without an explicit cloud policy', () => {
-    assert.throws(
-      () => validateCloudRunbookRegistry(new Map([['alarm', () => minimalRunbook(false)]])),
-      /Cloud runbook registry rejected "alarm".*does not declare cloud sideEffects=NONE/u,
+  it('publishes the product and the known errors of every runbook, with the four COMMON codes shared', () => {
+    const descriptors = RUNBOOK_CATALOG.listDescriptors();
+    for (const descriptor of descriptors) {
+      const resolved = RUNBOOK_CATALOG.resolveByKey(descriptor.key);
+      assert.strictEqual(descriptor.product, resolved?.product);
+      assert.deepStrictEqual(
+        descriptor.knownErrors.map(({ code }) => code),
+        resolved?.build().knownErrors.map(({ code }) => code),
+      );
+    }
+    const published = descriptors.flatMap(({ knownErrors }) => knownErrors);
+    assert.ok(
+      published.every(({ title }) => !title.includes('{{')),
+      'a catalog title never interpolates the occurrence',
     );
-    assert.doesNotThrow(() => validateCloudRunbookRegistry(new Map([['alarm', () => minimalRunbook(true)]])));
+    assert.strictEqual(
+      published.find(({ code }) => code === 'SEND_LAMBDA_COMMON_LAM-TIM')?.title,
+      'Timeout runtime della Lambda',
+    );
+    const codes = published.map(({ code }) => code);
+    assert.deepStrictEqual([...new Set(codes.filter((code) => code.includes('_COMMON_')))].sort(), [
+      'SEND_APIGW_COMMON_API-GW-AUT-ERR',
+      'SEND_APIGW_COMMON_API-GW-AUT-TIM',
+      'SEND_LAMBDA_COMMON_LAM-OUT-OF-MEM',
+      'SEND_LAMBDA_COMMON_LAM-TIM',
+    ]);
   });
 
   it('builds lazily: nothing at construction, one build per resolved descriptor, a fresh build per execution', () => {
@@ -113,9 +99,11 @@ describe('RUNBOOK_CATALOG', () => {
     assert.notStrictEqual(resolved.build(), resolved.build(), 'every execution gets a fresh runbook');
     assert.strictEqual(buildCalls, 3);
     assert.deepStrictEqual(registry.listDescriptors(), [resolved.descriptor]);
-    assert.strictEqual(buildCalls, 3, 'listDescriptors reuses the memoized descriptors');
+    assert.strictEqual(buildCalls, 4, 'listDescriptors reuses the descriptors, and builds once to check the codes');
+    registry.listDescriptors();
+    assert.strictEqual(buildCalls, 4, 'the listed descriptors are memoized');
     registry.validateForCloud();
-    assert.strictEqual(buildCalls, 4, 'validateForCloud builds every runbook again');
+    assert.strictEqual(buildCalls, 5, 'validateForCloud builds every runbook again');
   });
 
   it('resolves complete descriptors on a cold catalog, identical to the listed ones', () => {

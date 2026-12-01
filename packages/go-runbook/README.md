@@ -1,8 +1,9 @@
 # go-runbook
 
 Motore runbook dichiarativo: definisce ed esegue procedure operative
-strutturate come sequenze di step tipizzati, con branching condizionale,
-matching su casi noti e azioni associate. Contiene anche i toolkit per le
+strutturate come sequenze di step tipizzati, con
+rilevazione di tutti i casi noti presenti nell'evidenza (in ordine di tempo),
+copertura dell'evidenza e azioni associate. Contiene anche i toolkit per le
 famiglie di allarmi e i runbook concreti di SEND e INTEROP.
 
 ## Installazione
@@ -32,15 +33,15 @@ Solo `./runtime` carica gli SDK: gli altri sei entrypoint funzionano senza nessu
 
 ## Entrypoint
 
-| Import                                | Contenuto                                                                                                                                                                   |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@pagopa/go-runbook`                  | **Engine**: tipi, contesto, condizioni, step di controllo, azioni, trace, `RunbookBuilder`, `RunbookEngine`. Non conosce AWS, prodotti, allarmi né Watchtower.              |
-| `@pagopa/go-runbook/output`           | Contratto dell'output dei runbook verso Watchtower (`RunbookOutput`, `classifyRunbookOutcome`, …).                                                                          |
-| `@pagopa/go-runbook/toolkits/common`  | Toolkit operativo comune: `OperationalRunbookEngine`, step AWS e HTTP, famiglie `apigw`, `lambda`, `service` senza dati di prodotto, account logici, helper di test.        |
-| `@pagopa/go-runbook/toolkits/send`    | Toolkit SEND: pipeline e profili SEND delle famiglie (`apigw`, `lambda`, `service`, `downstream`), `SEND_DOWNSTREAMS`, `SEND_ACCOUNTS`.                                     |
-| `@pagopa/go-runbook/toolkits/interop` | Toolkit INTEROP: famiglie `interop.apigw` e `interop.k8s`, ambienti e downstream INTEROP.                                                                                   |
-| `@pagopa/go-runbook/inventory`        | Runbook concreti e catalogo (`RUNBOOK_CATALOG`, `RUNBOOK_REGISTRY`, `RunbookDescriptor`, …).                                                                                |
-| `@pagopa/go-runbook/runtime`          | Composizione per l'esecuzione: `executeRunbookForOccurrence`, `createServiceRegistry`, `bindServicesToOccurrence`, porta degli account (`createAwsAccountsPort`), reporter. |
+| Import                                | Contenuto                                                                                                                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@pagopa/go-runbook`                  | **Engine**: tipi, contesto, condizioni, step di controllo, azioni, trace, `RunbookBuilder`, `RunbookEngine`. Non conosce AWS, prodotti, allarmi né Watchtower.                                          |
+| `@pagopa/go-runbook/output`           | Contratto dell'output dei runbook verso Watchtower (`RunbookOutput` schema `3.0.0`, `classifyRunbookOutcome`, `buildErrorChains`, `renderErrorChainLines`, `buildCoverageLines`, bozza d'analisi, …).   |
+| `@pagopa/go-runbook/toolkits/common`  | Toolkit operativo comune: `OperationalRunbookEngine`, step CloudWatch Logs, famiglie `apigw`, `lambda`, `service` senza dati di prodotto, account logici, helper di test.                               |
+| `@pagopa/go-runbook/toolkits/send`    | Toolkit SEND: pipeline e profili SEND delle famiglie (`apigw`, `lambda`, `service`, `downstream`), `SEND_DOWNSTREAMS`, `SEND_ACCOUNTS`.                                                                 |
+| `@pagopa/go-runbook/toolkits/interop` | Toolkit INTEROP: famiglie `interop.apigw` e `interop.k8s`, ambienti e downstream INTEROP.                                                                                                               |
+| `@pagopa/go-runbook/inventory`        | Runbook concreti e catalogo (`RUNBOOK_CATALOG`, `RUNBOOK_REGISTRY`, `RunbookDescriptor`, …).                                                                                                            |
+| `@pagopa/go-runbook/runtime`          | Composizione per l'esecuzione: `executeRunbookForOccurrence`, `createServiceRegistry`, `bindServicesToOccurrence`, porta degli account (`createAwsAccountsPort`), reporter, `scrubAwsProfileNamesDeep`. |
 
 Solo `./runtime` usa gli SDK AWS. Gli altri entrypoint usano i contratti senza
 SDK di `@pagopa/go-aws` (`./cloudwatch-logs/insights`, `./profiles`) e le porte
@@ -51,11 +52,24 @@ di `ServiceRegistry`, che i servizi di go-aws soddisfano strutturalmente.
 I sorgenti stanno in `src/inventory/<prodotto>/<famiglia>/<alarm-name>/`
 (per esempio `src/inventory/send/apigw/pn-delivery-B2B-ApiGwAlarm/`). Ogni
 cartella contiene `runbook.ts` (con `buildRunbook()`), `registration.ts` e di
-solito `knownCases.ts` e `knownServices.ts`. Le registrazioni di ogni prodotto
+solito `knownErrors.ts` e `knownServices.ts`. Le registrazioni di ogni prodotto
 sono raccolte in `src/inventory/<prodotto>/manifest.ts`.
 
 Per crearne uno nuovo: `pnpm create:runbook` (vedi
 [bins/create-runbook/README.md](../../bins/create-runbook/README.md)).
+
+## Il codice di un errore noto
+
+Ogni errore noto ha un `code`, unico in tutto il catalogo e uguale nel YAML di go-runbooks e in Watchtower: è la
+chiave che lega le tre fonti. Ha quattro parti separate da `_`:
+`<PRODOTTO>_<FAMIGLIA>_<ACRONIMO DEL RUNBOOK>_<ABBREVIAZIONE>`, per esempio
+`INTEROP_K8S_K8IBARRWSE_ATT-REG-TEM-NET-ERR`. Un errore noto che una famiglia aggiunge a più runbook ha l'acronimo
+`COMMON` (`SEND_LAMBDA_COMMON_LAM-TIM`).
+
+Il codice si scrive nel sorgente quando l'errore noto nasce, e non si ricalcola: rinominare un runbook non lo cambia.
+Lo propone `pnpm known-error:code <chiave del runbook> <nome-in-kebab-case>` (con `--common` per un errore noto della
+famiglia), che usa `knownErrorCodeOf`. `RunbookCatalog.validateForCloud` rifiuta un codice fuori forma, più lungo di
+100 caratteri o dato a due errori noti diversi. Un codice che cambia va cambiato anche in go-runbooks e in Watchtower.
 
 ## Esempio
 
@@ -66,7 +80,7 @@ import { CloudWatchLogsQueryStep, OperationalRunbookEngine } from '@pagopa/go-ru
 const runbook = RunbookBuilder.create('alarm-api-gw-5xx')
   .metadata({ name: 'API GW 5xx' /* ... */ })
   .step(new CloudWatchLogsQueryStep({/* ... */}))
-  .knownCase({/* ... */})
+  .knownError({/* ... */})
   .fallback(logAction({/* ... */}))
   .build();
 
@@ -95,9 +109,8 @@ configurati.
 ## Consumatori
 
 `go-watchtower-runbook` e gli script che eseguono o analizzano runbook:
-`go-analyze-alarm`, `go-execute-runbook`, `go-rta-check`,
-`interop-analyze-alarms`. La Lambda `go-ExecuteRunbookLambda` lo usa tramite
-`go-execute-runbook`.
+`go-analyze-alarm`, `go-rta-check`, `interop-analyze-alarms`. Fuori dal monorepo lo
+importa la Lambda `wt-analyze-alarm` di go-watchtower-pro, dal package pubblicato.
 
 ## Test e build
 

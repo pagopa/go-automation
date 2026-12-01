@@ -18,6 +18,7 @@ import {
 } from '../../../../../toolkits/send/accounts/__tests__/fixtures.js';
 import { DOWNSTREAM_MONITORING_LAMBDA_ALARM } from '../registration.js';
 import { buildRunbook } from '../runbook.js';
+import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
 
 type Rows = ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>;
 /** Rows a logical account (`core`, `confinfo`) returns for a query. */
@@ -104,8 +105,8 @@ describe('pn-downstream-monitoring-lambda runbook', () => {
       ],
     );
     assert.deepStrictEqual(
-      result.matchedCases.map(({ id }) => id),
-      ['downstream-monitoring-aws-slow-down'],
+      result.detections.map(({ knownError }) => knownError.code),
+      ['SEND_LAMBDA_PDMLLIEA_DOW-MON-AWS-SLO-DOW'],
     );
     const invocationRows = result.finalContext.stepResults.get('query-lambda-invocation') as Rows;
     assert.deepStrictEqual(
@@ -138,10 +139,10 @@ describe('pn-downstream-monitoring-lambda runbook', () => {
     );
 
     assert.strictEqual(result.status, 'completed');
-    assert.strictEqual(result.finalContext.vars.get('lambdaErrorCategory'), 'out-of-memory');
+    assert.strictEqual(treeNodeVars(result).get('lambdaErrorCategory'), 'out-of-memory');
     assert.deepStrictEqual(
-      result.matchedCases.map(({ id }) => id),
-      ['lambda-out-of-memory'],
+      result.detections.map(({ knownError }) => knownError.code),
+      ['SEND_LAMBDA_COMMON_LAM-OUT-OF-MEM'],
     );
     assert.deepStrictEqual(
       invocationCalls.map(({ account, query }) => ({ account, correlated: query.includes(requestId) })),

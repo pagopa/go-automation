@@ -1,25 +1,22 @@
-import type { CaseAction } from '../../../../../engine/types/CaseAction.js';
-import type { KnownCase } from '../../../../../engine/types/KnownCase.js';
+import type { CaseAction, KnownError, PipelineHook, RunbookMetadata } from '../../../../../engine/index.js';
 import type { OccurrenceTimeWindow } from '../../../../common/time/occurrence/OccurrenceTimeWindow.js';
-import type { RunbookMetadata } from '../../../../../engine/types/RunbookMetadata.js';
+import type { AnalysisResourceRef } from '../../../../common/analysis/AnalysisResourceRef.js';
 import type { RunbookAnalysisDefaults } from '../../../../common/analysis/RunbookAnalysisDefaults.js';
 import type { TimeRangeFromParams } from '../../../../common/time/TimeRangeFromParams.js';
 import type { InteropK8sQueryProfile } from '../profiles/InteropK8sQueryProfile.js';
-import type { ResolveInteropK8sAlarmContextFn } from './ResolveInteropK8sAlarmContextFn.js';
+import type { InteropK8sAlarm } from './InteropK8sAlarm.js';
+import type { InteropK8sPodContext } from './InteropK8sPodContext.js';
 import type { InteropK8sRunbookStepIds } from './InteropK8sRunbookStepIds.js';
-import type { InteropK8sServiceDescriptor } from './InteropK8sServiceDescriptor.js';
-import type { PipelineHook } from '../../../../../engine/types/PipelineHook.js';
 import type { InteropK8sPipelineAnchor } from './InteropK8sPipelineAnchor.js';
 
 /** Configuration accepted by `createInteropK8sAlarmRunbook`. */
 export interface InteropK8sAlarmConfig {
-  readonly id: string;
+  /** The alarm: runbook key, pod app, log group, var prefix and context resolution. */
+  readonly alarm: InteropK8sAlarm;
   readonly metadata: Omit<RunbookMetadata, 'id'>;
-  readonly service: InteropK8sServiceDescriptor;
-  readonly resolveAlarmContext: ResolveInteropK8sAlarmContextFn;
-  readonly knownCases: ReadonlyArray<KnownCase>;
+  readonly knownErrors: ReadonlyArray<KnownError>;
   /**
-   * Analysis references shared by the known cases. The builder always prepends the
+   * Analysis references shared by the known errors. The builder always prepends the
    * service as `PRIMARY` resource, so only the extra references go here.
    */
   readonly analysisDefaults?: RunbookAnalysisDefaults;
@@ -31,4 +28,6 @@ export interface InteropK8sAlarmConfig {
   readonly maxIterations?: number;
   /** Custom diagnostic steps collected before CID analysis can resolve the runbook. */
   readonly hooks?: ReadonlyArray<PipelineHook<InteropK8sPipelineAnchor>>;
+  readonly podContext?: InteropK8sPodContext;
+  readonly primaryResource?: Omit<AnalysisResourceRef, 'role'>;
 }

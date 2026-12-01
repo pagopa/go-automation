@@ -5,7 +5,7 @@
 import { interop } from '../../../../toolkits/interop/index.js';
 import type { Runbook } from '../../../../engine/index.js';
 
-import { KNOWN_CASES } from './knownCases.js';
+import { KNOWN_ERRORS } from './knownErrors.js';
 import { SIGNED_OBJECTS_PERSISTER_ALARM as ALARM } from './alarmDefinition.js';
 import { SIGNED_OBJECTS_PERSISTER_QUERY_PROFILE } from './queryProfile.js';
 
@@ -16,7 +16,7 @@ import { SIGNED_OBJECTS_PERSISTER_QUERY_PROFILE } from './queryProfile.js';
  */
 export function buildRunbook(): Runbook {
   return interop.k8s.createInteropK8sAlarmRunbook({
-    id: ALARM.runbookKey,
+    alarm: ALARM,
     metadata: {
       name: 'k8s-interop-be-signed-objects-persister-errors-prod',
       description: 'Analizza gli errori del signed objects persister INTEROP nei log applicativi e nei CID correlati.',
@@ -25,10 +25,8 @@ export function buildRunbook(): Runbook {
       team: 'GO',
       tags: ['interop', 'k8s', 'service', 'signed-objects', 'safe-storage'],
     },
-    service: { name: ALARM.podApp, logGroup: ALARM.logGroup, varPrefix: ALARM.varPrefix },
-    resolveAlarmContext: ALARM.resolveContext,
     queryProfile: SIGNED_OBJECTS_PERSISTER_QUERY_PROFILE,
-    knownCases: KNOWN_CASES,
+    knownErrors: KNOWN_ERRORS,
     analysisDefaults: {
       links: [
         {

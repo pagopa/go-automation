@@ -7,7 +7,7 @@
 ```ts
 export interface OperationalModelAugmentations {
     readonly runbook: RunbookExtensionsAugmentation;
-    readonly knownCase: KnownCaseExtensionsAugmentation;
+    readonly knownError: KnownErrorExtensionsAugmentation;
     readonly stepDescriptor: StepDescriptorExtensionsAugmentation;
     readonly stepDiagnostics: StepDiagnosticsAugmentation;
     readonly executionEnvironment: ExecutionEnvironmentExtensionsAugmentation;
@@ -57,6 +57,7 @@ export declare class RunbookCatalog {
     resolveByKey(key: string): ResolvedRunbook | undefined;
     listDescriptors(): ReadonlyArray<RunbookDescriptor>;
     validateForCloud(): void;
+    private resolve;
     private resolveRegistered;
 }
 ```
@@ -70,6 +71,7 @@ export interface RunbookDescriptor {
     readonly name: string;
     readonly description: string;
     readonly team: string;
+    readonly product: RunbookProduct;
     readonly kind: RunbookKind;
     readonly categories: ReadonlyArray<string>;
     readonly tags: ReadonlyArray<string>;
@@ -77,6 +79,7 @@ export interface RunbookDescriptor {
         string,
         ...string[]
     ];
+    readonly knownErrors: ReadonlyArray<KnownErrorDescriptor>;
     readonly definitionDigest: string;
 }
 ```
@@ -121,14 +124,14 @@ export interface RunbookRegistration {
 ### `validateCloudRunbookRegistry` (value)
 
 ```ts
-export declare function validateCloudRunbookRegistry(registry?: ReadonlyMap<string, RunbookBuilderFn>): void;
+export declare function validateCloudRunbookRegistry(): void;
 ```
 
 ## Referenced but not exported
 
 Package types used by the symbols above that no entrypoint exports. Export them or make them internal before `1.0.0`.
 
-### `ContainsCondition` (dist/engine/types/Condition.d.ts)
+### `ContainsCondition` (dist/engine/types/ContainsCondition.d.ts)
 
 ```ts
 export type ContainsCondition = {
@@ -144,10 +147,10 @@ export type ContainsCondition = {
 };
 ```
 
-### `EvidenceRetention` (dist/toolkits/common/output/StepEvidence.d.ts)
+### `EvidenceRetention` (dist/toolkits/common/output/EvidenceRetention.d.ts)
 
 ```ts
-type EvidenceRetention = {
+export type EvidenceRetention = {
     readonly mode: 'all';
 } | {
     readonly mode: 'latest';
@@ -162,19 +165,10 @@ type EvidenceRetention = {
 export type ExecutionEnvironmentExtensionsAugmentation = 'executionEnvironment';
 ```
 
-### `KnownCaseExtensionsAugmentation` (dist/toolkits/common/augmentations/KnownCaseExtensions.d.ts)
+### `KnownErrorExtensionsAugmentation` (dist/toolkits/common/augmentations/KnownErrorExtensions.d.ts)
 
 ```ts
-export type KnownCaseExtensionsAugmentation = 'knownCase';
-```
-
-### `LogActionRow` (dist/engine/types/CaseAction.d.ts)
-
-```ts
-export type LogActionRow = readonly [
-    label: string,
-    template: string
-];
+export type KnownErrorExtensionsAugmentation = 'knownError';
 ```
 
 ### `RunbookExtensionsAugmentation` (dist/toolkits/common/augmentations/RunbookExtensions.d.ts)
@@ -192,10 +186,10 @@ export interface RunbookOutputDefinition {
 }
 ```
 
-### `RunbookOutputField` (dist/toolkits/common/output/RunbookOutputDefinition.d.ts)
+### `RunbookOutputField` (dist/toolkits/common/output/RunbookOutputField.d.ts)
 
 ```ts
-interface RunbookOutputField {
+export interface RunbookOutputField {
     readonly name: string;
     readonly label: string;
     readonly ref: `vars.${string}` | `params.${string}`;
@@ -226,10 +220,10 @@ export type StepEvidence = (StepEvidenceBase & {
 });
 ```
 
-### `StepEvidenceBase` (dist/toolkits/common/output/StepEvidence.d.ts)
+### `StepEvidenceBase` (dist/toolkits/common/output/StepEvidenceBase.d.ts)
 
 ```ts
-interface StepEvidenceBase {
+export interface StepEvidenceBase {
     readonly id: string;
     readonly label: string;
     readonly retention: EvidenceRetention;

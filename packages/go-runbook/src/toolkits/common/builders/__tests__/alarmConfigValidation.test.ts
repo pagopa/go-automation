@@ -2,12 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  assertKnownCaseStepRefs,
-  assertPreStepIds,
+  assertKnownErrorStepRefs,
+  assertStepDescriptorIds,
   failAlarmConfig,
   type AlarmConfigValidationContext,
 } from '../alarmConfigValidation.js';
-import type { KnownCase } from '../../../../engine/types/KnownCase.js';
+import type { KnownError } from '../../../../engine/types/KnownError.js';
 import type { StepDescriptor } from '../../../../engine/types/StepDescriptor.js';
 
 const CTX: AlarmConfigValidationContext = { builderName: 'createFooAlarmRunbook', runbookId: 'foo-Alarm' };
@@ -24,11 +24,10 @@ function step(id: string): StepDescriptor {
   };
 }
 
-function knownCase(id: string, ref: string): KnownCase {
+function knownError(id: string, ref: string): KnownError {
   return {
-    id,
+    code: id,
     description: id,
-    priority: 100,
     condition: { type: 'exists', ref },
     action: { type: 'log', level: 'info', title: id },
   };
@@ -43,31 +42,34 @@ describe('failAlarmConfig', () => {
   });
 });
 
-describe('assertPreStepIds', () => {
+describe('assertStepDescriptorIds', () => {
   it('returns the declared ids when there is no collision, none for an absent list', () => {
-    const ids = assertPreStepIds(CTX, [step('a'), step('b')], new Set(['reserved']));
+    const ids = assertStepDescriptorIds(CTX, [step('a'), step('b')], new Set(['reserved']), 'hook');
     assert.deepStrictEqual([...ids], ['a', 'b']);
-    assert.strictEqual(assertPreStepIds(CTX, undefined, new Set()).size, 0);
+    assert.strictEqual(assertStepDescriptorIds(CTX, undefined, new Set(), 'hook').size, 0);
   });
 
-  it('rejects a duplicate preStep id', () => {
-    assert.throws(() => assertPreStepIds(CTX, [step('a'), step('a')], new Set()), /declared more than once/);
-  });
-
-  it('rejects a preStep id that shadows the canonical pipeline', () => {
+  it('rejects a duplicate hook id', () => {
     assert.throws(
-      () => assertPreStepIds(CTX, [step('parse-errors')], new Set(['parse-errors'])),
+      () => assertStepDescriptorIds(CTX, [step('a'), step('a')], new Set(), 'hook'),
+      /hook id "a" is declared more than once/,
+    );
+  });
+
+  it('rejects a hook id that shadows the canonical pipeline', () => {
+    assert.throws(
+      () => assertStepDescriptorIds(CTX, [step('parse-errors')], new Set(['parse-errors']), 'hook'),
       /collides with a reserved pipeline step id/,
     );
   });
 });
 
-describe('assertKnownCaseStepRefs', () => {
+describe('assertKnownErrorStepRefs', () => {
   it('accepts cases that reference only wired steps, or no step at all', () => {
     assert.doesNotThrow(() =>
-      assertKnownCaseStepRefs(
+      assertKnownErrorStepRefs(
         CTX,
-        [knownCase('c1', 'steps.query-foo'), knownCase('c2', 'vars.traceId')],
+        [knownError('c1', 'steps.query-foo'), knownError('c2', 'vars.traceId')],
         new Set(['query-foo']),
         '.',
       ),
@@ -76,8 +78,8 @@ describe('assertKnownCaseStepRefs', () => {
 
   it('rejects a reference to a step the pipeline never wires, appending the family hint', () => {
     assert.throws(
-      () => assertKnownCaseStepRefs(CTX, [knownCase('c1', 'steps.missing')], new Set(['query-foo']), ' (hint).'),
-      /createFooAlarmRunbook "foo-Alarm": knownCase "c1" references step "missing" which is not wired in this runbook \(hint\)\./,
+      () => assertKnownErrorStepRefs(CTX, [knownError('c1', 'steps.missing')], new Set(['query-foo']), ' (hint).'),
+      /createFooAlarmRunbook "foo-Alarm": knownError "c1" references step "missing" which is not wired in this runbook \(hint\)\./,
     );
   });
 });

@@ -2,12 +2,12 @@
  * Runbook: pn-delivery-B2B-ApiGwAlarm
  */
 
-import { apigw } from '../../../../toolkits/send/index.js';
+import { ALARM_TIME_RANGE, apigw } from '../../../../toolkits/send/index.js';
 import type { Runbook } from '../../../../engine/index.js';
 
 import { API_GW_LOG_GROUP, ENTRY_SERVICE, REACHABLE_SERVICES, VERSIONING_LAMBDA_LOG_GROUP } from './knownServices.js';
 import { KNOWN_URLS } from './knownUrls.js';
-import { KNOWN_CASES } from './knownCases.js';
+import { KNOWN_ERRORS } from './knownErrors.js';
 import { QueryVersioningLambdaErrorsStep } from './QueryVersioningLambdaErrorsStep.js';
 import { VERSIONING_LAMBDA_PROBE_STEP_ID } from './versioningLambdaProbe.js';
 
@@ -45,7 +45,7 @@ export function buildRunbook(): Runbook {
     executionLogAnalysisMode: 'best-effort',
     hooks: [
       {
-        at: 'after-entry-analysis',
+        at: 'after-entry-read',
         evidence: [
           {
             id: 'versioning-lambda-errors',
@@ -58,11 +58,11 @@ export function buildRunbook(): Runbook {
           id: VERSIONING_LAMBDA_PROBE_STEP_ID,
           label: 'Verifica errori Lambda versioning',
           lambdaLogGroup: VERSIONING_LAMBDA_LOG_GROUP,
-          timeRangeFromParams: { start: 'startTime', end: 'endTime' },
+          timeRangeFromParams: ALARM_TIME_RANGE,
         }),
         silent: true,
       },
     ],
-    knownCases: KNOWN_CASES,
+    knownErrors: KNOWN_ERRORS,
   });
 }

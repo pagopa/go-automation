@@ -1,4 +1,5 @@
-import type { Runbook } from '../../../../../engine/types/Runbook.js';
+import { omitUndefined } from '@pagopa/go-common/utils';
+import type { Runbook } from '../../../../../engine/index.js';
 import { createSendServiceAlarmRunbook } from '../../service/builders/createSendServiceAlarmRunbook.js';
 import { buildDownstreamDetectionQuery } from '../queries/buildDownstreamDetectionQuery.js';
 import type { DownstreamAlarmConfig } from '../types/DownstreamAlarmConfig.js';
@@ -13,7 +14,7 @@ import type { DownstreamSelector } from '../types/DownstreamSelector.js';
  * line. The query belongs to this toolkit, so a runbook declares which
  * downstream it watches and never spells the query out.
  *
- * @param config - Service, downstream and known cases of the runbook
+ * @param config - Service, downstream and known errors of the runbook
  * @returns A validated {@link Runbook} ready for execution
  * @throws Error when the selector is inconsistent, e.g. excluded status codes
  *         without an exact downstream name
@@ -25,7 +26,7 @@ import type { DownstreamSelector } from '../types/DownstreamSelector.js';
  *   metadata: { ... },
  *   service: { name: 'pn-national-registries', varPrefix: 'nationalRegistries', logGroup: '/aws/ecs/pn-national-registries' },
  *   downstream: { kind: 'named', name: SEND_DOWNSTREAMS.INAD, excludedStatusCodes: [404] },
- *   knownCases: KNOWN_CASES,
+ *   knownErrors: KNOWN_ERRORS,
  * });
  * ```
  */
@@ -62,8 +63,7 @@ function scanShape(downstream: DownstreamSelector): DownstreamScanShape {
     );
   }
   return {
-    ...(downstream.resultLimit === undefined ? {} : { resultLimit: downstream.resultLimit }),
-    ...(downstream.projection === undefined ? {} : { projection: downstream.projection }),
+    ...omitUndefined({ resultLimit: downstream.resultLimit, projection: downstream.projection }),
   };
 }
 

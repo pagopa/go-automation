@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { GOLogsInsightsResultField } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import type { RunbookExecutionResult } from '../../../../../engine/index.js';
-import { buildRunbookOutput, type KnownCaseAnalysisDraft } from '../../../../../toolkits/send/index.js';
+import { buildRunbookOutput, type KnownErrorAnalysisDraft } from '../../../../../toolkits/send/index.js';
 import { buildRunbook } from '../runbook.js';
-import { KNOWN_CASES } from '../knownCases.js';
+import { KNOWN_ERRORS } from '../knownErrors.js';
 import { API_GW_LOG_GROUP } from '../knownServices.js';
 import { createTestContext } from '../../../../../__tests__/helpers/createTestContext.js';
 import { executeWithLogs } from '../../../../../__tests__/helpers/executeWithLogs.js';
-import { caseMatches, knownCaseById } from '../../../../../__tests__/helpers/knownCaseMatching.js';
+import { caseMatches, knownErrorById } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import type { LoggedQuery } from '../../../../../__tests__/helpers/LoggedQuery.js';
+import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
 
 const ROOT = '1-6ad0dd73-32533ff75fc4602939265354';
 const REQUEST = '42e21ca4-bb03-4597-9af8-e80691ca0d80';
@@ -39,7 +40,7 @@ async function execute(
   additionalAccessRows: ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>> = [],
 ): Promise<{
   result: RunbookExecutionResult;
-  draft: KnownCaseAnalysisDraft;
+  draft: KnownErrorAnalysisDraft;
   calls: ReadonlyArray<LoggedQuery>;
 }> {
   const { result, draft, queries } = await executeWithLogs(
@@ -63,7 +64,7 @@ async function execute(
 
 function matches(id: string, stepId: string, message: string): boolean {
   return caseMatches(
-    knownCaseById(KNOWN_CASES, id),
+    knownErrorById(KNOWN_ERRORS, id),
     createTestContext({ stepResults: { [stepId]: [row({ '@message': message })] } }),
   );
 }
@@ -78,10 +79,11 @@ describe('IO_EXP diagnosis', () => {
         'Gateway response type: AUTHORIZER_CONFIGURATION_ERROR with status code: 500',
       ],
     );
-    assert.strictEqual(result.matchedCases[0]?.id, 'authorizer-invocation-504');
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_AUT-INV-504');
+    // A known error does not end the traversal: Delivery is still read for the same request.
     assert.deepStrictEqual(
       calls.map((c) => c.groups[0]),
-      [API_GW_LOG_GROUP, EXECUTION_GROUP],
+      [API_GW_LOG_GROUP, EXECUTION_GROUP, '/aws/ecs/pn-delivery'],
     );
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
     const evidence = buildRunbookOutput(buildRunbook(), result).context.evidence;
@@ -98,7 +100,7 @@ describe('IO_EXP diagnosis', () => {
       'Lambda invocation failed with status: 403. Lambda request id: integration-request',
       'Execution failed due to configuration error: The request signature we calculated does not match the signature you provided. Check your AWS Secret Access Key and signing method.',
     ]);
-    assert.strictEqual(result.matchedCases[0]?.id, 'integration-signature-mismatch');
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_INT-SIG-MIS');
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
   });
 
@@ -112,8 +114,8 @@ describe('IO_EXP diagnosis', () => {
       {},
       [access({ requestId: OTHER_REQUEST, authorizerStatus: '500' })],
     );
-    assert.strictEqual(result.matchedCases[0]?.id, 'authorizer-configuration-error');
-    assert.ok(!result.matchedCases.some(({ id }) => id === 'authorizer-invocation-504'));
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_AUT-CON-ERR');
+    assert.ok(!result.detections.some(({ knownError }) => knownError.code === 'SEND_APIGW_PDIOEXPAGA_AUT-INV-504'));
   });
 
   it('recognizes signatures in the same request despite interleaved requests and reversed log order', async () => {
@@ -126,36 +128,50 @@ describe('IO_EXP diagnosis', () => {
       const { result } = await execute(access({ authorizerStatus: '500' }), executionMessages, {}, [
         access({ requestId: OTHER_REQUEST }),
       ]);
-      assert.strictEqual(result.matchedCases[0]?.id, 'authorizer-invocation-504');
+      assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_AUT-INV-504');
     }
   });
 
   it('does not correlate execution signatures whose request IDs are missing or unknown', async () => {
-    for (const requestId of ['', 'unrequested-id']) {
-      const { result } = await execute(access({ authorizerStatus: '500' }), [
-        { requestId, message: INVOCATION_504 },
-        { requestId, message: AUTHORIZER_ERROR },
-      ]);
-      assert.strictEqual(result.matchedCases[0]?.id, 'authorizer-configuration-error');
-      assert.ok(!result.matchedCases.some(({ id }) => id === 'authorizer-invocation-504'));
-    }
+    const missing = await execute(access({ authorizerStatus: '500' }), [
+      { requestId: '', message: INVOCATION_504 },
+      { requestId: '', message: AUTHORIZER_ERROR },
+    ]);
+    // Lines without the request id belong to no request: only the access log speaks for it.
+    const missingIds = missing.result.detections.map(({ knownError }) => knownError.code);
+    assert.strictEqual(missingIds[0], 'SEND_APIGW_PDIOEXPAGA_AUT-ACC-LOG-FAI');
+    assert.ok(!missingIds.includes('SEND_APIGW_PDIOEXPAGA_AUT-CON-ERR'));
+    assert.ok(!missingIds.includes('SEND_APIGW_PDIOEXPAGA_AUT-INV-504'));
+
+    // Lines of a request that was not looked up are not evidence of this investigation.
+    const unknown = await execute(access({ authorizerStatus: '500' }), [
+      { requestId: 'unrequested-id', message: INVOCATION_504 },
+      { requestId: 'unrequested-id', message: AUTHORIZER_ERROR },
+    ]);
+    const ids = unknown.result.detections.map(({ knownError }) => knownError.code);
+    assert.ok(!ids.includes('SEND_APIGW_PDIOEXPAGA_AUT-CON-ERR'));
+    assert.ok(!ids.includes('SEND_APIGW_PDIOEXPAGA_AUT-INV-504'));
   });
 
-  it('retains an unresolved authorizer diagnosis when execution logs cannot be read', async () => {
+  it('retains an unresolved authorizer diagnosis and declares the execution logs unavailable when they cannot be read', async () => {
     const { result, draft, calls } = await execute(
       access({ authorizerStatus: '500', authorizerLatency: '10000' }),
       new Error('AccessDeniedException'),
     );
-    assert.strictEqual(result.matchedCases[0]?.id, 'authorizer-access-log-failure');
-    assert.strictEqual(result.finalContext.vars.get('apiGwExecutionLogMode'), 'unavailable');
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_AUT-ACC-LOG-FAI');
+    assert.strictEqual(treeNodeVars(result).get('apiGwExecutionLogMode'), 'unavailable');
+    assert.deepStrictEqual(
+      result.coverage.map(({ source, reason, detail }) => ({ source, reason, detail })),
+      [{ source: EXECUTION_GROUP, reason: 'unavailable', detail: 'AccessDeniedException' }],
+    );
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
-    assert.ok(!calls.some((c) => c.groups[0] === '/aws/ecs/pn-delivery'));
+    assert.ok(calls.some((c) => c.groups[0] === '/aws/ecs/pn-delivery'));
   });
 
   it('does not assume that an integration 502 proves Delivery unavailability', async () => {
     const { result, draft, calls } = await execute(access({ integrationServiceStatus: '502' }));
     assert.ok(calls.some((c) => c.groups[0] === EXECUTION_GROUP));
-    assert.strictEqual(result.matchedCases[0]?.id, 'integration-502');
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_INT-502');
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
   });
 
@@ -171,34 +187,35 @@ describe('IO_EXP diagnosis', () => {
       '/aws/ecs/pn-data-vault-sep': [
         row({
           level: 'WARN',
+          trace_id: ROOT,
           '@message':
             'WebClientResponseException$InternalServerError: 500 Internal Server Error from GET https://api.pdv.pagopa.it/user-registry/v1/users/<userId>',
         }),
       ],
     });
-    assert.strictEqual(result.matchedCases[0]?.id, 'downstream-pdv-500-internal-server-error');
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_DOW-PDV-500-INT-SER-ERR');
     const query = calls.find((c) => c.groups[0] === '/aws/ecs/pn-data-vault-sep')?.query ?? '';
     assert.ok(query.includes(ROOT));
     assert.ok(!query.includes(FALLBACK));
     assert.ok(query.includes("level = 'WARN'"));
-    assert.strictEqual(result.finalContext.vars.get('deliveryFallbackUuid'), FALLBACK);
+    assert.strictEqual(treeNodeVars(result, 'pn-delivery').get('deliveryFallbackUuid'), FALLBACK);
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
   });
 
   it('requires PDV evidence in the downstream service and the specific F24 metadata Gone signature', () => {
     const pdv = '[DOWNSTREAM] Service PersonalDataVault_UserRegistry returned errors=500 Internal Server Error';
-    assert.strictEqual(matches('downstream-pdv-500-internal-server-error', 'query-pn-data-vault', pdv), true);
-    assert.strictEqual(matches('downstream-pdv-500-internal-server-error', 'query-pn-delivery', pdv), false);
+    assert.strictEqual(matches('SEND_APIGW_PDIOEXPAGA_DOW-PDV-500-INT-SER-ERR', 'query-pn-data-vault', pdv), true);
+    assert.strictEqual(matches('SEND_APIGW_PDIOEXPAGA_DOW-PDV-500-INT-SER-ERR', 'query-pn-delivery', pdv), false);
     assert.strictEqual(
       matches(
-        'f24-metadata-gone',
+        'SEND_APIGW_PDIOEXPAGA_F24-MET-GON',
         'query-pn-f24',
         '410 Gone from GET http://internal.example:8080/safe-storage/v1/files/PN_F24_META-example.json',
       ),
       true,
     );
     assert.strictEqual(
-      matches('f24-metadata-gone', 'query-pn-f24', '410 Gone from GET https://unrelated.example/file'),
+      matches('SEND_APIGW_PDIOEXPAGA_F24-MET-GON', 'query-pn-f24', '410 Gone from GET https://unrelated.example/file'),
       false,
     );
   });
@@ -216,7 +233,7 @@ describe('IO_EXP diagnosis', () => {
         }),
       ],
     });
-    assert.strictEqual(result.matchedCases[0]?.id, 'f24-metadata-gone');
+    assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_F24-MET-GON');
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
   });
 
@@ -246,12 +263,13 @@ describe('IO_EXP diagnosis', () => {
           }),
         ],
       });
+      // The F24 error is followed; the earlier INFO invocation of Data Vault is a route of the request, without errors.
       assert.deepStrictEqual(
         calls.map(({ groups }) => groups[0] ?? '').filter((group) => group.startsWith('/aws/ecs/')),
-        ['/aws/ecs/pn-delivery', '/aws/ecs/pn-f24'],
+        ['/aws/ecs/pn-delivery', '/aws/ecs/pn-data-vault-sep', '/aws/ecs/pn-f24', '/aws/ecs/pn-safe-storage'],
       );
-      assert.strictEqual(result.finalContext.vars.get('deliveryNextUrlTarget'), 'pn-f24');
-      assert.strictEqual(result.matchedCases[0]?.id, 'f24-metadata-gone');
+      assert.strictEqual(treeNodeVars(result, 'pn-delivery').get('deliveryNextUrlTarget'), 'pn-f24');
+      assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PDIOEXPAGA_F24-MET-GON');
     }
   });
 });

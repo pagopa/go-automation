@@ -14,7 +14,7 @@ export const scriptMetadata: GOScriptMetadata = {
   name: 'Go Analyze Alarm',
   version: '1.0.0',
   description:
-    'Analyzes an alarm, executes its associated runbook, and determines the correct operational outcome and next action based on collected evidence and known cases.',
+    'Analyzes an alarm, executes its associated runbook, and determines the correct operational outcome and next action based on collected evidence and known errors.',
   authors: ['Team GO - Gestione Operativa'],
 };
 
@@ -111,6 +111,23 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: 'Preferred SSO permission sets when several profiles reach the same account, most preferred first',
     required: false,
     aliases: ['aaps'],
+  },
+  {
+    name: 'output.trace',
+    type: GOConfigParameterType.BOOL,
+    description:
+      'Save the full execution trace as trace-{alarmName}.json in the output directory (it can be gigabytes)',
+    required: false,
+    defaultValue: false,
+    aliases: ['otr'],
+  },
+  {
+    name: 'output.result',
+    type: GOConfigParameterType.BOOL,
+    description: 'Save the essential result as result-{runbookId}.json in the output directory',
+    required: false,
+    defaultValue: true,
+    aliases: ['ors'],
   },
   {
     name: 'stats.detail',

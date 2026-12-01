@@ -1,6 +1,5 @@
-import type { KnownCase } from '../../../engine/types/KnownCase.js';
-import type { StepDescriptor } from '../../../engine/types/StepDescriptor.js';
-import { findUnwiredKnownCaseStepRef } from '../../../engine/validation/findUnwiredKnownCaseStepRef.js';
+import type { KnownError, StepDescriptor } from '../../../engine/index.js';
+import { findUnwiredKnownErrorStepRef } from '../../../engine/internal.js';
 
 /**
  * Identifies the builder reporting a configuration problem, so every family
@@ -24,29 +23,8 @@ export function failAlarmConfig(ctx: AlarmConfigValidationContext, message: stri
 }
 
 /**
- * Fail-fast on preStep ids that are duplicated or collide with the pipeline's
- * own ids, before the builder wires a runbook whose steps shadow each other.
- *
- * @param ctx - Builder and runbook under validation
- * @param preSteps - Custom steps declared by the runbook author
- * @param reservedStepIds - Ids the family's canonical pipeline occupies
- * @returns The declared preStep ids, for further family-specific checks
- */
-export function assertPreStepIds(
-  ctx: AlarmConfigValidationContext,
-  preSteps: ReadonlyArray<StepDescriptor> | undefined,
-  reservedStepIds: ReadonlySet<string>,
-): ReadonlySet<string> {
-  return assertStepDescriptorIds(ctx, preSteps, reservedStepIds, 'preStep');
-}
-
-/**
  * Fail-fast on custom step descriptor ids that are duplicated or collide
  * with the canonical pipeline.
- *
- * Families with more than one extension point use this generic form so the
- * diagnostic names the actual hook rather than labelling every custom step a
- * `preStep`.
  *
  * @param ctx - Builder and runbook under validation
  * @param descriptors - Custom steps declared by the runbook author
@@ -75,26 +53,26 @@ export function assertStepDescriptorIds(
 }
 
 /**
- * Fail-fast when a known case references a step this runbook never wires.
+ * Fail-fast when a known error references a step this runbook never wires.
  *
  * Catches the typo and the "case written for another profile" mistake at
  * build time, instead of leaving a condition that can never match.
  *
  * @param ctx - Builder and runbook under validation
- * @param knownCases - Cases declared by the runbook author
+ * @param knownErrors - Cases declared by the runbook author
  * @param wiredStepIds - Ids the assembled pipeline actually contains
  * @param hint - Family-specific tail appended to the error message
  */
-export function assertKnownCaseStepRefs(
+export function assertKnownErrorStepRefs(
   ctx: AlarmConfigValidationContext,
-  knownCases: ReadonlyArray<KnownCase>,
+  knownErrors: ReadonlyArray<KnownError>,
   wiredStepIds: ReadonlySet<string>,
   hint: string,
 ): void {
-  const unwired = findUnwiredKnownCaseStepRef(knownCases, wiredStepIds);
+  const unwired = findUnwiredKnownErrorStepRef(knownErrors, wiredStepIds);
   if (unwired === undefined) return;
   failAlarmConfig(
     ctx,
-    `knownCase "${unwired.caseId}" references step "${unwired.stepId}" which is not wired in this runbook${hint}`,
+    `knownError "${unwired.knownErrorCode}" references step "${unwired.stepId}" which is not wired in this runbook${hint}`,
   );
 }

@@ -27,12 +27,12 @@ describe('INTEROP Selfcare API Gateway 5xx runbook', () => {
         integrationError: 'Execution failed due to a timeout error',
       }),
     ]);
-    assert.deepStrictEqual(matchedIds, ['api-gateway-backend-timeout-504']);
+    assert.deepStrictEqual(matchedIds, ['INTEROP_APIGW_IS10A5_API-GAT-BAC-TIM-504']);
     const output = apigw.buildApiGwOutputContext(buildRunbook(), result);
     assert.match(JSON.stringify(output?.evidence), /Execution failed due to a timeout error/u);
   });
 
-  it('keeps an actionable IAM failure primary when a benign SelfcareID suppression also matches', async () => {
+  it('reports both an actionable IAM failure and a benign SelfcareID suppression', async () => {
     const { matchedIds } = await execute(
       [row({ count: '1', status: '500', httpMethod: 'GET', requestPath: '/1.0/backend-for-frontend/catalog' })],
       [
@@ -50,6 +50,9 @@ describe('INTEROP Selfcare API Gateway 5xx runbook', () => {
         }),
       ],
     );
-    assert.deepStrictEqual(matchedIds, ['bff-s3-list-bucket-not-authorized', 'tenant-not-found-known-selfcare-id']);
+    assert.deepStrictEqual(matchedIds, [
+      'INTEROP_APIGW_IS10A5_TEN-NOT-FOU-KNO-SEL-ID',
+      'INTEROP_APIGW_IS10A5_BFF-S3-LIS-BUC-NOT-AUT',
+    ]);
   });
 });

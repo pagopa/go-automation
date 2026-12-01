@@ -1,11 +1,9 @@
 import type { InteropApiGwRunbookStepIds } from './InteropApiGwRunbookStepIds.js';
 import type { InteropApiGwAlarmContext } from './InteropApiGwAlarmContext.js';
-
-/** Resolves the runtime context of one INTEROP API Gateway alarm. */
-type ResolveContextFn<TContext extends InteropApiGwAlarmContext> = (alarmName: string) => TContext;
+import type { ResolveInteropAlarmContextFn } from '../../../alarms/ResolveInteropAlarmContextFn.js';
 
 /**
- * Everything a runbook, its known cases and the registry need about one
+ * Everything a runbook, its known errors and the registry need about one
  * INTEROP API Gateway alarm.
  *
  * The API Gateway counterpart of `InteropK8sAlarm`, declared with
@@ -26,7 +24,7 @@ export interface InteropApiGwAlarm<TContext extends InteropApiGwAlarmContext = I
   readonly applicationLogGroupTemplate: string;
   /** Every alarm this runbook answers to. */
   readonly alarmNames: readonly [string, ...string[]];
-  /** Ids of the seven pipeline steps, referenced by known cases and tests. */
+  /** Ids of the seven pipeline steps, referenced by known errors and tests. */
   readonly stepIds: InteropApiGwRunbookStepIds;
   /**
    * Resolves the runtime context from the alarm name that fired.
@@ -34,5 +32,5 @@ export interface InteropApiGwAlarm<TContext extends InteropApiGwAlarmContext = I
    * The type parameter keeps the runbook's own narrowing — the supported
    * environments, for instance — instead of widening it away at the boundary.
    */
-  readonly resolveContext: ResolveContextFn<TContext>;
+  readonly resolveContext: ResolveInteropAlarmContextFn<TContext>;
 }

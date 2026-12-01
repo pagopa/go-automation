@@ -1,13 +1,18 @@
 import type { Runbook } from '../../../../engine/index.js';
 import { interop } from '../../../../toolkits/interop/index.js';
 import { INTEROP_API_V2_5XX_ALARM as alarm } from './alarmDefinition.js';
-import { KNOWN_CASES } from './knownCases.js';
+import { KNOWN_ERRORS } from './knownErrors.js';
 
 const RUNBOOK_URL = 'https://pagopa.atlassian.net/wiki/spaces/GO/pages/2585526322/interop-api-v2-prod-apigw-5xx';
 
+/**
+ * Builds the interop-api-v2-apigw-5xx runbook definition.
+ *
+ * @returns A validated {@link Runbook} ready for execution
+ */
 export function buildRunbook(): Runbook {
   return interop.apigw.createInteropApiGwAlarmRunbook({
-    id: alarm.runbookKey,
+    alarm,
     metadata: {
       name: alarm.runbookKey,
       description:
@@ -19,7 +24,6 @@ export function buildRunbook(): Runbook {
     },
     occurrenceTimeWindow: { beforeMinutes: 5, afterMinutes: 1 },
     resolverId: 'interop-api-v2-api-gateway-context',
-    resolveAlarmContext: alarm.resolveContext,
     queryProfile: {
       ...interop.apigw.INTEROP_API_GW_5XX_SERVICE_ERRORS_PROFILE,
       applicationLogsQueryProfileId: 'interop-k8s-m2m-v2-5xx',
@@ -27,13 +31,7 @@ export function buildRunbook(): Runbook {
       buildApplicationLogsQuery: (podApp) =>
         interop.apigw.buildInteropApiGwServiceErrorsQuery(podApp, ['Unexpected client kind']),
     },
-    apiGw: { logGroupTemplate: alarm.apiGwLogGroupTemplate, profileId: alarm.apiGwProfileId },
-    application: {
-      serviceName: alarm.serviceName,
-      logGroupTemplate: alarm.applicationLogGroupTemplate,
-      varPrefix: alarm.varPrefix,
-    },
-    knownCases: KNOWN_CASES,
+    knownErrors: KNOWN_ERRORS,
     analysisDefaults: {
       links: [{ url: RUNBOOK_URL, name: 'Runbook API v2 5xx', type: 'CONFLUENCE' }],
     },

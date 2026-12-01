@@ -10,6 +10,7 @@ import { createTestServiceRegistry, type ServiceRegistry } from '../../../../../
 import { DELIVERY_API_GW_EXECUTION_LOG_GROUP } from '../../../shared/DELIVERY_API_GW_EXECUTION_LOG_GROUP.js';
 import { buildRunbook } from '../runbook.js';
 import { API_GW_LOG_GROUP, VERSIONING_LAMBDA_LOG_GROUP } from '../knownServices.js';
+import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
 
 type EvidenceKind =
   | 'no-application-logs'
@@ -25,54 +26,54 @@ type EvidenceKind =
 interface RealOccurrence {
   readonly firedAt: string;
   readonly kind: EvidenceKind;
-  readonly expectedCaseId: string;
+  readonly expectedKnownErrorCode: string;
 }
 
 const REAL_OCCURRENCES: ReadonlyArray<RealOccurrence> = [
   {
     firedAt: '2026-07-22T08:53:28.977Z',
     kind: 'no-application-logs-internal-error',
-    expectedCaseId: 'apigw-500-no-application-logs',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_API-500-NO-APP-LOG',
   },
   {
     firedAt: '2026-06-16T14:16:25.590Z',
     kind: 'no-application-logs',
-    expectedCaseId: 'apigw-500-no-application-logs',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_API-500-NO-APP-LOG',
   },
   {
     firedAt: '2026-08-28T03:39:34.634Z',
     kind: 'timeout-empty-execution',
-    expectedCaseId: 'apigw-endpoint-timeout-no-delivery-logs',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_API-END-TIM-NO-DEL-LOG',
   },
   {
     firedAt: '2026-08-14T10:23:36.004Z',
     kind: 'timeout-expired-execution',
-    expectedCaseId: 'apigw-endpoint-timeout-no-delivery-logs',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_API-END-TIM-NO-DEL-LOG',
   },
   {
     firedAt: '2026-08-11T07:35:30.208Z',
     kind: 'f24-gone',
-    expectedCaseId: 'pn-f24-safe-storage-metadata-gone',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_PN-F24-SAF-STO-MET-GON',
   },
   {
     firedAt: '2026-08-10T09:41:30.242Z',
     kind: 'missing-payment',
-    expectedCaseId: 'delivery-missing-payment-attachment-index',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_DEL-MIS-PAY-ATT-IND',
   },
   {
     firedAt: '2026-08-09T14:53:33.687Z',
     kind: 'external-registries-selfcare-timeout',
-    expectedCaseId: 'external-registries-selfcarepg-read-timeout',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_EXT-REG-SEL-REA-TIM',
   },
   {
     firedAt: '2026-08-09T08:44:29.821Z',
     kind: 'external-registries-connection-aborted',
-    expectedCaseId: 'external-registries-connection-aborted',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_EXT-REG-CON-ABO',
   },
   {
     firedAt: '2026-08-05T10:31:49.963Z',
     kind: 'selfcare-500',
-    expectedCaseId: 'data-vault-selfcarepg-500',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_DAT-VAU-SEL-500',
   },
 ];
 
@@ -269,7 +270,8 @@ function createServices(kind: EvidenceKind, calls: string[]): ServiceRegistry {
               level: 'ERROR',
               '@message':
                 '[DOWNSTREAM] Service SelfcarePG returned errors=500 Internal Server Error from POST ' +
-                'https://api.selfcare.pagopa.it/external/data-vault/v1/pn-pg/institutions/add',
+                'https://api.selfcare.pagopa.it/external/data-vault/v1/pn-pg/institutions/add ' +
+                'FALLBACK-UUID:ebf9ee53-54bb-4ef2-89a3-850773eb8214',
               trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
             }),
           ];
@@ -282,7 +284,7 @@ function createServices(kind: EvidenceKind, calls: string[]): ServiceRegistry {
 
 describe('pn-delivery-B2B real occurrence regressions', () => {
   for (const occurrence of REAL_OCCURRENCES) {
-    it(`${occurrence.firedAt} resolves as ${occurrence.expectedCaseId}`, async () => {
+    it(`${occurrence.firedAt} resolves as ${occurrence.expectedKnownErrorCode}`, async () => {
       const calls: string[] = [];
       const firedAt = new Date(occurrence.firedAt);
       const result = await new RunbookEngine(new GOLogger()).execute(
@@ -295,14 +297,13 @@ describe('pn-delivery-B2B real occurrence regressions', () => {
       );
 
       assert.strictEqual(result.status, 'completed');
-      assert.strictEqual(result.matchedCases[0]?.id, occurrence.expectedCaseId);
+      assert.strictEqual(result.detections[0]?.knownError.code, occurrence.expectedKnownErrorCode);
       assert.ok(calls.includes('/aws/ecs/pn-delivery'));
 
       if (occurrence.kind === 'no-application-logs' || occurrence.kind === 'no-application-logs-internal-error') {
         assert.ok(calls.includes(VERSIONING_LAMBDA_LOG_GROUP));
-        assert.strictEqual(result.resolvedAtStep, 'query-versioning-lambda-errors');
-        assert.strictEqual(result.finalContext.vars.get('versioningLambdaProbeState'), 'queried');
-        assert.strictEqual(result.finalContext.vars.get('versioningLambdaErrorCount'), '0');
+        assert.strictEqual(treeNodeVars(result).get('versioningLambdaProbeState'), 'queried');
+        assert.strictEqual(treeNodeVars(result).get('versioningLambdaErrorCount'), '0');
       }
 
       if (
@@ -311,8 +312,8 @@ describe('pn-delivery-B2B real occurrence regressions', () => {
         occurrence.kind === 'external-registries-selfcare-timeout' ||
         occurrence.kind === 'external-registries-connection-aborted'
       ) {
-        assert.strictEqual(result.finalContext.vars.get('apiGwExecutionLogMode'), 'unavailable');
-        assert.match(result.finalContext.vars.get('apiGwExecutionLogUnavailableReason') ?? '', /retention settings/);
+        assert.strictEqual(treeNodeVars(result).get('apiGwExecutionLogMode'), 'unavailable');
+        assert.match(treeNodeVars(result).get('apiGwExecutionLogUnavailableReason') ?? '', /retention settings/);
       }
     });
   }

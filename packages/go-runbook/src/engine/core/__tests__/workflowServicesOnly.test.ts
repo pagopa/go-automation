@@ -10,16 +10,15 @@ import { createTestRunbook } from '../../../__tests__/helpers/createTestRunbook.
 
 // the engine runs a complete runbook in memory with WorkflowServices only.
 describe('RunbookEngine with WorkflowServices only', () => {
-  it('runs the pipeline, matches a known case and returns the trace', async () => {
+  it('runs the pipeline, matches a known error and returns the trace', async () => {
     const runbook = createTestRunbook({
       steps: [
         { step: new SetVarStep({ id: 'set-outcome', label: 'Set outcome', varName: 'outcome', value: 'known' }) },
       ],
-      knownCases: [
+      knownErrors: [
         {
-          id: 'known',
+          code: 'known',
           description: 'Known outcome',
-          priority: 1,
           condition: { type: 'compare', ref: 'vars.outcome', operator: '==', value: 'known' },
           action: { type: 'log', level: 'info', title: 'Known outcome' },
         },
@@ -30,7 +29,7 @@ describe('RunbookEngine with WorkflowServices only', () => {
 
     assert.strictEqual(result.status, 'completed');
     assert.deepStrictEqual(
-      result.matchedCases.map((knownCase) => knownCase.id),
+      result.detections.map((knownError) => knownError.knownError.code),
       ['known'],
     );
     assert.strictEqual(result.finalContext.vars.get('outcome'), 'known');

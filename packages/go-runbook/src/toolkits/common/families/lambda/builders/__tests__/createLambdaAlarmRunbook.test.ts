@@ -11,7 +11,7 @@ function baseConfig(overrides: Partial<LambdaAlarmConfig> = {}): LambdaAlarmConf
     id: 'pn-fooLambda-LogInvocationErrors-Alarm',
     metadata: TEST_RUNBOOK_METADATA,
     lambda: { name: 'pn-fooLambda', logGroup: '/aws/lambda/pn-fooLambda', varPrefix: 'foo' },
-    knownCases: [],
+    knownErrors: [],
     queryProfile: DEFAULT_LAMBDA_PROFILE,
     product: 'SEND',
     ...overrides,
@@ -39,15 +39,16 @@ describe('createLambdaAlarmRunbook', () => {
     );
   });
 
-  it('adds a per-downstream query step', () => {
+  it('adds a level for each downstream with logs, read by request id', () => {
     const runbook = createLambdaAlarmRunbook(
       baseConfig({
         downstreams: [{ name: 'pn-emd-integration', varPrefix: 'emd', logGroup: '/aws/ecs/pn-emd-integration' }],
         downstreamErrorPatterns: [{ pattern: 'External service pn-emd-integration', target: 'pn-emd-integration' }],
       }),
     );
-    const ids = runbook.steps.map((descriptor) => descriptor.step.id);
-    assert.ok(ids.includes('query-pn-emd-integration'));
+    const level = runbook.tree?.levels.find(({ target }) => target === 'pn-emd-integration');
+    assert.strictEqual(level?.read?.id, 'query-pn-emd-integration');
+    assert.strictEqual(level.varPrefix, 'emd');
   });
 
   it('rejects a downstream error pattern with an invalid regex', () => {
@@ -86,16 +87,15 @@ describe('createLambdaAlarmRunbook', () => {
     );
   });
 
-  it('rejects a known case referencing a non-wired step', () => {
+  it('rejects a known error referencing a non-wired step', () => {
     assert.throws(
       () =>
         createLambdaAlarmRunbook(
           baseConfig({
-            knownCases: [
+            knownErrors: [
               {
-                id: 'k',
+                code: 'k',
                 description: 'd',
-                priority: 1,
                 condition: { type: 'contains', ref: 'steps.query-nope', regex: 'x' },
                 action: { type: 'log', level: 'info', title: 'm' },
               },

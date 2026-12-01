@@ -6,7 +6,7 @@ import { createTestContext } from '../../../../../__tests__/helpers/createTestCo
 import { logRow } from '../../../../../__tests__/helpers/logRow.js';
 
 describe('AnalyzeInteropCidTrackerStep', () => {
-  it('aggregates pod apps, messages and returns resolve for known-case evaluation', async () => {
+  it('aggregates pod apps, messages and returns resolve for known-error evaluation', async () => {
     const step = new AnalyzeInteropCidTrackerStep({ id: 'analyze-cid', label: 'Analyze CID', fromStep: 'query-cid' });
 
     const result = await step.execute(
@@ -24,6 +24,6 @@ describe('AnalyzeInteropCidTrackerStep', () => {
     assert.strictEqual(result.output?.logCount, 2);
     assert.deepStrictEqual(result.output?.podApps, ['interop-be-backend-for-frontend', 'purpose-process']);
     assert.strictEqual(result.vars?.['interopCidTrackerAnalysisCompleted'], 'true');
-    assert.strictEqual(result.next, 'resolve');
+    assert.strictEqual(result.next, undefined);
   });
 });

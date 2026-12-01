@@ -1,5 +1,5 @@
 import { all, type Runbook, varEquals } from '../../../../engine/index.js';
-import { knownCase, unknownCaseFallback, AlarmRunbookBuilder } from '../../../../toolkits/send/index.js';
+import { knownError, unknownErrorFallback, AlarmRunbookBuilder } from '../../../../toolkits/send/index.js';
 import { LOGSAVER_ALARM, RUNBOOK_URL } from './alarmDefinition.js';
 import { LOG_GROUP, QueryLogsaverDiagnosticsStep } from './QueryLogsaverDiagnosticsStep.js';
 
@@ -11,6 +11,11 @@ const DIAGNOSTIC_DETAILS = [
   ['Log di errore non spiegati', '{{vars.logsaverUnaccountedErrorLogCount}}'],
 ] as const;
 
+/**
+ * Builds the pn-logsaver-be-FailedInvocation-Alarm runbook definition.
+ *
+ * @returns A validated {@link Runbook} ready for execution
+ */
 export function buildRunbook(): Runbook {
   return AlarmRunbookBuilder.create(LOGSAVER_ALARM)
     .metadata({
@@ -89,15 +94,15 @@ export function buildRunbook(): Runbook {
         },
       ],
     })
-    .knownCase(
-      knownCase({
-        id: 'logsaver-batch-verification-required',
+    .knownError(
+      knownError({
+        code: 'SEND_SERVICE_PLBFIA_LOG-BAT-VER-REQ',
         description: 'Soli errori di interruzione del task Fargate Spot',
-        priority: 100,
         condition: all(
           varEquals('logsaverDiagnostics', 'COLLECTED'),
           { type: 'compare', ref: 'vars.logsaverSpotInterruptionLogCount', operator: '>', value: 0 },
           varEquals('logsaverUnaccountedErrorLogCount', '0'),
+          varEquals('logsaverUnaccountedErrorLogCountState', 'complete'),
         ),
         level: 'warn',
         resolution: 'Nessuna azione necessaria',
@@ -105,11 +110,10 @@ export function buildRunbook(): Runbook {
         analysis: { proposedStatus: 'COMPLETED', analysisType: 'ANALYZABLE', finalActions: [], links: [] },
       }),
     )
-    .knownCase(
-      knownCase({
-        id: 'logsaver-spot-with-unaccounted-errors',
+    .knownError(
+      knownError({
+        code: 'SEND_SERVICE_PLBFIA_LOG-SPO-WIT-UNA-ERR',
         description: 'Firma Spot presente con errori ancora da verificare',
-        priority: 90,
         condition: all(
           varEquals('logsaverDiagnostics', 'COLLECTED'),
           { type: 'compare', ref: 'vars.logsaverSpotInterruptionLogCount', operator: '>', value: 0 },
@@ -123,7 +127,7 @@ export function buildRunbook(): Runbook {
       }),
     )
     .fallback(
-      unknownCaseFallback('Evidenze insufficienti sul fallimento del job logsaver', [
+      unknownErrorFallback('Evidenze insufficienti sul fallimento del job logsaver', [
         ['Risoluzione', 'Risoluzione non documentata.'],
       ]),
     )
