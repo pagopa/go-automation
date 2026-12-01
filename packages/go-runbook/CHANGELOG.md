@@ -1,5 +1,29 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.4
+
+### Major Changes
+
+- [#309](https://github.com/pagopa/go-automation/pull/309) [`ff7bad7`](https://github.com/pagopa/go-automation/commit/ff7bad75bb16b6cfdf636da47b86752f609eac18) - Il caso noto diventa l'errore noto, con un codice unico che go-runbook, go-runbooks e Watchtower condividono.
+
+  - `KnownCase` diventa `KnownError`, e con lui ogni nome che conteneva `KnownCase`, `knownCase` o `UnknownCase`: `KnownErrorAnalysis`, `KnownErrorDetection`, `knownError()`, `Runbook.knownErrors`, `LAMBDA_RUNTIME_KNOWN_ERRORS`, `UNKNOWN_ERROR_TITLE` e gli altri. Gli esiti `known-case-matched` e `unknown-case` diventano `known-error-matched` e `unknown-error`. La bozza dell'analisi per Watchtower v1 tiene i valori del suo contratto, `KNOWN_CASE` e `UNKNOWN_CASE_CONTEXT`.
+  - L'`id` di un errore noto diventa `code`, nella forma `<PRODOTTO>_<FAMIGLIA>_<ACRONIMO DEL RUNBOOK>_<ABBREVIAZIONE>`: per esempio `INTEROP_K8S_K8IBARRWSE_ATT-REG-TEM-NET-ERR`. Gli errori noti che una famiglia aggiunge a più runbook hanno l'acronimo `COMMON` (`SEND_LAMBDA_COMMON_LAM-TIM`). `knownErrorCodeOf` compone il codice, e `pnpm known-error:code` lo propone per un errore noto nuovo.
+  - `RunbookCatalog.validateForCloud` e `listDescriptors` rifiutano un codice fuori forma, più lungo di 100 caratteri o dato a due errori noti diversi.
+  - `RunbookOutput` passa allo schema `5.0.0`: ogni rilevamento porta `code` al posto di `caseId` e il tipo di analisi del suo errore noto (`analysisType`). Nei passi interni `caseId` diventa `knownErrorCode`, e la traccia dell'esecuzione passa allo schema `4.0.0`.
+  - `RunbookDescriptor` porta il prodotto e gli errori noti del runbook (`KnownErrorDescriptor`: codice, titolo, descrizione, risoluzione e tipo di analisi). Un titolo che interpola l'occorrenza lascia il posto alla descrizione.
+  - I file `knownErrors.ts` con i modelli degli errori dei downstream si chiamano `downstreamErrorPatterns.ts`; i file `knownCases.ts` diventano `knownErrors.ts`.
+
+## 1.0.0-next.3
+
+### Minor Changes
+
+- [#307](https://github.com/pagopa/go-automation/pull/307) [`a5aecf2`](https://github.com/pagopa/go-automation/commit/a5aecf24841f7141db3ff4a11777a36ab917825c) - Il catalogo riconosce più allarmi e più casi noti, verificati sulle occorrenze reali.
+
+  - Nuovi runbook: `k8s-interop-be-m2m-audit-signer-errors`, `k8s-interop-be-ipa-certified-attributes-importer-errors`, `k8s-interop-be-notifier-seeder-errors`, `pn-delayer-residual-capacity-ErrorFatalLogs-Alarm`, `pn-MetadataStatusUpdaterLambda-ESM-Alarm` e `oncall-pn-external-channel-ErrorFatalLogs-Alarm`.
+  - Nuovi casi noti: il 403 nel download del dataset ISTAT (importer ISTAT), l'heartbeat Kafka di un membro sconosciuto (tenant readmodel writer SQL), il 500 di InfoCamere su `/rest/sede`, il 500 di Selfcare sugli utenti del tenant e il documento dell'e-service assente nel bucket (Selfcare 1.0 API Gateway e BFF k8s), il 504 `Endpoint request timed out` e `Document key not present in DB` (delivery-push B2B), il 409 sulla verifica della configurazione delle notifiche (notification user lifecycle consumer).
+  - Il runbook del notification user lifecycle consumer riconosce il conflitto sulla rimozione del ruolo api, il coordinator Kafka non disponibile ed ECONNRESET/timeout dei metadati anche negli ambienti in cui sono stati osservati, oltre a quello documentato in origine.
+  - La query degli errori dei job pn-delayer è condivisa tra i runbook del sender limit e della residual capacity.
+
 ## 1.0.0-next.2
 
 ### Major Changes
