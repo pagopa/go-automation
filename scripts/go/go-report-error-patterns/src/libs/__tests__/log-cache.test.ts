@@ -66,3 +66,19 @@ test('OccurrenceLogCache names the file it cannot read', async () => {
     await assert.rejects(collect(cache.rows(key)), (error: Error) => error.message.includes(directory));
   });
 });
+
+test('OccurrenceLogCache drops the previous entry when a refresh is interrupted while writing the rows', async () => {
+  await withTemporaryCache(async (directory) => {
+    await cacheIn(directory).save(key, read);
+    const interrupted = {
+      toJSON(): never {
+        throw new Error('interrupted');
+      },
+    } as unknown as AlarmLogRow;
+    await assert.rejects(
+      cacheIn(directory, true).save(key, { ...read, rows: [{ text: 'error one', timestamp: 1 }, interrupted] }),
+      /interrupted/,
+    );
+    assert.equal(await cacheIn(directory).find(key), undefined);
+  });
+});

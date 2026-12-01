@@ -39,12 +39,15 @@ export class OccurrenceLogCache {
   }
 
   /**
-   * Writes the rows, then the entry that marks them complete.
+   * Invalidates the previous entry, writes the rows, then the entry that marks them complete.
    * @param key - Read that produced the rows
    * @param read - Rows in training order and query statistics
    * @returns The written entry
    */
   public async save(key: LogCacheKey, read: OccurrenceLogRead): Promise<LogCacheEntry> {
+    // The rows file is rewritten in place: until the new entry replaces this marker, which has no
+    // version and so never passes find, an interrupted refresh cannot leave old metadata over partial rows.
+    await this.entryExporter(key).export({ pending: true });
     await new GOJSONListExporter<AlarmLogRow>({ outputPath: this.rowsPath(key), jsonl: true }).export(read.rows);
     const entry: LogCacheEntry = {
       version: CACHE_VERSION,
@@ -60,7 +63,7 @@ export class OccurrenceLogCache {
       bytesScanned: read.statistics.bytesScanned,
       createdAt: new Date().toISOString(),
     };
-    await new GOJSONFileExporter({ outputPath: this.entryPath(key), pretty: true, indent: 2 }).export(entry);
+    await this.entryExporter(key).export(entry);
     return entry;
   }
 
@@ -79,6 +82,10 @@ export class OccurrenceLogCache {
         cause: error,
       });
     }
+  }
+
+  private entryExporter(key: LogCacheKey): GOJSONFileExporter {
+    return new GOJSONFileExporter({ outputPath: this.entryPath(key), pretty: true, indent: 2 });
   }
 
   private rowsPath(key: LogCacheKey): string {
