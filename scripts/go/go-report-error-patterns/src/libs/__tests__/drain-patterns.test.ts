@@ -221,3 +221,33 @@ test('opens a source only when the merge reaches its window and closes every str
   await assert.rejects(buildDrainPatterns(overlapping, false), /unreadable cache file/);
   assert.equal(open, 0);
 });
+
+test('opens a source from its query start floored to the second, as Logs Insights receives it', async () => {
+  let open = 0;
+  let maxOpen = 0;
+  const window = (startMs: number): AlarmOccurrence => ({
+    timestamp: new Date(startMs + 60_000),
+    queryStartTime: new Date(startMs),
+    queryEndTime: new Date(startMs + 120_000),
+    evaluatingDatapointTimestamps: [],
+  });
+  const tracked = (occurrence: AlarmOccurrence, rows: ReadonlyArray<AlarmLogRow>): OccurrenceRowSource => ({
+    occurrence,
+    rows: async function* () {
+      open++;
+      maxOpen = Math.max(maxOpen, open);
+      try {
+        yield* rows;
+        await Promise.resolve();
+      } finally {
+        open--;
+      }
+    },
+  });
+  // The second query starts at 1.900s but Logs Insights reads from 1.000s, so its 1.100s row precedes 1.200s.
+  await buildDrainPatterns(
+    [tracked(window(1_000), [row('error a', 'a', 1_200)]), tracked(window(1_900), [row('error b', 'b', 1_100)])],
+    false,
+  );
+  assert.equal(maxOpen, 2);
+});
