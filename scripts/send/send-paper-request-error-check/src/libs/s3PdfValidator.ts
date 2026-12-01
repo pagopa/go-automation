@@ -206,9 +206,7 @@ export async function validateS3Pdfs(
     }
   }
 
-  logger.info(
-    `Validazione PDF completata.`,
-  );
+  logger.info(`Validazione PDF completata.`);
 
   await validStream.close();
   await invalidStream.close();

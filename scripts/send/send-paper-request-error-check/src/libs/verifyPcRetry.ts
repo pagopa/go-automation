@@ -155,9 +155,7 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
     },
   ]);
 
-  logger.info(
-    `Verifica PCRETRY completata.`,
-  );
+  logger.info(`Verifica PCRETRY completata.`);
 
   return {
     totalChecked: baseIdList.length,
