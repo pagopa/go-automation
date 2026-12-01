@@ -16,7 +16,7 @@ Script per analizzare le occorrenze di attivazione di allarmi AWS CloudWatch ed 
 ## Funzionalità
 
 - **Ispezione storico allarmi**: interroga lo storico delle transizioni di stato verso `ALARM` in un arco temporale configurabile (`AWSCloudWatchAlarmsService.describeAlarmStateTransitions`).
-- **Finestra temporale automatica e mirata**: calcola dinamicamente l'intervallo temporale `[queryStartTime, queryEndTime]` a partire dai timestamp dei datapoint responsabili dell'attivazione (`evaluatingDatapoints`), minimizzando il volume di log scansionati.
+- **Finestra temporale automatica e mirata**: calcola dinamicamente l'intervallo temporale `[queryStartTime, queryEndTime]` a partire dai datapoint valutati nella transizione (`newState.stateReasonData`: `startDate`, `period` ed `evaluatedDatapoints`, ognuno dei quali copre un periodo dal proprio timestamp), minimizzando il volume di log scansionati.
 - **Espansione finestra configurabile**: possibilità di configurare un margine temporale simmetrico prima e dopo la finestra calcolata tramite il parametro `timeWindowExtraSeconds`.
 - **Query per tipo di allarme.** Il catalogo seleziona log group, filtri e campo da analizzare per gli allarmi Interop.
   Per gli altri allarmi si può fornire una query strutturata.

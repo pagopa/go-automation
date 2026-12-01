@@ -4,7 +4,14 @@ import type { AlarmOccurrence } from '../types/PatternTypes.js';
 interface RawHistoryData {
   readonly version?: string;
   readonly oldState?: { readonly stateValue?: string };
-  readonly newState?: { readonly stateValue?: string };
+  readonly newState?: {
+    readonly stateValue?: string;
+    readonly stateReasonData?: {
+      readonly period?: number;
+      readonly startDate?: string;
+      readonly evaluatedDatapoints?: ReadonlyArray<{ readonly timestamp?: string }>;
+    };
+  };
   readonly trigger?: {
     readonly period?: number;
     readonly evaluationPeriods?: number;
@@ -76,39 +83,41 @@ export function extractAlarmOccurrenceWindow(
   }
 
   const itemTimestamp = item.Timestamp ?? new Date();
-  const rawDatapoints = parsed.trigger?.evaluatingDatapoints ?? parsed.evaluatingDatapoints ?? [];
-  const datapointTimestamps: Date[] = [];
-
-  for (const dp of rawDatapoints) {
-    if (dp.timestamp) {
-      try {
-        const d = parseDateInput(dp.timestamp);
-        datapointTimestamps.push(d);
-      } catch {
-        // ignore malformed timestamp
-      }
-    }
+  const paddingMs = Math.max(timeWindowExtraSeconds, 0) * 1000;
+  const reasonData = parsed.newState?.stateReasonData;
+  if (reasonData !== undefined) {
+    // DescribeAlarmHistory: each evaluated datapoint is stamped with the start of its period.
+    const periodMs = (reasonData.period ?? 60) * 1000;
+    const timestamps = parseTimestamps(reasonData.evaluatedDatapoints ?? []);
+    const starts = [...parseTimestamps([{ timestamp: reasonData.startDate }]), ...timestamps];
+    const first = starts.length > 0 ? Math.min(...starts.map((date) => date.getTime())) : undefined;
+    const last = timestamps.at(-1);
+    return {
+      timestamp: itemTimestamp,
+      historySummary: item.HistorySummary,
+      queryStartTime: new Date((first ?? itemTimestamp.getTime() - periodMs) - paddingMs),
+      queryEndTime: new Date((last === undefined ? itemTimestamp.getTime() : last.getTime() + periodMs) + paddingMs),
+      evaluatingDatapointTimestamps: timestamps,
+    };
   }
 
+  const datapointTimestamps = parseTimestamps(
+    parsed.trigger?.evaluatingDatapoints ?? parsed.evaluatingDatapoints ?? [],
+  );
+
   const periodSeconds = parsed.trigger?.period ?? 60;
-  const paddingMs = Math.max(timeWindowExtraSeconds, 0) * 1000;
 
   let queryStartTime: Date;
   let queryEndTime: Date;
 
   const firstDp = datapointTimestamps[0];
-  const lastDp = datapointTimestamps[datapointTimestamps.length - 1];
+  const lastDp = datapointTimestamps.at(-1);
 
   if (firstDp !== undefined && lastDp !== undefined) {
-    // Sort ascending
-    datapointTimestamps.sort((a, b) => a.getTime() - b.getTime());
-    const minTimestamp = datapointTimestamps[0]?.getTime() ?? firstDp.getTime();
-    const maxTimestamp = datapointTimestamps[datapointTimestamps.length - 1]?.getTime() ?? lastDp.getTime();
-
-    // Query range covers the datapoints window, minus one period before minTimestamp
-    // and up to the end of the last period + user extra seconds
-    queryStartTime = new Date(minTimestamp - periodSeconds * 1000 - paddingMs);
-    queryEndTime = new Date(maxTimestamp + paddingMs);
+    // Query range covers the datapoints window, minus one period before the first datapoint
+    // and up to the last datapoint + user extra seconds
+    queryStartTime = new Date(firstDp.getTime() - periodSeconds * 1000 - paddingMs);
+    queryEndTime = new Date(lastDp.getTime() + paddingMs);
   } else {
     // Fallback if evaluatingDatapoints is empty
     const evalPeriods = parsed.trigger?.evaluationPeriods ?? 1;
@@ -124,4 +133,20 @@ export function extractAlarmOccurrenceWindow(
     queryEndTime,
     evaluatingDatapointTimestamps: datapointTimestamps,
   };
+}
+
+/**
+ * Parses the datapoint timestamps, skipping missing or malformed ones, in ascending order.
+ */
+function parseTimestamps(datapoints: ReadonlyArray<{ readonly timestamp?: string | undefined }>): Date[] {
+  const dates: Date[] = [];
+  for (const { timestamp } of datapoints) {
+    if (!timestamp) continue;
+    try {
+      dates.push(parseDateInput(timestamp));
+    } catch {
+      // ignore malformed timestamp
+    }
+  }
+  return dates.sort((a, b) => a.getTime() - b.getTime());
 }
