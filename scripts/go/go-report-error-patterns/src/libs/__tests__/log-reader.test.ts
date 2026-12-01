@@ -47,3 +47,22 @@ test('warns only above the cap and includes the actual number of rows downloaded
   assert.match(warning.mock.calls[0]?.arguments[0] ?? '', /2026-11-25T13:14:15\.000Z.*10001.*9999/);
   assert.equal(queryWithStatistics.mock.callCount(), 2);
 });
+
+test('warns when the query left pages unread even below the cap', async () => {
+  const result = logsResult([fields], 5);
+  const unread = {
+    ...result,
+    queryExecutions: result.queryExecutions.map((execution) => ({ ...execution, unreadPages: 'budget' as const })),
+  };
+  const warning = mock.fn<(message: string) => void>();
+  const read = await readLogsForOccurrence(
+    { queryWithStatistics: async () => Promise.resolve(unread) },
+    '/logs',
+    query,
+    occurrence,
+    { warning },
+  );
+  assert.equal(read.truncated, true);
+  assert.equal(warning.mock.callCount(), 1);
+  assert.match(warning.mock.calls[0]?.arguments[0] ?? '', /5 righe corrispondenti, 1 scaricate\.$/);
+});

@@ -19,6 +19,7 @@ const read = {
   occurrence: alarmOccurrence(),
   rows,
   rowsReceived: 3,
+  truncated: false,
   statistics: { recordsMatched: 3, recordsScanned: 10, bytesScanned: 2048 },
 };
 

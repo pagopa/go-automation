@@ -152,7 +152,7 @@ async function analyzeWithDrain(
           `  -> ${read.rowsReceived} righe (${formatBytes(read.statistics.bytesScanned)} analizzati), salvate in cache.`,
         );
       } else {
-        warnIfTruncated(logger, occurrence, entry.recordsMatched, entry.rowsReceived, ' (dalla cache)');
+        warnIfTruncated(logger, occurrence, entry, ' (dalla cache)');
         logger.text(`  -> ${entry.rowsReceived} righe dalla cache.`);
       }
       totalRows += entry.rowCount;

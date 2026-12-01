@@ -129,8 +129,9 @@ risolvibile termina l'esecuzione con un messaggio diagnostico.
 
 #### Volume di log e ripetibilità
 
-Con Drain ogni occorrenza restituisce fino a 10.000 righe. Quando CloudWatch segnala più righe corrispondenti,
-lo script registra il troncamento e analizza le righe ricevute. A parità di eventi ricevuti, l'ordinamento locale
+Con Drain ogni occorrenza restituisce fino a 10.000 righe. Quando CloudWatch segnala più righe corrispondenti
+o lascia pagine non lette, lo script registra il troncamento, lo salva nella cache insieme alle righe e analizza le
+righe ricevute. A parità di eventi ricevuti, l'ordinamento locale
 produce gli stessi pattern anche se cambia l'ordine della risposta. Il log riporta il numero di query completate
 e i byte analizzati per ogni profilo.
 

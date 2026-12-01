@@ -62,6 +62,7 @@ export class OccurrenceLogCache {
       end: key.end,
       recordsMatched: read.statistics.recordsMatched,
       rowsReceived: read.rowsReceived,
+      truncated: read.truncated,
       rowCount: read.rows.length,
       bytesScanned: read.statistics.bytesScanned,
       createdAt: new Date().toISOString(),

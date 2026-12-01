@@ -7,6 +7,7 @@ export interface LogCacheEntry extends LogCacheKey {
   readonly region: string;
   readonly recordsMatched: number;
   readonly rowsReceived: number;
+  readonly truncated: boolean;
   readonly rowCount: number;
   readonly bytesScanned: number;
   readonly createdAt: string;
