@@ -193,4 +193,10 @@ test('preflight checks the whole JSON file and applies engine and profile defaul
     /profilo "other".*non è tra quelli di --aws-profiles/,
   );
   assert.throws(() => prepareAlarmConfigs(backend), /specificare "--aws-profiles"/);
+  assert.deepEqual(
+    prepareAlarmConfigs([backend, { ...backend, profile: 'prod' }], ['prod:logs|other', 'dev']).map(
+      ({ profiles }) => profiles,
+    ),
+    [['prod', 'dev'], ['prod']],
+  );
 });

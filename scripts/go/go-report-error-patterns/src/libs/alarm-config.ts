@@ -1,4 +1,5 @@
 import type { GOScript } from '@go-automation/go-script';
+import { parseAwsProfileEntries } from '@pagopa/go-aws/profiles';
 import { GOPathType } from '@pagopa/go-common/files';
 import { GOJSONFileImporter } from '@pagopa/go-common/importers';
 import { isPlainObject } from '@pagopa/go-common/utils';
@@ -34,6 +35,8 @@ export function prepareAlarmConfigs(
   raw: unknown,
   awsProfiles?: ReadonlyArray<string>,
 ): ReadonlyArray<AlarmAnalysisConfig> {
+  // The same names GOScript builds its clients from: a `profile:fallback` entry registers just `profile`.
+  const { profileNames } = parseAwsProfileEntries(awsProfiles ?? []);
   const entries: ReadonlyArray<unknown> = Array.isArray(raw) ? raw : [raw];
   return entries.map((entry, index) => {
     assertAlarmConfig(entry, index);
@@ -49,7 +52,7 @@ export function prepareAlarmConfigs(
       alarmName: entry.alarmName,
       alarmQuery,
       timeRange: { start, end },
-      profiles: resolveProfiles(entry, awsProfiles),
+      profiles: resolveProfiles(entry, profileNames),
       timeWindowExtraSeconds: entry.timeWindowExtraSeconds ?? entry.bufferSeconds ?? 0,
       patternEngine,
       resolveStaticTokens: entry.resolveStaticTokens ?? patternEngine === 'drain',
@@ -127,10 +130,7 @@ function assertAlarmFields(value: Readonly<Record<string, unknown>>, context: st
 }
 
 // The AWS clients only know the profiles passed with --aws-profiles, so an alarm can narrow them but not add one.
-function resolveProfiles(
-  entry: AlarmPatternConfigFile,
-  awsProfiles: ReadonlyArray<string> = [],
-): ReadonlyArray<string> {
+function resolveProfiles(entry: AlarmPatternConfigFile, awsProfiles: ReadonlyArray<string>): ReadonlyArray<string> {
   if (awsProfiles.length === 0) {
     throw new Error(`Nessun profilo AWS per l'allarme "${entry.alarmName}": specificare "--aws-profiles".`);
   }
