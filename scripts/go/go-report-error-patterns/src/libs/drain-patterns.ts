@@ -163,27 +163,39 @@ export async function buildDrainPatterns(
 async function* mergeSources(
   sources: ReadonlyArray<OccurrenceRowSource>,
 ): AsyncGenerator<{ readonly index: number; readonly row: AlarmLogRow }> {
-  const heads = await Promise.all(
-    sources.map(async (source, index) => {
-      const iterator = source.rows()[Symbol.asyncIterator]();
-      return { index, iterator, row: await nextRow(iterator) };
-    }),
-  );
+  // Rows never precede their window start, so a source is opened only once the merge reaches that start and
+  // dropped when it ends: the open streams are those of overlapping windows, not one per occurrence.
+  const pending = sources
+    .map((source, index) => ({ index, start: source.occurrence.queryStartTime.getTime(), source }))
+    .toSorted((left, right) => left.start - right.start || left.index - right.index);
+  const opened: AsyncIterator<AlarmLogRow>[] = [];
+  const heads: { readonly index: number; readonly iterator: AsyncIterator<AlarmLogRow>; row: AlarmLogRow }[] = [];
+  let next = 0;
   try {
     for (;;) {
-      let first: (typeof heads)[number] | undefined;
+      let first = heads[0];
       for (const head of heads) {
-        if (head.row === undefined) continue;
-        if (first?.row === undefined || compareTrainingOrder(head.row, head.index, first.row, first.index) < 0) {
-          first = head;
-        }
+        if (first !== undefined && compareTrainingOrder(head.row, head.index, first.row, first.index) < 0) first = head;
       }
-      if (first?.row === undefined) return;
+      for (let candidate = pending[next]; candidate !== undefined; candidate = pending[next]) {
+        if (first !== undefined && candidate.start > first.row.timestamp) break;
+        next++;
+        const iterator = candidate.source.rows()[Symbol.asyncIterator]();
+        opened.push(iterator);
+        const row = await nextRow(iterator);
+        if (row === undefined) continue;
+        const head = { index: candidate.index, iterator, row };
+        heads.push(head);
+        if (first === undefined || compareTrainingOrder(row, head.index, first.row, first.index) < 0) first = head;
+      }
+      if (first === undefined) return;
       yield { index: first.index, row: first.row };
-      first.row = await nextRow(first.iterator);
+      const row = await nextRow(first.iterator);
+      if (row === undefined) heads.splice(heads.indexOf(first), 1);
+      else first.row = row;
     }
   } finally {
-    await Promise.all(heads.map(async ({ iterator }) => iterator.return?.()));
+    await Promise.all(opened.map(async (iterator) => iterator.return?.()));
   }
 }
 

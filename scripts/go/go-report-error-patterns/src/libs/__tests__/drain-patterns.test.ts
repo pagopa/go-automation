@@ -177,3 +177,47 @@ test('merges sorted sources in the global training order and reads them again on
   await buildDrainPatterns(sources, false);
   assert.equal(reads, 2);
 });
+
+test('opens a source only when the merge reaches its window and closes every stream on failure', async () => {
+  let open = 0;
+  let maxOpen = 0;
+  const tracked = (
+    occurrence: AlarmOccurrence,
+    rows: ReadonlyArray<AlarmLogRow>,
+    fail = false,
+  ): OccurrenceRowSource => ({
+    occurrence,
+    rows: async function* () {
+      open++;
+      maxOpen = Math.max(maxOpen, open);
+      try {
+        if (fail) throw new Error('unreadable cache file');
+        yield* rows;
+        await Promise.resolve();
+      } finally {
+        open--;
+      }
+    },
+  });
+  const occurrences = ['2026-11-25T10:00:00Z', '2026-11-25T11:00:00Z', '2026-11-25T12:00:00Z'].map((timestamp) =>
+    alarmOccurrence(timestamp),
+  );
+  const sources = occurrences.map((occurrence, index) =>
+    tracked(occurrence, [row(`error ${index}`, `p${index}`, occurrence.timestamp.getTime())]),
+  );
+  const sequential = await buildDrainPatterns(sources.toReversed(), false);
+  assert.equal(maxOpen, 1);
+  assert.equal(open, 0);
+  assert.deepEqual(
+    sequential.map(({ patterns }) => patterns.length),
+    [1, 1, 1],
+  );
+
+  const overlapping = [
+    tracked(firstOccurrence, [row('error a', 'a'), row('error b', 'b', firstOccurrence.timestamp.getTime() + 1)]),
+    tracked(secondOccurrence, [row('error c', 'c', secondOccurrence.timestamp.getTime())]),
+    tracked(secondOccurrence, [], true),
+  ];
+  await assert.rejects(buildDrainPatterns(overlapping, false), /unreadable cache file/);
+  assert.equal(open, 0);
+});
