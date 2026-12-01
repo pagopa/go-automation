@@ -36,10 +36,7 @@ function normalizeBaseRequestId(rawRequestId: string): string {
  * @param requestIds - Elenco dei requestId da verificare
  * @returns Esito della verifica PCRETRY
  */
-export async function verifyPcRetry(
-  script: GOScript,
-  requestIds: ReadonlyArray<string>,
-): Promise<VerifyPcRetryResult> {
+export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<string>): Promise<VerifyPcRetryResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const dynamoDbService = getConfinfoDynamoDBService(script, config);
   const logger = script.logger;
@@ -109,7 +106,9 @@ export async function verifyPcRetry(
             continue;
           }
           // Reached the maximum retry index (3); stop iterating for this baseId.
-          logger.text(`⚠️ ${testRequestId}: stato "${statusRequest}" (pulizia) e raggiunto limite PCRETRY 3 → interrompo.`);
+          logger.text(
+            `⚠️ ${testRequestId}: stato "${statusRequest}" (pulizia) e raggiunto limite PCRETRY 3 → interrompo.`,
+          );
           break;
         }
 
@@ -123,7 +122,9 @@ export async function verifyPcRetry(
       } catch (err: unknown) {
         errorsCount++;
         const errorMsg = err instanceof Error ? err.message : String(err);
-        logger.error(`❌ Errore DynamoDB durante query ${testRequestId} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`);
+        logger.error(
+          `❌ Errore DynamoDB durante query ${testRequestId} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`,
+        );
         break;
       }
     }

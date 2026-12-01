@@ -146,9 +146,7 @@ async function runVerifyPcRetryStep(
 ): Promise<void> {
   script.logger.section('Step: Verify PCRETRY on pn-EcRichiesteMetadati (Confinfo)');
   if (inputLines.length === 0) {
-    script.logger.warning(
-      'Nessun requestId disponibile per la verifica PCRETRY. Step saltato.',
-    );
+    script.logger.warning('Nessun requestId disponibile per la verifica PCRETRY. Step saltato.');
     return;
   }
   const result = await verifyPcRetry(script, inputLines);
@@ -189,9 +187,7 @@ export async function executeStepByMode(
     currentLines = await runFetchTimelinesStep(script, currentLines, reporter);
     if (isAll) {
       const survivedIunSet = new Set(currentLines);
-      pendingRequestIdsForPcRetry = pendingRequestIdsForPcRetry.filter((rid) =>
-        survivedIunSet.has(extractIun(rid)),
-      );
+      pendingRequestIdsForPcRetry = pendingRequestIdsForPcRetry.filter((rid) => survivedIunSet.has(extractIun(rid)));
     }
   }
 
