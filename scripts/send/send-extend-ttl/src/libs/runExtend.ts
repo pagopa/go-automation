@@ -10,8 +10,10 @@
  * operator should have to reconstruct from scrollback.
  */
 
-import { AWS, Core } from '@go-automation/go-common';
+import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
+import { type GOScript, confirmWriteWithProduction } from '@go-automation/go-script';
 
+import { resolveProductionTargets } from './productionTargets.js';
 import { extendTtls, planWrites } from './extendTtl.js';
 import { ttlAsIso } from './expiryWindow.js';
 import type { TableShape } from './checkExpiry.js';
@@ -22,7 +24,7 @@ import type { ExtendOutcome, SendExtendTtlConfig, ShipmentTtl } from '../types/i
 const SAMPLE_SIZE = 5;
 
 /** Prints the rows the write would touch and what it would set them to. */
-function renderPlan(script: Core.GOScript, writes: ReadonlyArray<PlannedWrite>, config: SendExtendTtlConfig): void {
+function renderPlan(script: GOScript, writes: ReadonlyArray<PlannedWrite>, config: SendExtendTtlConfig): void {
   const shipments = new Set(writes.map((write) => write.row.requestId)).size;
 
   script.logger.section('Planned writes');
@@ -45,12 +47,12 @@ function renderPlan(script: Core.GOScript, writes: ReadonlyArray<PlannedWrite>, 
  * typed profile, which nothing but the operator answers. No terminal on a real
  * write throws.
  */
-async function confirm(script: Core.GOScript, config: SendExtendTtlConfig, question: string): Promise<boolean> {
-  const approved = await Core.confirmWriteWithProduction(script.prompt, script.logger, {
+async function confirm(script: GOScript, config: SendExtendTtlConfig, question: string): Promise<boolean> {
+  const approved = await confirmWriteWithProduction(script.prompt, script.logger, {
     question,
-    targets: await AWS.resolveProductionTargets(script.aws.clients, [config.awsProfile]),
+    targets: await resolveProductionTargets(script.aws.clients, [config.awsProfile]),
     assumeYes: config.yes,
-    isDryRun: script.isDryRun,
+    isDryRun: config.dryRun,
     canPromptUser: script.environment.canPromptUser,
   });
 
@@ -68,7 +70,7 @@ async function confirm(script: Core.GOScript, config: SendExtendTtlConfig, quest
  * @returns What the writes did, or undefined when the operator refused
  */
 export async function runExtend(
-  script: Core.GOScript,
+  script: GOScript,
   config: SendExtendTtlConfig,
   shape: TableShape,
   outcomes: ReadonlyArray<ShipmentTtl>,
@@ -94,19 +96,19 @@ export async function runExtend(
     `${String(writes.length)} row(s) of ${shape.tableName} on ${config.awsProfile}, ` +
     `adding ${String(config.extensionDays)} day(s) to each TTL${forced}`;
 
-  const question = script.isDryRun
+  const question = config.dryRun
     ? `Dry run — nothing will be written. Would update ${what}. Continue?`
     : `WRITE ${what}?`;
 
   if (!(await confirm(script, config, question))) return undefined;
 
-  if (script.isDryRun) {
+  if (config.dryRun) {
     script.logger.warning('Dry run: no UpdateItem call was made.');
     return [];
   }
 
   const provider = script.aws.clients.getClientProvider(config.awsProfile);
-  const service = new AWS.AWSDynamoDBService(provider.dynamoDB);
+  const service = new AWSDynamoDBService(provider.dynamoDB);
 
   return await extendTtls(script, service, shape, writes, config.forceUnconditional);
 }

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { Core } from '@go-automation/go-common';
+import type { GOScript } from '@go-automation/go-script';
 
 import type { SendExtendTtlConfig, ShipmentRow } from '../types/index.js';
 
@@ -41,6 +41,7 @@ export function makeConfig(overrides: Partial<SendExtendTtlConfig> = {}): SendEx
     strictNotFound: false,
     includeExpired: false,
     forceUnconditional: false,
+    dryRun: false,
     yes: false,
     outputFile: undefined,
     tableName: SHIPPED.table.name,
@@ -85,8 +86,6 @@ export interface FakeScriptOptions {
   /** Valore reso da `prompt.confirm`; `undefined` e' l'annullamento con Ctrl+C. */
   readonly confirm?: boolean | undefined;
 
-  /** Se la run si dichiara un dry run. */
-  readonly isDryRun?: boolean;
   /** Se c'e' un terminale a cui chiedere. Falso in chain, CI e Lambda */
   readonly canPromptUser?: boolean;
 
@@ -102,7 +101,7 @@ export function fakeScript(
   outputDirectory?: string,
   options: FakeScriptOptions = {},
 ): {
-  readonly script: Core.GOScript;
+  readonly script: GOScript;
   readonly logs: RecordedLogs;
   readonly questions: string[];
   readonly typed: string[];
@@ -138,9 +137,8 @@ export function fakeScript(
         }),
       },
     },
-    isDryRun: options.isDryRun ?? false,
     environment: { canPromptUser: options.canPromptUser ?? true },
-  } as unknown as Core.GOScript;
+  } as unknown as GOScript;
 
   return { script, logs, questions, typed };
 }

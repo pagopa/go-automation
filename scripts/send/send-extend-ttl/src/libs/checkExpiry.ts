@@ -11,7 +11,7 @@
  * reads again.
  */
 
-import type { AWS } from '@go-automation/go-common';
+import type { DynamoDBQueryService } from '@pagopa/go-aws/dynamodb';
 
 import { daysUntil, ttlAsIso } from './expiryWindow.js';
 import type { ShipmentRow, ShipmentTtl } from '../types/index.js';
@@ -95,7 +95,7 @@ function verdict(requestId: string, rows: ReadonlyArray<ShipmentRow>, windowDays
  * @returns One outcome per request id, in input order
  */
 export async function checkExpiry(
-  service: AWS.DynamoDBQueryService,
+  service: DynamoDBQueryService,
   shape: TableShape,
   requestIds: ReadonlyArray<string>,
   windowDays: number,

@@ -11,9 +11,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { Core } from '@go-automation/go-common';
+import { GOConfigParameterType } from '@go-automation/go-script';
 
-import { scriptMetadata, scriptParameters } from '../config.js';
+import { scriptParameters } from '../config.js';
 
 import { makeConfig, readShippedConfig } from './fixtures.js';
 
@@ -30,12 +30,6 @@ function parameter(name: string): (typeof scriptParameters)[number] {
   return found;
 }
 
-describe('scriptMetadata', () => {
-  it('claims dry-run support, because --extend writes', () => {
-    assert.equal(scriptMetadata.supportsDryRun, true);
-  });
-});
-
 describe('scriptParameters', () => {
   it('requires the input file and the profile', () => {
     for (const name of ['input.file', 'aws.profile']) {
@@ -44,12 +38,12 @@ describe('scriptParameters', () => {
   });
 
   it('takes one profile, because one account owns the table', () => {
-    assert.equal(parameter('aws.profile').type, Core.GOConfigParameterType.STRING);
+    assert.equal(parameter('aws.profile').type, GOConfigParameterType.STRING);
   });
 
   it('keeps every writing flag off unless it is asked for', () => {
-    for (const name of ['extend', 'yes']) {
-      assert.equal(parameter(name).type, Core.GOConfigParameterType.BOOL, `${name} must be a flag`);
+    for (const name of ['extend', 'dry.run', 'yes']) {
+      assert.equal(parameter(name).type, GOConfigParameterType.BOOL, `${name} must be a flag`);
       assert.equal(parameter(name).defaultValue, false, `${name} must default to off`);
       assert.notEqual(parameter(name).required, true, `${name} must not be required`);
     }
@@ -126,6 +120,7 @@ describe('scriptParameters', () => {
       'strict.not.found',
       'include.expired',
       'force.unconditional',
+      'dry.run',
       'yes',
       'output.file',
     ];

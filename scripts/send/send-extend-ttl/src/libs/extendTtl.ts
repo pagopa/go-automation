@@ -11,7 +11,8 @@
  * check already found is touched.
  */
 
-import type { AWS, Core } from '@go-automation/go-common';
+import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
+import type { GOScript } from '@go-automation/go-script';
 
 import { extendedTtl } from './expiryWindow.js';
 import type { TableShape } from './checkExpiry.js';
@@ -61,8 +62,8 @@ export function planWrites(
  * @returns What happened to each row
  */
 export async function extendTtls(
-  script: Core.GOScript,
-  service: AWS.AWSDynamoDBService,
+  script: GOScript,
+  service: AWSDynamoDBService,
   shape: TableShape,
   writes: ReadonlyArray<PlannedWrite>,
   unconditional = false,
@@ -125,7 +126,7 @@ export async function extendTtls(
  * @returns Whether the write happened
  */
 async function writeOne(
-  service: AWS.AWSDynamoDBService,
+  service: AWSDynamoDBService,
   shape: TableShape,
   key: Record<string, unknown>,
   write: PlannedWrite,

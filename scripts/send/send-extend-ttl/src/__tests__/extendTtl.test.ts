@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { AWS } from '@go-automation/go-common';
+import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 
 import { extendTtls, planWrites } from '../libs/extendTtl.js';
 import type { ShipmentTtl, TtlStatus } from '../types/index.js';
@@ -30,7 +30,7 @@ function outcome(status: TtlStatus, rows = [makeRow('AR_ADDRESS', 1_000_000)]): 
 
 /** Un servizio DynamoDB finto che registra le compare-and-set. */
 function stubService(behaviour: { readonly moved?: boolean; readonly throws?: boolean } = {}): {
-  readonly service: AWS.AWSDynamoDBService;
+  readonly service: AWSDynamoDBService;
   readonly calls: {
     table: string;
     key: Record<string, unknown>;
@@ -59,7 +59,7 @@ function stubService(behaviour: { readonly moved?: boolean; readonly throws?: bo
       if (behaviour.throws === true) throw new Error('AccessDeniedException');
       return await Promise.resolve(behaviour.moved !== true);
     },
-  } as unknown as AWS.AWSDynamoDBService;
+  } as unknown as AWSDynamoDBService;
 
   return { service, calls };
 }
@@ -191,7 +191,7 @@ describe('extendTtls under --force-unconditional', () => {
         calls.push('unconditional');
         await Promise.resolve();
       },
-    } as unknown as AWS.AWSDynamoDBService;
+    } as unknown as AWSDynamoDBService;
 
     const { script } = fakeScript();
     const outcomes = await extendTtls(script, service, makeShape(), planWrites([outcome('to-extend')], 365), true);
@@ -207,7 +207,7 @@ describe('extendTtls under --force-unconditional', () => {
         calls.push('conditional');
         return await Promise.resolve(false);
       },
-    } as unknown as AWS.AWSDynamoDBService;
+    } as unknown as AWSDynamoDBService;
 
     const { script } = fakeScript();
     const outcomes = await extendTtls(script, service, makeShape(), planWrites([outcome('to-extend')], 365));

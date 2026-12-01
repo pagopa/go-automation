@@ -70,9 +70,9 @@ describe('runExtend confirmation', () => {
   });
 
   it('does not ask when --yes was given', async () => {
-    const { script, questions } = fakeScript(undefined, { confirm: false, isDryRun: true });
+    const { script, questions } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, yes: true }), makeShape(), [outcome('to-extend')]);
+    await runExtend(script, makeConfig({ extend: true, dryRun: true, yes: true }), makeShape(), [outcome('to-extend')]);
 
     assert.deepEqual(questions, []);
   });
@@ -80,9 +80,11 @@ describe('runExtend confirmation', () => {
 
 describe('runExtend under --dry-run', () => {
   it('asks before withholding the write, with wording that says nothing happens', async () => {
-    const { script, questions, logs } = fakeScript(undefined, { confirm: true, isDryRun: true });
+    const { script, questions, logs } = fakeScript(undefined, { confirm: true });
 
-    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+    const written = await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), [
+      outcome('to-extend'),
+    ]);
 
     assert.match(questions[0] ?? '', /^Dry run — nothing will be written/);
     assert.deepEqual([...(written ?? [])], []);
@@ -94,9 +96,11 @@ describe('runExtend in a dry run with no terminal', () => {
   it('previews instead of refusing, because a dry run writes nothing', async () => {
     // `prompt.confirm` resolves undefined where there is no TTY — a chain
     // step, CI — and that was read as a refusal, so the preview never ran.
-    const { script, logs } = fakeScript(undefined, { confirm: undefined, isDryRun: true, canPromptUser: false });
+    const { script, logs } = fakeScript(undefined, { confirm: undefined, canPromptUser: false });
 
-    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+    const written = await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), [
+      outcome('to-extend'),
+    ]);
 
     assert.deepEqual([...(written ?? [])], []);
     assert.ok(logs.warnings.some((line) => line.includes('no UpdateItem call was made')));
@@ -126,9 +130,9 @@ describe('runExtend in a dry run with no terminal', () => {
 
 describe('runExtend under --force-unconditional', () => {
   it('warns that a second run would compound, and says so in the question', async () => {
-    const { script, questions, logs } = fakeScript(undefined, { confirm: false, isDryRun: true });
+    const { script, questions, logs } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, forceUnconditional: true }), makeShape(), [
+    await runExtend(script, makeConfig({ extend: true, dryRun: true, forceUnconditional: true }), makeShape(), [
       outcome('to-extend'),
     ]);
 
@@ -137,9 +141,9 @@ describe('runExtend under --force-unconditional', () => {
   });
 
   it('says nothing about it when the compare-and-set is in place', async () => {
-    const { script, questions, logs } = fakeScript(undefined, { confirm: false, isDryRun: true });
+    const { script, questions, logs } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+    await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), [outcome('to-extend')]);
 
     assert.doesNotMatch(questions[0] ?? '', /unconditionally/);
     assert.ok(!logs.warnings.some((line) => line.includes('adds the extension again')));

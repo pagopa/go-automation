@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { AWS } from '@go-automation/go-common';
+import type { DynamoDBQueryService } from '@pagopa/go-aws/dynamodb';
 
 import { checkExpiry } from '../libs/checkExpiry.js';
 import type { ShipmentTtl } from '../types/index.js';
@@ -25,7 +25,7 @@ function ttlAt(iso: string): number {
 }
 
 /** Un servizio di query che risponde con righe fisse, o con un errore. */
-function stubService(byKey: Record<string, ReadonlyArray<Record<string, unknown>> | Error>): AWS.DynamoDBQueryService {
+function stubService(byKey: Record<string, ReadonlyArray<Record<string, unknown>> | Error>): DynamoDBQueryService {
   return {
     queryMultipleByPartitionKey: async (keys: ReadonlyArray<string>): Promise<ReadonlyArray<unknown>> =>
       await Promise.resolve(
@@ -36,7 +36,7 @@ function stubService(byKey: Record<string, ReadonlyArray<Record<string, unknown>
             : { keyValue: key, fullKey: key, items: answer, count: answer.length };
         }),
       ),
-  } as unknown as AWS.DynamoDBQueryService;
+  } as unknown as DynamoDBQueryService;
 }
 
 /** Una riga nella forma che la query restituisce (gia' deserializzata). */
@@ -162,7 +162,7 @@ describe('what is read back', () => {
         seen.push({ keys, options });
         return await Promise.resolve(keys.map((key) => ({ keyValue: key, fullKey: key, items: [], count: 0 })));
       },
-    } as unknown as AWS.DynamoDBQueryService;
+    } as unknown as DynamoDBQueryService;
 
     await checkExpiry(service, makeShape(), ['REQ_1'], 58, NOW);
 

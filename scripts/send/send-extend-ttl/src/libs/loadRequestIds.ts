@@ -14,7 +14,7 @@
  * drop a real shipment in silence.
  */
 
-import { Core } from '@go-automation/go-common';
+import { GOTextFileImporter } from '@pagopa/go-common/importers';
 
 /** Separators a supplied CSV has been seen to use. */
 const SEPARATORS: ReadonlyArray<string> = [';', ','];
@@ -70,7 +70,7 @@ function isKnownHeader(line: string): boolean {
  * @throws Error when the file is missing or holds no id
  */
 export async function loadRequestIds(inputPath: string): Promise<RequestIdInput> {
-  const raw = await new Core.GOTextFileImporter({ inputPath, optional: true }).import();
+  const raw = await new GOTextFileImporter({ inputPath, optional: true }).import();
   if (raw === undefined) throw new Error(`Input file ${inputPath} is missing`);
 
   const seen = new Set<string>();

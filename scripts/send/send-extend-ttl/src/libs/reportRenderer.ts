@@ -7,8 +7,11 @@
  * that did not get written.
  */
 
-import { Core } from '@go-automation/go-common';
+import { GOPathType } from '@pagopa/go-common/files';
+import { omitUndefined } from '@pagopa/go-common/utils';
+import type { GOScript } from '@go-automation/go-script';
 
+import { createRowListExporter } from './createRowListExporter.js';
 import { ttlAsIso } from './expiryWindow.js';
 import type { ExtendOutcome, ShipmentTtl, TtlStatus } from '../types/index.js';
 
@@ -32,7 +35,7 @@ function count(outcomes: ReadonlyArray<ShipmentTtl>, status: TtlStatus): number 
  * @param script - The GOScript instance
  * @param outcomes - One outcome per request id
  */
-export function renderCheck(script: Core.GOScript, outcomes: ReadonlyArray<ShipmentTtl>): void {
+export function renderCheck(script: GOScript, outcomes: ReadonlyArray<ShipmentTtl>): void {
   script.logger.section('TTL check');
 
   for (const status of ['failed', 'not-found', 'expired', 'to-extend', 'not-due'] as const) {
@@ -62,7 +65,7 @@ export function renderCheck(script: Core.GOScript, outcomes: ReadonlyArray<Shipm
  * @param duplicates - Repeats dropped from the input
  */
 export function renderSummary(
-  script: Core.GOScript,
+  script: GOScript,
   outcomes: ReadonlyArray<ShipmentTtl>,
   windowDays: number,
   duplicates: number,
@@ -88,7 +91,7 @@ export function renderSummary(
  * @param script - The GOScript instance
  * @param outcomes - One outcome per written row
  */
-export function renderWrites(script: Core.GOScript, outcomes: ReadonlyArray<ExtendOutcome>): void {
+export function renderWrites(script: GOScript, outcomes: ReadonlyArray<ExtendOutcome>): void {
   script.logger.section('Write results');
 
   const extended = outcomes.filter((outcome) => outcome.status === 'extended');
@@ -134,7 +137,7 @@ function toReportRow(outcome: ShipmentTtl, written: ReadonlyMap<string, ExtendOu
       addressType: row.addressType,
       ttl: row.ttl,
       ttlIso: ttlAsIso(row.ttl),
-      ...Core.omitUndefined({ write: written.get(`${row.requestId}\u0000${row.addressType}`)?.status }),
+      ...omitUndefined({ write: written.get(`${row.requestId}\u0000${row.addressType}`)?.status }),
     })),
   };
 }
@@ -150,7 +153,7 @@ function toReportRow(outcome: ShipmentTtl, written: ReadonlyMap<string, ExtendOu
  * @returns The paths written
  */
 export async function exportReport(
-  script: Core.GOScript,
+  script: GOScript,
   prefix: string,
   outcomes: ReadonlyArray<ShipmentTtl>,
   writes: ReadonlyArray<ExtendOutcome>,
@@ -163,9 +166,9 @@ export async function exportReport(
     const rows = outcomes
       .filter((outcome) => outcome.status === status)
       .map((outcome) => toReportRow(outcome, written));
-    const outputPath = script.paths.resolvePath(`${prefix}-${status}.json`, Core.GOPathType.OUTPUT);
+    const outputPath = script.paths.resolvePath(`${prefix}-${status}.json`, GOPathType.OUTPUT);
 
-    await Core.createRowListExporter<Record<string, unknown>>({ outputPath, format: 'json' }).export(rows);
+    await createRowListExporter(outputPath, 'json').export(rows);
     script.logger.success(`${status}: ${String(rows.length)} → ${outputPath}`);
     paths.push(outputPath);
   }

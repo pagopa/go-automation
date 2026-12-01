@@ -30,6 +30,9 @@ export interface SendExtendTtlConfig {
   /** Write the new TTL without conditioning it on the one that was read */
   readonly forceUnconditional: boolean;
 
+  /** Whether the run only previews the write: the confirmation is still asked, and no UpdateItem is sent. */
+  readonly dryRun: boolean;
+
   /** Whether the confirmation covering every write is skipped. */
   readonly yes: boolean;
 

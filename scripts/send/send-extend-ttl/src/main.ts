@@ -14,7 +14,9 @@
  * a shipment gets two years and nothing afterwards can tell.
  */
 
-import { AWS, Core } from '@go-automation/go-common';
+import { DynamoDBQueryService } from '@pagopa/go-aws/dynamodb';
+import { GOPathType } from '@pagopa/go-common/files';
+import type { GOScript } from '@go-automation/go-script';
 
 import { assertCoreProfile } from './libs/assertInputs.js';
 import { checkExpiry } from './libs/checkExpiry.js';
@@ -37,7 +39,7 @@ import type { SendExtendTtlConfig } from './types/index.js';
  *
  * @param script - The GOScript instance for logging and prompts
  */
-export async function main(script: Core.GOScript): Promise<void> {
+export async function main(script: GOScript): Promise<void> {
   const config = await script.getConfiguration<SendExtendTtlConfig>();
 
   assertCoreProfile(config);
@@ -49,7 +51,7 @@ export async function main(script: Core.GOScript): Promise<void> {
     ttlAttribute: config.tableTtlAttribute,
   };
 
-  const inputPath = script.paths.resolvePath(config.inputFile, Core.GOPathType.INPUT);
+  const inputPath = script.paths.resolvePath(config.inputFile, GOPathType.INPUT);
   const { requestIds, duplicates } = await loadRequestIds(inputPath);
 
   const now = new Date();
@@ -60,13 +62,7 @@ export async function main(script: Core.GOScript): Promise<void> {
   );
 
   const provider = script.aws.clients.getClientProvider(config.awsProfile);
-  const outcomes = await checkExpiry(
-    new AWS.DynamoDBQueryService(provider.dynamoDB),
-    shape,
-    requestIds,
-    windowDays,
-    now,
-  );
+  const outcomes = await checkExpiry(new DynamoDBQueryService(provider.dynamoDB), shape, requestIds, windowDays, now);
 
   renderCheck(script, outcomes);
   renderSummary(script, outcomes, windowDays, duplicates);
