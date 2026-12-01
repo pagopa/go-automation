@@ -59,7 +59,8 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
   {
     name: 'inputFile',
     type: GOConfigParameterType.STRING,
-    description: 'Percorso del file di input contenente i requestId o gli IUN',
+    description:
+      'Percorso del file di input (JSON/NDJSON di estrazione con campo requestId, oppure elenco testuale di requestId/IUN)',
     required: false,
     aliases: ['f', 'input'],
   },
