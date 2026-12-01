@@ -157,7 +157,7 @@ export async function fetchTimelines(
   await exporter.export(filteredTimelines as unknown as ReadonlyArray<Record<string, unknown>>);
 
   logger.info(
-    `Scaricamento timeline completato: ${timelinesFetchedCount} trovate (${filteredTimelines.length} mantenute post-filtro 120gg), ${emptyTimelinesCount} vuote, ${errorsCount} errori. File salvato in [${destinationFile}].`,
+    `Controllo timeline completato: ${timelinesFetchedCount} trovate (${filteredTimelines.length} mantenute post-filtro 120gg), ${emptyTimelinesCount} vuote, ${errorsCount} errori.`,
   );
 
   return {

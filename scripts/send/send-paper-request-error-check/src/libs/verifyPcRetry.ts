@@ -156,7 +156,7 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
   ]);
 
   logger.info(
-    `Verifica PCRETRY completata: ${toResubmitRequestIds.length} da risottomettere (${toResubmitPath}), ${discardedItems.length} scartati (${discardedPath}), ${errorsCount} errori.`,
+    `Verifica PCRETRY completata.`,
   );
 
   return {

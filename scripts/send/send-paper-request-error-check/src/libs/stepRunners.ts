@@ -43,7 +43,7 @@ async function runCheckFeedbackStep(
   reporter.recordCheckFeedback(result);
   const failedMsg = result.failedCount > 0 ? `, ${result.failedCount} falliti` : '';
   script.logger.info(
-    `Risultato Check Feedback: ${result.foundCount}/${result.totalChecked} trovati, ${result.notFoundCount} non trovati${failedMsg}.`,
+    `Verifica feedback completata: ${result.foundCount}/${result.totalChecked} con feedback, ${result.notFoundCount} senza feedback${failedMsg}.`,
   );
   return result;
 }
@@ -61,7 +61,7 @@ async function runGetAttachmentsStep(
   const result = await getNotificationAttachments(script, inputLines);
   reporter.recordGetNotificationAttachments(result);
   script.logger.info(
-    `Risultato Get Attachments: ${result.attachmentsFound}/${result.totalProcessed} allegati trovati, ${result.deleteMarkersFound} con delete marker.`,
+    `Risultato Get Attachments: ${result.attachmentsFound} allegati trovati in ${result.totalProcessed} notifiche, di cui ${result.deleteMarkersFound} con delete marker.`,
   );
 }
 

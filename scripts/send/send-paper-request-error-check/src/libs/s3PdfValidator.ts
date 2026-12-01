@@ -207,7 +207,7 @@ export async function validateS3Pdfs(
   }
 
   logger.info(
-    `Validazione PDF S3 completata: ${validPdfCount} validi, ${invalidPdfCount} non validi, ${errorCount} errori su ${fileKeys.length} totali.`,
+    `Validazione PDF completata.`,
   );
 
   await validStream.close();
