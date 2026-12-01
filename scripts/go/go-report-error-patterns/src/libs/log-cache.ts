@@ -18,11 +18,13 @@ export class OccurrenceLogCache {
   /**
    * @param resolveCacheFile - Maps a file name to its path in the cache directory
    * @param profile - AWS profile used for the reads
+   * @param region - Region of the clients used for the reads
    * @param refresh - Whether to ignore the entries already present
    */
   constructor(
     private readonly resolveCacheFile: (fileName: string) => string,
     private readonly profile: string,
+    private readonly region: string,
     private readonly refresh: boolean,
   ) {}
 
@@ -52,6 +54,7 @@ export class OccurrenceLogCache {
     const entry: LogCacheEntry = {
       version: CACHE_VERSION,
       profile: this.profile,
+      region: this.region,
       alarmName: key.alarmName,
       logGroup: key.logGroup,
       query: key.query,
@@ -98,7 +101,18 @@ export class OccurrenceLogCache {
 
   private baseName(key: LogCacheKey): string {
     const hash = createHash('sha256')
-      .update(JSON.stringify([CACHE_VERSION, this.profile, key.alarmName, key.logGroup, key.query, key.start, key.end]))
+      .update(
+        JSON.stringify([
+          CACHE_VERSION,
+          this.profile,
+          this.region,
+          key.alarmName,
+          key.logGroup,
+          key.query,
+          key.start,
+          key.end,
+        ]),
+      )
       .digest('hex');
     return `drain-${key.alarmName.replace(UNSAFE_FILE_NAME_CHARS, '_')}-${hash}`;
   }

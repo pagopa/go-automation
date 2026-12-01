@@ -35,6 +35,7 @@ test('OccurrenceLogCache writes the rows and the entry and reads them back in or
     const entry = await cache.save(key, read);
     assert.deepEqual(await cache.find(key), entry);
     assert.equal(entry.profile, 'test-profile');
+    assert.equal(entry.region, 'eu-south-1');
     assert.equal(entry.rowCount, 2);
     assert.equal(entry.rowsReceived, 3);
     assert.deepEqual(await collect(cache.rows(key)), rows);
@@ -57,6 +58,7 @@ test('OccurrenceLogCache separates every part of the key', async () => {
       assert.equal(await cache.find(changed), undefined);
     }
     assert.equal(await cacheIn(directory, false, 'other-profile').find(key), undefined);
+    assert.equal(await cacheIn(directory, false, 'test-profile', 'eu-west-1').find(key), undefined);
   });
 });
 

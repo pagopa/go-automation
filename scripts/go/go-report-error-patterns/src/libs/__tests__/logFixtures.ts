@@ -43,6 +43,11 @@ export async function withTemporaryCache<T>(run: TemporaryCacheTestFn<T>): Promi
 }
 
 /** Builds a row cache stored in a test directory. */
-export function cacheIn(directory: string, refresh = false, profile = 'test-profile'): OccurrenceLogCache {
-  return new OccurrenceLogCache((fileName) => join(directory, fileName), profile, refresh);
+export function cacheIn(
+  directory: string,
+  refresh = false,
+  profile = 'test-profile',
+  region = 'eu-south-1',
+): OccurrenceLogCache {
+  return new OccurrenceLogCache((fileName) => join(directory, fileName), profile, region, refresh);
 }

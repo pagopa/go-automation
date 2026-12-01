@@ -50,7 +50,8 @@ export async function analyzeAlarm(
   const reports: GeneratedReports[] = [];
   for (const profile of config.profiles) {
     script.logger.section(`Esecuzione su profilo AWS: ${profile}`);
-    const alarmsService = new AWSCloudWatchAlarmsService(script.aws.clients.get(profile).cloudWatch);
+    const clients = script.aws.clients.get(profile);
+    const alarmsService = new AWSCloudWatchAlarmsService(clients.cloudWatch);
     const logsService = new AWSCloudWatchLogsService(new AWSAccountProfileSet(script.aws.clients, [profile]));
 
     script.logger.info(`Recupero transizioni di stato dell'allarme "${alarmName}"...`);
@@ -63,6 +64,7 @@ export async function analyzeAlarm(
     const cache = new OccurrenceLogCache(
       (fileName) => script.paths.getCacheFilePath(fileName),
       profile,
+      clients.getRegion(),
       cacheRefresh === true,
     );
     const patterns = await analyzeLogOccurrences(script.logger, logsService, config, occurrences, cache);

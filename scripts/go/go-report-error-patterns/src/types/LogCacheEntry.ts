@@ -4,6 +4,7 @@ import type { LogCacheKey } from './LogCacheKey.js';
 export interface LogCacheEntry extends LogCacheKey {
   readonly version: number;
   readonly profile: string;
+  readonly region: string;
   readonly recordsMatched: number;
   readonly rowsReceived: number;
   readonly rowCount: number;

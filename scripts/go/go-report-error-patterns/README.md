@@ -138,7 +138,7 @@ e i byte analizzati per ogni profilo.
 
 Con Drain le righe di ogni occorrenza si salvano nella cartella `cache` dello script
 (`data/go-report-error-patterns/cache/`, oppure `GO_CACHE_DIR`), in due file `drain-<allarme>-<hash>`: le righe in
-`.jsonl` e i dati della lettura in `.json`. L'hash dipende da profilo, allarme, log group, query di lettura e
+`.jsonl` e i dati della lettura in `.json`. L'hash dipende da profilo, regione, allarme, log group, query di lettura e
 finestra. Un'esecuzione successiva sulla stessa lettura usa i file e non interroga CloudWatch: il log scrive
 «righe dalla cache» e le query non vengono contate. L'addestramento e la risoluzione dei token rileggono i file in
 streaming, senza tenere in memoria tutte le righe.
