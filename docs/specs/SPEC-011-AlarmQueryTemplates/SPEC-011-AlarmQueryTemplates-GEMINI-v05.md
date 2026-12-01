@@ -180,14 +180,14 @@ Drain.
 
 I tre report restano gli stessi, con gli stessi campi.
 
-| Esigenza                                          | Come                                                           |
-| ------------------------------------------------- | -------------------------------------------------------------- |
-| Forzare un modello diverso da quello riconosciuto | `"queryTemplate": "interop-k8s-frontend"`                      |
-| Cambiare o aggiungere una variabile               | `"queryVariables": { "apigwId": "tf9isbi4pi" }`                |
-| Cambiare log group                                | `"logGroup": "…"` (vince sul modello)                          |
-| Scrivere la query a mano                          | `"query": { "lines": [ … ], "patternField": "…" }`             |
-| Scegliere il motore dei pattern                   | `"patternEngine": "cloudwatch"` (predefinito: `"drain"`)       |
-| Disattivare la risoluzione dei token con drain    | `"resolveStaticTokens": false` (predefinito: `true`)           |
+| Esigenza                                          | Come                                                     |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| Forzare un modello diverso da quello riconosciuto | `"queryTemplate": "interop-k8s-frontend"`                |
+| Cambiare o aggiungere una variabile               | `"queryVariables": { "apigwId": "tf9isbi4pi" }`          |
+| Cambiare log group                                | `"logGroup": "…"` (vince sul modello)                    |
+| Scrivere la query a mano                          | `"query": { "lines": [ … ], "patternField": "…" }`       |
+| Scegliere il motore dei pattern                   | `"patternEngine": "cloudwatch"` (predefinito: `"drain"`) |
+| Disattivare la risoluzione dei token con drain    | `"resolveStaticTokens": false` (predefinito: `true`)     |
 
 Un tipo di allarme nuovo si aggiunge con un modello nel codice (D1).
 
@@ -399,6 +399,7 @@ di `stderr` come `TypeError: Cannot read properties of undefined` diventa `times
 restano senza `msg`.
 
 La forma dei log e la costruzione dei filtri competono a chi gestisce i log e il relativo allarme:
+
 - Nel modello `interop-k8s-backend`, le righe nel formato standard estraggono il messaggio pulito `msg`. Righe di `stderr`
   o stack trace che non corrispondono alla suddivisione standard lasciano `msg` non valorizzato; la direttiva
   `fields coalesce(msg, log) as patternText` garantisce che il campo contenga sempre il contenuto utile dell'errore,
@@ -460,6 +461,7 @@ perché le righe restituite sono i pattern; con la lettura delle righe sì. Una 
 restituisce le prime 10.000 righe matchate.
 
 Lo script riconosce la lettura troncata quando `recordsMatched > 10000`. In tal caso (D13):
+
 1. Registra un **avviso esplicito di troncamento** nel log con il timestamp dell'occorrenza, il totale dei log
    intercettati da CloudWatch (`recordsMatched`) e il numero di righe effettivamente scaricate (10.000).
 2. Procede all'estrazione dei pattern con Drain sulle 10.000 righe scaricate.
@@ -634,11 +636,11 @@ due motori.
 
 Esempio, con due occorrenze dell'allarme API Gateway e il modello della §3.11:
 
-| Occorrenza | Righe del pattern `<*> - 504 - /tenants/<UUID>/agreements`     | t0 (IP, da Drain) | t1 (UUID, da maschera) |
-| ---------- | -------------------------------------------------------------- | ----------------- | ---------------------- |
-| 1          | `10.0.0.1 - 504 - /tenants/6f1c2a9e…`, `10.0.0.7 - 504 - …`    | variabile         | `6f1c2a9e…`            |
-| 2          | `10.0.0.9 - 504 - /tenants/6f1c2a9e…`                          | `10.0.0.9`        | `6f1c2a9e…`            |
-| Esito      |                                                                | `<*>`             | **`6f1c2a9e…`**        |
+| Occorrenza | Righe del pattern `<*> - 504 - /tenants/<UUID>/agreements`  | t0 (IP, da Drain) | t1 (UUID, da maschera) |
+| ---------- | ----------------------------------------------------------- | ----------------- | ---------------------- |
+| 1          | `10.0.0.1 - 504 - /tenants/6f1c2a9e…`, `10.0.0.7 - 504 - …` | variabile         | `6f1c2a9e…`            |
+| 2          | `10.0.0.9 - 504 - /tenants/6f1c2a9e…`                       | `10.0.0.9`        | `6f1c2a9e…`            |
+| Esito      |                                                             | `<*>`             | **`6f1c2a9e…`**        |
 
 t0 è stabile nell'occorrenza 2 ma non nella 1: resta `<*>`. t1 ha lo stesso valore in tutte le righe di tutte le
 occorrenze: torna al suo valore, e il pattern diventa
@@ -661,23 +663,23 @@ i tempi e occupano memoria; per questo il limite delle 10.000 righe della §3.9.
 
 ### 3.15 Codice
 
-| File                           | Contenuto                                                                                                                                                                                |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/types/PatternQuery.ts`    | Righe e campo di una query.                                                                                                                                                              |
-| `src/types/QueryTemplate.ts`   | Un modello.                                                                                                                                                                              |
-| `src/types/AlarmQuery.ts`      | La query pronta per una voce: `logGroup`, `PatternQuery` con le variabili sostituite, id del modello se c'è, variabili.                                                                  |
-| `src/types/PatternEngine.ts`   | `'cloudwatch' \| 'drain'`.                                                                                                                                                               |
-| `src/libs/query-templates.ts`  | Il catalogo; scelta del modello; sostituzione e controllo delle variabili; controllo di righe e campo; composizione della query di `pattern` e di quella di lettura. Funzioni pure.      |
-| `src/libs/pattern-analyzer.ts` | `buildPatternResolutionQuery` e `resolvePatternTokens` con il `PatternQuery` (§3.6); la ricomposizione posizionale come funzione esportata.                                              |
-| `src/libs/log-reader.ts`       | Lettura delle righe di un'occorrenza con `queryWithStatistics`, rilevamento lettura troncata a 10.000 righe ed emissione dell'avviso (§3.9).                                             |
-| `src/libs/drain-patterns.ts`   | Configurazione di Drain e maschere descrittive; addestramento; risultati per occorrenza; `buildTemplateRegex`; `findStableTokens` (§3.10–§3.13). È l'unico file che importa drain-ts.    |
-| `src/libs/alarm-analysis.ts`   | Sceglie il motore (default `drain`); risolve la `AlarmQuery`; scrive modello, variabili, motore, query eseguite e byte analizzati; avvisa se non arriva nessun pattern.                   |
+| File                           | Contenuto                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/types/PatternQuery.ts`    | Righe e campo di una query.                                                                                                                                                           |
+| `src/types/QueryTemplate.ts`   | Un modello.                                                                                                                                                                           |
+| `src/types/AlarmQuery.ts`      | La query pronta per una voce: `logGroup`, `PatternQuery` con le variabili sostituite, id del modello se c'è, variabili.                                                               |
+| `src/types/PatternEngine.ts`   | `'cloudwatch' \| 'drain'`.                                                                                                                                                            |
+| `src/libs/query-templates.ts`  | Il catalogo; scelta del modello; sostituzione e controllo delle variabili; controllo di righe e campo; composizione della query di `pattern` e di quella di lettura. Funzioni pure.   |
+| `src/libs/pattern-analyzer.ts` | `buildPatternResolutionQuery` e `resolvePatternTokens` con il `PatternQuery` (§3.6); la ricomposizione posizionale come funzione esportata.                                           |
+| `src/libs/log-reader.ts`       | Lettura delle righe di un'occorrenza con `queryWithStatistics`, rilevamento lettura troncata a 10.000 righe ed emissione dell'avviso (§3.9).                                          |
+| `src/libs/drain-patterns.ts`   | Configurazione di Drain e maschere descrittive; addestramento; risultati per occorrenza; `buildTemplateRegex`; `findStableTokens` (§3.10–§3.13). È l'unico file che importa drain-ts. |
+| `src/libs/alarm-analysis.ts`   | Sceglie il motore (default `drain`); risolve la `AlarmQuery`; scrive modello, variabili, motore, query eseguite e byte analizzati; avvisa se non arriva nessun pattern.               |
 | `src/types/PatternTypes.ts`    | `logGroup` facoltativo; `queryAwsCloudWatch` sostituito da `query`; nuovi `queryTemplate`, `queryVariables`, `patternEngine` (default `'drain'`), `resolveStaticTokens`.              |
-| `package.json`                 | `@agentix-e/drain-ts` dal catalogo del workspace (D11).                                                                                                                                  |
-| `pnpm-workspace.yaml`          | La voce di catalogo, con la versione esatta 1.1.1 bloccata.                                                                                                                              |
-| `configs/*.json`               | I 6 file k8s senza query né log group (D6); `interopApiConfig.json` con `query` strutturata e `queryVariables.apigwId` (D9); `config.example.json` con un esempio per caso.             |
-| `README.md`                    | Modelli, scelta, variabili, query a mano, i due motori, esempi.                                                                                                                          |
-| `STATIC_TOKEN_RESOLUTION.md`   | Oggi descrive la risoluzione con glob e pipeline ricavata dal testo della query: si riscrive sulla §3.6 e si aggiunge la risoluzione in locale (§3.11–§3.13).                            |
+| `package.json`                 | `@agentix-e/drain-ts` dal catalogo del workspace (D11).                                                                                                                               |
+| `pnpm-workspace.yaml`          | La voce di catalogo, con la versione esatta 1.1.1 bloccata.                                                                                                                           |
+| `configs/*.json`               | I 6 file k8s senza query né log group (D6); `interopApiConfig.json` con `query` strutturata e `queryVariables.apigwId` (D9); `config.example.json` con un esempio per caso.           |
+| `README.md`                    | Modelli, scelta, variabili, query a mano, i due motori, esempi.                                                                                                                       |
+| `STATIC_TOKEN_RESOLUTION.md`   | Oggi descrive la risoluzione con glob e pipeline ricavata dal testo della query: si riscrive sulla §3.6 e si aggiunge la risoluzione in locale (§3.11–§3.13).                         |
 
 `main.ts` e `index.ts` non cambiano.
 
