@@ -26,7 +26,7 @@ function testLogger(): Record<'info' | 'text' | 'warning', Mock<LogMessageHandle
 }
 
 test('default Drain path reads one query per occurrence, restores stable masks and reuses the cache', async () => {
-  const [settings] = prepareAlarmConfigs(config);
+  const [settings] = prepareAlarmConfigs(config, ['test-profile']);
   assert.ok(settings);
   const uuid = '550e8400-e29b-41d4-a716-446655440000';
   const queryWithStatistics = mock.fn(
@@ -91,7 +91,7 @@ test('default Drain path reads one query per occurrence, restores stable masks a
 });
 
 test('a truncated read repeats its warning when it comes from the cache', async () => {
-  const [settings] = prepareAlarmConfigs(config);
+  const [settings] = prepareAlarmConfigs(config, ['test-profile']);
   assert.ok(settings);
   const service = {
     queryWithStatistics: async () =>
@@ -108,7 +108,9 @@ test('a truncated read repeats its warning when it comes from the cache', async 
 });
 
 test('CloudWatch has one native query and one token resolution query per applicable occurrence', async () => {
-  const [settings] = prepareAlarmConfigs({ ...config, patternEngine: 'cloudwatch', resolveStaticTokens: true });
+  const [settings] = prepareAlarmConfigs({ ...config, patternEngine: 'cloudwatch', resolveStaticTokens: true }, [
+    'test-profile',
+  ]);
   assert.ok(settings);
   const queryWithStatistics = mock.fn(async (_groups: ReadonlyArray<string>, query: string) => {
     if (query.endsWith('| pattern msg')) {
@@ -149,7 +151,7 @@ test('CloudWatch has one native query and one token resolution query per applica
 
 test('warns about an empty query result for either engine', async () => {
   for (const patternEngine of ['drain', 'cloudwatch'] as const) {
-    const [settings] = prepareAlarmConfigs({ ...config, patternEngine });
+    const [settings] = prepareAlarmConfigs({ ...config, patternEngine }, ['test-profile']);
     assert.ok(settings);
     const logger = testLogger();
     const service = { queryWithStatistics: async () => Promise.resolve(logsResult([])) };

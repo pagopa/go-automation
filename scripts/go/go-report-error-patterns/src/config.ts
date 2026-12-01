@@ -24,7 +24,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     name: 'aws.profiles',
     type: GOConfigParameterType.STRING_ARRAY,
     description: 'AWS SSO profile names',
-    required: false,
+    required: true,
     aliases: ['aps'],
   },
   {

@@ -26,7 +26,7 @@ Script per analizzare le occorrenze di attivazione di allarmi AWS CloudWatch ed 
   - **Report A — Dominant Pattern**: individua il pattern con il `ratio (%)` massimo per ciascuna occorrenza e calcola la frequenza con cui ciascun pattern è risultato la causa dominante dell'allarme.
   - **Report B — Pattern Coverage**: misura la trasversalità dei pattern contando in quante occorrenze distinte ciascun pattern è comparso nei log analizzati.
   - **Report C — Tied Pattern Combinations**: traccia le occorrenze con pareggi (pattern con ratio (%) massimo equivalente) e aggrega le combinazioni ricorrenti di pattern in pareggio.
-- **Flessibilità di profiling**: il profilo AWS associato ad un allarme può essere specificato tramite opportuna proprietà (`profile`) all'interno del file di configurazione e che, in assenza di questo, lo script verificherà la presenza di tale allarme tra tutti i profili forniti in input allo script tramite il parametro `--aws-profiles`.
+- **Flessibilità di profiling**: lo script cerca ogni allarme su tutti i profili passati con `--aws-profiles`; la proprietà `profile` del file di configurazione limita un allarme a uno di quei profili.
 - **Risoluzione dei token statici.** Drain verifica i valori sulle righe già scaricate. CloudWatch può eseguire query
   aggiuntive per la stessa verifica. [Risoluzione dei token](STATIC_TOKEN_RESOLUTION.md)
 - **Output dettagliato**: rendering tabellare a console ed esportazione automatica dei report in file JSON strutturati e indentati.
@@ -59,11 +59,11 @@ aws sso login --profile [nome-profilo]
 
 ### Parametri CLI
 
-| Parametro         | Alias       | Tipo     | Obbligatorio | Default | Descrizione                                                                                         |
-| ----------------- | ----------- | -------- | ------------ | ------- | --------------------------------------------------------------------------------------------------- |
-| `--config-file`   | `-f`, `-cf` | string   | Sì           | -       | Percorso del file JSON di configurazione dell'analisi.                                              |
-| `--aws-profiles`  | `-aps`      | string[] | No           | -       | Elenco profili AWS SSO separati da virgola. Opzionale se ogni allarme specifica il proprio profilo. |
-| `--cache-refresh` | `-cr`       | boolean  | No           | `false` | Con Drain ignora le righe in cache, rilegge da CloudWatch e riscrive la cache.                      |
+| Parametro         | Alias       | Tipo     | Obbligatorio | Default | Descrizione                                                                                    |
+| ----------------- | ----------- | -------- | ------------ | ------- | ---------------------------------------------------------------------------------------------- |
+| `--config-file`   | `-f`, `-cf` | string   | Sì           | -       | Percorso del file JSON di configurazione dell'analisi.                                         |
+| `--aws-profiles`  | `-aps`      | string[] | Sì           | -       | Elenco profili AWS SSO separati da virgola. Il `profile` di un allarme deve essere tra questi. |
+| `--cache-refresh` | `-cr`       | boolean  | No           | `false` | Con Drain ignora le righe in cache, rilegge da CloudWatch e riscrive la cache.                 |
 
 ### Variabili d'Ambiente
 
@@ -88,7 +88,7 @@ array di allarmi. [Configurazione di esempio](configs/config.example.json)
 | `queryVariables`                               | object                       | Valori da interpolare nelle righe e nel log group.                                                                        |
 | `patternEngine`                                | string                       | `drain` per l'analisi locale, `cloudwatch` per il comando nativo. Il valore predefinito è `drain`.                        |
 | `resolveStaticTokens`                          | boolean                      | Predefinito a `true` con Drain e a `false` con CloudWatch.                                                                |
-| `profile`                                      | string                       | Profilo dell'allarme, prioritario rispetto a `--aws-profiles`.                                                            |
+| `profile`                                      | string                       | Limita l'allarme a questo profilo, che deve essere tra quelli di `--aws-profiles`.                                        |
 | `timeWindowExtraSeconds`                       | number                       | Margine in secondi su entrambi i lati della finestra. Il valore predefinito è `0`. `bufferSeconds` è il precedente alias. |
 
 #### Selezione della query
@@ -148,8 +148,8 @@ oppure cancellare i file `drain-<allarme>-*` dalla cartella.
 
 ### Priorità di Configurazione
 
-1. Campo `profile` specificato nel file di configurazione per il singolo allarme
-2. Parametri CLI (`--aws-profiles`, `--config-file`)
+1. Parametri CLI (`--aws-profiles`, `--config-file`)
+2. Campo `profile` del singolo allarme, che sceglie uno dei profili di `--aws-profiles`
 3. Variabili d'ambiente AWS (`AWS_PROFILE`, `AWS_REGION`)
 4. Valori di default (es. `timeWindowExtraSeconds: 0`)
 
@@ -159,13 +159,13 @@ oppure cancellare i file `drain-<allarme>-*` dalla cartella.
 
 ```bash
 # Dalla root del monorepo tramite shortcut
-pnpm go:report:error:patterns:dev -- --config-file config.json
+pnpm go:report:error:patterns:dev -- --config-file config.json --aws-profiles prod-account
 
 # Dalla root con pnpm filter
-pnpm --filter=go-report-error-patterns dev --config-file config.json
+pnpm --filter=go-report-error-patterns dev --config-file config.json --aws-profiles prod-account
 
 # Dalla cartella dello script
-pnpm dev --config-file config.json
+pnpm dev --config-file config.json --aws-profiles prod-account
 
 # Con specifica profili AWS via CLI
 pnpm dev --config-file config.json --aws-profiles prod-account,dev-account
@@ -176,11 +176,11 @@ pnpm dev --config-file config.json --aws-profiles prod-account,dev-account
 ```bash
 # Dalla root del monorepo
 pnpm go:report:error:patterns:build
-pnpm go:report:error:patterns:prod -- --config-file config.json
+pnpm go:report:error:patterns:prod -- --config-file config.json --aws-profiles prod-account
 
 # Dalla cartella dello script
 pnpm build
-pnpm start -- --config-file config.json
+pnpm start -- --config-file config.json --aws-profiles prod-account
 ```
 
 ### Modalità Standalone
@@ -193,8 +193,8 @@ node dist/index.js --config-file config.json --aws-profiles prod-account
 ### Esempi Pratici
 
 ```bash
-# Esempio 1: Esecuzione con profili specificati all'interno della configurazione JSON
-pnpm dev --config-file config.json
+# Esempio 1: Allarmi con "profile" nel JSON, che deve essere tra i profili passati
+pnpm dev --config-file config.json --aws-profiles prod-account,dev-account
 
 # Esempio 2: Esecuzione indicando i profili AWS tramite CLI
 pnpm dev --config-file config.json --aws-profiles prod-account
@@ -302,11 +302,12 @@ Durante l'esecuzione, lo script genera output su console e salva 3 file JSON nel
 aws sso login --profile [nome-profilo]
 ```
 
-#### Errore: "Nessun profilo AWS specificato per l'allarme"
+#### Errore: "Il profilo ... dell'allarme ... non è tra quelli di --aws-profiles"
 
-**Causa**: La voce dell'allarme nel file di configurazione non ha il campo `profile` e il parametro `--aws-profiles` (o `-aps`) non è stato valorizzato da riga di comando.
+**Causa**: Il campo `profile` dell'allarme nel file di configurazione indica un profilo che non è stato passato con
+`--aws-profiles` (o `-aps`). I client AWS dello script conoscono solo i profili passati da riga di comando.
 
-**Soluzione**: Aggiungere la proprietà `"profile": "<nome-profilo>"` all'oggetto nel file JSON o passare il parametro `--aws-profiles <nome-profilo>` (o `-aps <nome-profilo>`).
+**Soluzione**: Aggiungere il profilo a `--aws-profiles <profilo-1>,<profilo-2>` oppure correggere `profile` nel file JSON.
 
 #### Errore: "Invalid date format"
 
@@ -335,7 +336,7 @@ Con Drain servono almeno due eventi distinti, identificati da `@ptr`. [Risoluzio
 
 ```bash
 # Esecuzione con log di debug
-DEBUG=* pnpm dev --config-file config.json
+DEBUG=* pnpm dev --config-file config.json --aws-profiles prod-account
 
 # Type-check TypeScript senza compilare
 pnpm exec tsc --noEmit

@@ -160,7 +160,7 @@ test('only strips the backend message prefix after matching the standard log for
 test('preflight checks the whole JSON file and applies engine and profile defaults', () => {
   const items = prepareAlarmConfigs(
     [backend, { ...backend, patternEngine: 'cloudwatch', profile: 'specific', bufferSeconds: 30 }],
-    ['fallback'],
+    ['fallback', 'specific'],
   );
   assert.deepEqual(
     items.map(({ patternEngine, resolveStaticTokens, profiles, timeWindowExtraSeconds }) => ({
@@ -170,7 +170,12 @@ test('preflight checks the whole JSON file and applies engine and profile defaul
       timeWindowExtraSeconds,
     })),
     [
-      { patternEngine: 'drain', resolveStaticTokens: true, profiles: ['fallback'], timeWindowExtraSeconds: 0 },
+      {
+        patternEngine: 'drain',
+        resolveStaticTokens: true,
+        profiles: ['fallback', 'specific'],
+        timeWindowExtraSeconds: 0,
+      },
       { patternEngine: 'cloudwatch', resolveStaticTokens: false, profiles: ['specific'], timeWindowExtraSeconds: 30 },
     ],
   );
@@ -183,4 +188,9 @@ test('preflight checks the whole JSON file and applies engine and profile defaul
     /patternEngine non valido/,
   );
   assert.throws(() => prepareAlarmConfigs({ ...backend, query: { lines: [3] } }, ['fallback']), /query non valida/);
+  assert.throws(
+    () => prepareAlarmConfigs({ ...backend, profile: 'other' }, ['fallback']),
+    /profilo "other".*non è tra quelli di --aws-profiles/,
+  );
+  assert.throws(() => prepareAlarmConfigs(backend), /specificare "--aws-profiles"/);
 });

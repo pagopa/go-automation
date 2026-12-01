@@ -126,13 +126,19 @@ function assertAlarmFields(value: Readonly<Record<string, unknown>>, context: st
   }
 }
 
+// The AWS clients only know the profiles passed with --aws-profiles, so an alarm can narrow them but not add one.
 function resolveProfiles(
   entry: AlarmPatternConfigFile,
-  awsProfiles: ReadonlyArray<string> | undefined,
+  awsProfiles: ReadonlyArray<string> = [],
 ): ReadonlyArray<string> {
-  if (entry.profile) return [entry.profile];
-  if (awsProfiles !== undefined && awsProfiles.length > 0) return awsProfiles;
-  throw new Error(
-    `Nessun profilo AWS specificato per l'allarme "${entry.alarmName}". Specificare "profile" nella configurazione o "--aws-profiles".`,
-  );
+  if (awsProfiles.length === 0) {
+    throw new Error(`Nessun profilo AWS per l'allarme "${entry.alarmName}": specificare "--aws-profiles".`);
+  }
+  if (!entry.profile) return awsProfiles;
+  if (!awsProfiles.includes(entry.profile)) {
+    throw new Error(
+      `Il profilo "${entry.profile}" dell'allarme "${entry.alarmName}" non è tra quelli di --aws-profiles (${awsProfiles.join(', ')}).`,
+    );
+  }
+  return [entry.profile];
 }
