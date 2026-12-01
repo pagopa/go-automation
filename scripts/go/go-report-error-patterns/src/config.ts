@@ -34,4 +34,12 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: true,
     aliases: ['f', 'cf'],
   },
+  {
+    name: 'cache.refresh',
+    type: GOConfigParameterType.BOOL,
+    description: 'Ignore the cached log rows, query CloudWatch again and rewrite the cache',
+    required: false,
+    defaultValue: false,
+    aliases: ['cr'],
+  },
 ] as const;

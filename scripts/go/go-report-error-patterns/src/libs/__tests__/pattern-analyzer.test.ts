@@ -1,6 +1,8 @@
-import { type AWSCloudWatchLogsService } from '@pagopa/go-aws/cloudwatch-logs';
+import type { AWSCloudWatchLogsTimeRange } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
+import type { PatternQuery } from '../../types/PatternQuery.js';
+import { logsResult } from './logFixtures.js';
 import {
   extractPatternFromRow,
   toComparableRatio,
@@ -11,8 +13,6 @@ import {
   aggregateDominantPatterns,
   aggregatePatternCoverage,
   aggregateTiedCombinations,
-  splitCloudWatchCommands,
-  extractPatternQueryInfo,
   buildPatternResolutionQuery,
   resolvePatternTokens,
   applyPatternResolutions,
@@ -276,276 +276,126 @@ test('aggregateTiedCombinations groups tied combinations and handles no-ties cas
   assert.deepStrictEqual(aggNoTies.tiedCombinations, []);
 });
 
-test('splitCloudWatchCommands splits commands preserving pipes in quotes and regexes', () => {
-  // Empty or whitespace queries
-  assert.deepStrictEqual(splitCloudWatchCommands(''), []);
-  assert.deepStrictEqual(splitCloudWatchCommands('   '), []);
-
-  // Simple commands
-  const simple = splitCloudWatchCommands('fields @timestamp, @message | filter @message like /ERROR/ | limit 20');
-  assert.deepStrictEqual(simple, [
-    'fields @timestamp, @message',
-    'filter @message like /ERROR/',
-    'limit 20',
-  ]);
-
-  // Pipes inside double quotes (e.g. string concatenation or literals)
-  const quotes = splitCloudWatchCommands('fields concat(a, " | ", b) as c | filter c != "foo|bar"');
-  assert.deepStrictEqual(quotes, [
-    'fields concat(a, " | ", b) as c',
-    'filter c != "foo|bar"',
-  ]);
-
-  // Pipes inside single quotes
-  const singleQuotes = splitCloudWatchCommands("fields concat(a, ' | ', b) as c | filter c != 'foo|bar'");
-  assert.deepStrictEqual(singleQuotes, [
-    "fields concat(a, ' | ', b) as c",
-    "filter c != 'foo|bar'",
-  ]);
-
-  // Pipes inside regular expressions (e.g. alternation /(ERROR|WARN)/)
-  const regexAlternation = splitCloudWatchCommands(
-    'filter @message like /(ERROR|WARN|FATAL)/ | filter status like /(500|502|504)/ | pattern @message',
-  );
-  assert.deepStrictEqual(regexAlternation, [
-    'filter @message like /(ERROR|WARN|FATAL)/',
-    'filter status like /(500|502|504)/',
-    'pattern @message',
-  ]);
-
-  // Escaped quotes and slashes inside regex/strings
-  const escaped = splitCloudWatchCommands('filter @message like /\\/api\\/v1\\/(a|b)/ | filter msg = "hello \\"world\\""');
-  assert.deepStrictEqual(escaped, [
-    'filter @message like /\\/api\\/v1\\/(a|b)/',
-    'filter msg = "hello \\"world\\""',
-  ]);
-
-  // Real API Gateway query from configs/api.json
-  const apiGw = splitCloudWatchCommands(
-    'filter apigwId = "id"\n| filter status like /5./\n | fields concat(sourceIp, " - ", status, " - ", requestPath) as msg | display log | pattern msg',
-  );
-  assert.deepStrictEqual(apiGw, [
-    'filter apigwId = "id"',
-    'filter status like /5./',
+const messageQuery: PatternQuery = { lines: [], patternField: '@message' };
+const apiQuery: PatternQuery = {
+  lines: [
+    'filter apigwId = "test-api"',
+    'filter status >= 500',
     'fields concat(sourceIp, " - ", status, " - ", requestPath) as msg',
-    'display log',
-    'pattern msg',
-  ]);
+  ],
+  patternField: 'msg',
+};
+
+test('buildPatternResolutionQuery retains the filters and parses the selected field', () => {
+  assert.equal(buildPatternResolutionQuery('Plain error', messageQuery), null);
+
+  for (const source of [
+    messageQuery,
+    apiQuery,
+    { lines: ['filter pod_app = "test-pod"'], patternField: 'log' },
+    { lines: ['filter @message like /ERROR|WARN/'], patternField: '`request-path`' },
+  ]) {
+    const result = buildPatternResolutionQuery('error <*>', source);
+    assert.ok(result);
+    assert.equal(result.tokenCount, 1);
+    assert.deepEqual(result.query.split('\n| '), [
+      ...source.lines,
+      `parse ${source.patternField} /^error (?<t0>.*?)$/`,
+      'filter ispresent(t0)',
+      'stats count_distinct(t0) as cd0, earliest(t0) as v0',
+    ]);
+  }
 });
 
-test('extractPatternQueryInfo extracts target field and filters display, sort, limit commands', () => {
-  // Undefined or empty query
-  assert.deepStrictEqual(extractPatternQueryInfo(undefined), { targetField: '@message', baseQuery: '' });
-  assert.deepStrictEqual(extractPatternQueryInfo(''), { targetField: '@message', baseQuery: '' });
-
-  // Query with pattern @message
-  const qSimple = extractPatternQueryInfo('fields @timestamp, @message | filter @message like /ERROR/ | pattern @message');
-  assert.strictEqual(qSimple.targetField, '@message');
-  assert.strictEqual(qSimple.baseQuery, 'fields @timestamp, @message | filter @message like /ERROR/');
-
-  // Query with pattern without explicit field
-  const qDefault = extractPatternQueryInfo('filter @message like /ERROR/ | pattern');
-  assert.strictEqual(qDefault.targetField, '@message');
-  assert.strictEqual(qDefault.baseQuery, 'filter @message like /ERROR/');
-
-  // Query with API Gateway synthetic field and display command
-  const qApi = extractPatternQueryInfo(
-    'filter apigwId = "id" | filter status like /5./ | fields concat(sourceIp, " - ", status, " - ", requestPath) as msg | display log | pattern msg',
-  );
-  assert.strictEqual(qApi.targetField, 'msg');
-  assert.strictEqual(
-    qApi.baseQuery,
-    'filter apigwId = "id" | filter status like /5./ | fields concat(sourceIp, " - ", status, " - ", requestPath) as msg',
-  );
-
-  // Query with Kubernetes logs, sort and limit
-  const qK8s = extractPatternQueryInfo(
-    'filter pod_app like "something" | parse log "* * *" as timestamp, level, tmpMsg | sort timestamp asc | limit 100 | pattern log',
-  );
-  assert.strictEqual(qK8s.targetField, 'log');
-  assert.strictEqual(
-    qK8s.baseQuery,
-    'filter pod_app like "something" | parse log "* * *" as timestamp, level, tmpMsg',
-  );
+test('buildPatternResolutionQuery escapes literal punctuation and anchors the captures', () => {
+  const literal = 'Error * (api/v1) ["a\'b"] | . + ? ^ $ \\';
+  const result = buildPatternResolutionQuery(`${literal} <!<*>> in <*>`, messageQuery);
+  assert.ok(result);
+  assert.equal(result.tokenCount, 2);
+  const parseLine = result.query.split('\n')[0];
+  assert.ok(parseLine);
+  assert.ok(parseLine.includes('api\\/v1'));
+  const regex = new RegExp(parseLine.slice('parse @message /'.length, -1));
+  assert.deepEqual({ ...regex.exec(`${literal} <!a> in b`)?.groups }, { t0: 'a', t1: 'b' });
+  assert.equal(regex.test(`prefix ${literal} <!a> in b`), false);
 });
 
-test('buildPatternResolutionQuery generates correct query or returns null', () => {
-  // Pattern with 0 <*> -> null
-  assert.strictEqual(buildPatternResolutionQuery('Static error message without tokens'), null);
-
-  // Pattern with 1 <*>
-  const resSingle = buildPatternResolutionQuery('ERROR: code <*>');
-  assert.ok(resSingle);
-  assert.strictEqual(resSingle.tokenCount, 1);
-  assert.strictEqual(
-    resSingle.query,
-    'parse @message "ERROR: code *" as t0 | filter ispresent(t0) | stats count_distinct(t0) as cd0, earliest(t0) as v0',
-  );
-
-  // Pattern with N <*>
-  const resMultiple = buildPatternResolutionQuery('<*> ERROR - status <*> in <*>');
-  assert.ok(resMultiple);
-  assert.strictEqual(resMultiple.tokenCount, 3);
-  assert.strictEqual(
-    resMultiple.query,
-    'parse @message "* ERROR - status * in *" as t0, t1, t2 | filter ispresent(t0) | stats count_distinct(t0) as cd0, earliest(t0) as v0, count_distinct(t1) as cd1, earliest(t1) as v1, count_distinct(t2) as cd2, earliest(t2) as v2',
-  );
-
-  // Pattern with special characters in static parts (parentheses, slashes, dashes)
-  const resSpecial = buildPatternResolutionQuery('<*> Heartbeat(key: <*>, version: <*>) - coordinator/node');
-  assert.ok(resSpecial);
-  assert.strictEqual(resSpecial.tokenCount, 3);
-  assert.strictEqual(
-    resSpecial.query,
-    'parse @message "* Heartbeat(key: *, version: *) - coordinator/node" as t0, t1, t2 | filter ispresent(t0) | stats count_distinct(t0) as cd0, earliest(t0) as v0, count_distinct(t1) as cd1, earliest(t1) as v1, count_distinct(t2) as cd2, earliest(t2) as v2',
-  );
-
-  // Pattern containing double quotes in static parts -> wrapped in single quotes
-  const resQuotes = buildPatternResolutionQuery('<*> ERROR - "Failed to connect" code <*>');
-  assert.ok(resQuotes);
-  assert.strictEqual(resQuotes.tokenCount, 2);
-  assert.strictEqual(
-    resQuotes.query,
-    'parse @message \'* ERROR - "Failed to connect" code *\' as t0, t1 | filter ispresent(t0) | stats count_distinct(t0) as cd0, earliest(t0) as v0, count_distinct(t1) as cd1, earliest(t1) as v1',
-  );
-
-  // With queryAwsCloudWatch containing custom pipeline and synthetic targetField msg (API Gateway scenario)
-  const apiQuery =
-    'filter apigwId = "id" | filter status like /5./ | fields concat(sourceIp, " - ", status, " - ", requestPath) as msg | display log | pattern msg';
-  const resApi = buildPatternResolutionQuery('<*> - 504 - /api/v1/<*>', apiQuery);
-  assert.ok(resApi);
-  assert.strictEqual(resApi.tokenCount, 2);
-  assert.strictEqual(
-    resApi.query,
-    'filter apigwId = "id" | filter status like /5./ | fields concat(sourceIp, " - ", status, " - ", requestPath) as msg | parse msg "* - 504 - /api/v1/*" as t0, t1 | filter ispresent(t0) | stats count_distinct(t0) as cd0, earliest(t0) as v0, count_distinct(t1) as cd1, earliest(t1) as v1',
-  );
-});
-
-test('resolvePatternTokens resolves stable tokens across windows and handles variations and errors', async () => {
+test('resolvePatternTokens restores stable values across windows and keeps the original query filters', async () => {
   const windows = [
-    { start: new Date('2026-11-01T10:00:00Z'), end: new Date('2026-11-01T10:05:00Z') },
-    { start: new Date('2026-11-01T11:00:00Z'), end: new Date('2026-11-01T11:05:00Z') },
+    { start: new Date('2026-11-25T10:00:00Z'), end: new Date('2026-11-25T10:05:00Z') },
+    { start: new Date('2026-11-25T11:00:00Z'), end: new Date('2026-11-25T11:05:00Z') },
   ];
-
-  // Pattern without <*> returns pattern unchanged without queries
-  let queryCount = 0;
-  const mockServiceNoTokens = {
-    query: async () => {
-      queryCount++;
-      return [];
-    },
-  } as unknown as AWSCloudWatchLogsService;
-  const noTokensResult = await resolvePatternTokens(mockServiceNoTokens, 'grp', 'Plain error', windows);
-  assert.strictEqual(noTokensResult, 'Plain error');
-  assert.strictEqual(queryCount, 0);
-
-  // Case 1: All tokens stable across all windows
-  const mockServiceAllStable = {
-    query: async () => [
-      [
-        { field: 'cd0', value: '1' },
-        { field: 'v0', value: '12' },
-        { field: 'cd1', value: '1' },
-        { field: 'v1', value: '3' },
-      ],
-    ],
-  } as unknown as AWSCloudWatchLogsService;
-  const patternAllStable = 'Heartbeat(key: <*>, version: <*>)';
-  const resolvedAllStable = await resolvePatternTokens(mockServiceAllStable, 'grp', patternAllStable, windows);
-  assert.strictEqual(resolvedAllStable, 'Heartbeat(key: 12, version: 3)');
-
-  // Case 2: No stable tokens (count_distinct > 1 in both windows)
-  const mockServiceNoneStable = {
-    query: async () => [
-      [
-        { field: 'cd0', value: '3' },
-        { field: 'v0', value: 'foo' },
-      ],
-    ],
-  } as unknown as AWSCloudWatchLogsService;
-  const patternNoneStable = 'ERROR <*>';
-  const resolvedNoneStable = await resolvePatternTokens(mockServiceNoneStable, 'grp', patternNoneStable, windows);
-  assert.strictEqual(resolvedNoneStable, 'ERROR <*>');
-
-  // Case 3: Mix - first token variable (cd0 > 1), second token stable (cd1 = 1, v1 = 'auth')
-  // Verifies positional substitution without misplaced replacements
-  const mockServiceMix = {
-    query: async () => [
-      [
-        { field: 'cd0', value: '5' },
-        { field: 'v0', value: 'rand1' },
-        { field: 'cd1', value: '1' },
-        { field: 'v1', value: 'auth' },
-      ],
-    ],
-  } as unknown as AWSCloudWatchLogsService;
-  const patternMix = 'Request <*> failed at module <*>';
-  const resolvedMix = await resolvePatternTokens(mockServiceMix, 'grp', patternMix, windows);
-  assert.strictEqual(resolvedMix, 'Request <*> failed at module auth');
-
-  // Case 4: Token stable in each individual window, but value varies across windows (12 in win 0, 99 in win 1)
-  let callIndex = 0;
-  const mockServiceVaryingWindows = {
-    query: async () => {
-      const val = callIndex === 0 ? '12' : '99';
-      callIndex++;
-      return [
-        [
-          { field: 'cd0', value: '1' },
-          { field: 'v0', value: val },
-        ],
-      ];
-    },
-  } as unknown as AWSCloudWatchLogsService;
-  const patternVarying = 'Code <*>';
-  const resolvedVarying = await resolvePatternTokens(mockServiceVaryingWindows, 'grp', patternVarying, windows);
-  assert.strictEqual(resolvedVarying, 'Code <*>');
-
-  // Case 5: Query returns empty rows (zero matches) -> remains <*>
-  const mockServiceEmpty = {
-    query: async () => [],
-  } as unknown as AWSCloudWatchLogsService;
-  const resolvedEmpty = await resolvePatternTokens(mockServiceEmpty, 'grp', 'Code <*>', windows);
-  assert.strictEqual(resolvedEmpty, 'Code <*>');
-
-  // Case 6: Transient query error (rejection) -> safely caught, remains <*>
-  const mockServiceError = {
-    query: async () => {
-      throw new Error('AWS ThrottlingException');
-    },
-  } as unknown as AWSCloudWatchLogsService;
-  const resolvedError = await resolvePatternTokens(mockServiceError, 'grp', 'Code <*>', windows);
-  assert.strictEqual(resolvedError, 'Code <*>');
-
-  // Case 7: Custom queryAwsCloudWatch pipeline and synthetic targetField msg (API Gateway scenario)
-  let executedQuery = '';
-  const mockServiceCustom = {
-    query: async (_logGroups: string[], q: string) => {
-      executedQuery = q;
-      return [
-        [
-          { field: 'cd0', value: '1' },
-          { field: 'v0', value: '10.0.0.1' },
-          { field: 'cd1', value: '1' },
-          { field: 'v1', value: 'payments' },
-        ],
-      ];
-    },
-  } as unknown as AWSCloudWatchLogsService;
-  const apiCustomQuery =
-    'filter apigwId = "id" | filter status like /5./ | fields concat(sourceIp, " - ", status, " - ", requestPath) as msg | display log | pattern msg';
-  const resolvedCustom = await resolvePatternTokens(
-    mockServiceCustom,
-    'lg',
-    '<*> - 504 - /api/v1/<*>',
-    windows,
-    apiCustomQuery,
+  const logger = { warning: mock.fn<(message: string) => void>() };
+  const queryWithStatistics = mock.fn(
+    async (_groups: ReadonlyArray<string>, _query: string, { start }: AWSCloudWatchLogsTimeRange) =>
+      Promise.resolve(
+        logsResult([
+          [
+            { field: 'cd0', value: '2' },
+            { field: 'v0', value: '10.0.0.1' },
+            { field: 'cd1', value: '1' },
+            { field: 'v1', value: '504' },
+            { field: 'cd2', value: '1' },
+            { field: 'v2', value: start === windows[0]?.start ? '/one' : '/two' },
+          ],
+        ]),
+      ),
   );
-  assert.strictEqual(resolvedCustom, '10.0.0.1 - 504 - /api/v1/payments');
-  assert.ok(executedQuery.includes('filter apigwId = "id"'));
-  assert.ok(executedQuery.includes('fields concat('));
-  assert.ok(!executedQuery.includes('display log'));
-  assert.ok(executedQuery.includes('parse msg "* - 504 - /api/v1/*" as t0, t1'));
+  const service = { queryWithStatistics };
+  assert.equal(await resolvePatternTokens(service, '/access', 'Plain error', windows, apiQuery, logger), 'Plain error');
+  assert.equal(queryWithStatistics.mock.callCount(), 0);
+
+  const pattern = '<*> - <*> - <*>';
+  assert.equal(await resolvePatternTokens(service, '/access', pattern, windows, apiQuery, logger), '<*> - 504 - <*>');
+  assert.equal(queryWithStatistics.mock.callCount(), 2);
+  for (const [index, call] of queryWithStatistics.mock.calls.entries()) {
+    const [groups, query, window] = call.arguments;
+    assert.deepEqual(groups, ['/access']);
+    assert.deepEqual(window, windows[index]);
+    assert.deepEqual(query.split('\n| ').slice(0, 3), apiQuery.lines);
+    assert.ok(query.includes('parse msg /^(?<t0>.*?)'));
+  }
+  assert.equal(logger.warning.mock.callCount(), 0);
+});
+
+test('resolvePatternTokens stops querying once every token is variable', async () => {
+  const windows = [
+    { start: new Date('2026-11-25T10:00:00Z'), end: new Date('2026-11-25T10:05:00Z') },
+    { start: new Date('2026-11-25T11:00:00Z'), end: new Date('2026-11-25T11:05:00Z') },
+  ];
+  const logger = { warning: mock.fn<(message: string) => void>() };
+  const queryWithStatistics = mock.fn(async () =>
+    Promise.resolve(
+      logsResult([
+        [
+          { field: 'cd0', value: '2' },
+          { field: 'v0', value: 'a' },
+        ],
+      ]),
+    ),
+  );
+  const result = await resolvePatternTokens(
+    { queryWithStatistics },
+    '/logs',
+    'Code <*>',
+    windows,
+    messageQuery,
+    logger,
+  );
+  assert.equal(result, 'Code <*>');
+  assert.equal(queryWithStatistics.mock.callCount(), 1);
+});
+
+test('resolvePatternTokens keeps the template if a window is empty or fails', async () => {
+  const windows = [{ start: mockOccurrence.queryStartTime, end: mockOccurrence.queryEndTime }];
+  const logger = { warning: mock.fn<(message: string) => void>() };
+  const failure = { queryWithStatistics: async () => Promise.reject(new Error('test query failure')) };
+  const empty = { queryWithStatistics: async () => Promise.resolve(logsResult([])) };
+  for (const service of [empty, failure]) {
+    assert.equal(await resolvePatternTokens(service, '/logs', 'Code <*>', windows, messageQuery, logger), 'Code <*>');
+  }
+  assert.equal(logger.warning.mock.callCount(), 1);
+  assert.match(logger.warning.mock.calls[0]?.arguments[0] ?? '', /test query failure/);
 });
 
 test('applyPatternResolutions maps patterns immutably', () => {

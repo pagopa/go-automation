@@ -1,9 +1,13 @@
-import { AWSCloudWatchLogsService } from '@pagopa/go-aws/cloudwatch-logs';
 import {
+  escapeLogsInsightsRegexLiteral,
   readRowField,
+  type AWSCloudWatchLogsQueryService,
+  type AWSCloudWatchLogsTimeRange,
   type GOLogsInsightsResultField,
-  type AWSCloudWatchLogsQueryOptions,
 } from '@pagopa/go-aws/cloudwatch-logs/insights';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import type { GOLogger } from '@pagopa/go-common/logging';
+import type { PatternQuery } from '../types/PatternQuery.js';
 import type {
   AlarmOccurrence,
   ExtractedPatternItem,
@@ -47,8 +51,8 @@ export function extractPatternFromRow(row: ReadonlyArray<GOLogsInsightsResultFie
     readRowField(row, 'pattern') ??
     readRowField(row, '@message') ??
     readRowField(row, 'message') ??
-    (row[7]?.value !== undefined ? row[7].value : undefined) ??
-    (row[8]?.value !== undefined ? row[8].value : undefined);
+    row[7]?.value ??
+    row[8]?.value;
 
   if (!patternVal) {
     return null;
@@ -81,6 +85,23 @@ export function extractPatternFromRow(row: ReadonlyArray<GOLogsInsightsResultFie
 }
 
 /**
+ * Collects the ratios that can be compared, skipping missing or non-numeric values.
+ */
+function comparableRatios(patterns: ReadonlyArray<ExtractedPatternItem>): number[] {
+  return patterns.flatMap((p) => {
+    const ratio = toComparableRatio(p.ratio);
+    return ratio === null ? [] : [ratio];
+  });
+}
+
+/**
+ * Collects the sample counts that are present and numeric.
+ */
+function validSampleCounts(patterns: ReadonlyArray<ExtractedPatternItem>): number[] {
+  return patterns.flatMap((p) => (p.sampleCount === undefined || Number.isNaN(p.sampleCount) ? [] : [p.sampleCount]));
+}
+
+/**
  * Extracts the dominant pattern for a single occurrence.
  * Priority:
  * 1. Pattern with highest numeric ratio.
@@ -93,11 +114,10 @@ export function extractDominantPattern(result: OccurrenceQueryResult): Extracted
     return null;
   }
 
-  const validRatioPatterns = result.patterns.filter((p) => toComparableRatio(p.ratio) !== null);
+  const ratios = comparableRatios(result.patterns);
 
-  if (validRatioPatterns.length > 0) {
-    const maxRatio = Math.max(...validRatioPatterns.map((p) => toComparableRatio(p.ratio)!));
-    const roundedMaxRatio = roundToDecimals(maxRatio, 4);
+  if (ratios.length > 0) {
+    const roundedMaxRatio = roundToDecimals(Math.max(...ratios), 4);
 
     const dominant = result.patterns.find((p) => {
       const r = toComparableRatio(p.ratio);
@@ -108,12 +128,10 @@ export function extractDominantPattern(result: OccurrenceQueryResult): Extracted
   }
 
   // Fallback to sampleCount
-  const validSampleCountPatterns = result.patterns.filter(
-    (p) => p.sampleCount !== undefined && !Number.isNaN(p.sampleCount),
-  );
+  const sampleCounts = validSampleCounts(result.patterns);
 
-  if (validSampleCountPatterns.length > 0) {
-    const maxSample = Math.max(...validSampleCountPatterns.map((p) => p.sampleCount!));
+  if (sampleCounts.length > 0) {
+    const maxSample = Math.max(...sampleCounts);
     const dominant = result.patterns.find((p) => p.sampleCount === maxSample);
     return dominant ?? null;
   }
@@ -129,28 +147,23 @@ export function isTiedOccurrence(result: OccurrenceQueryResult): boolean {
     return false;
   }
 
-  const validRatioPatterns = result.patterns.filter((p) => toComparableRatio(p.ratio) !== null);
+  const ratios = comparableRatios(result.patterns);
 
-  if (validRatioPatterns.length > 0) {
-    if (validRatioPatterns.length < 2) {
+  if (ratios.length > 0) {
+    if (ratios.length < 2) {
       return false;
     }
-    const maxRatio = Math.max(...validRatioPatterns.map((p) => toComparableRatio(p.ratio)!));
-    const roundedMaxRatio = roundToDecimals(maxRatio, 4);
-    const tiedCount = validRatioPatterns.filter(
-      (p) => roundToDecimals(toComparableRatio(p.ratio)!, 4) === roundedMaxRatio,
-    ).length;
+    const roundedMaxRatio = roundToDecimals(Math.max(...ratios), 4);
+    const tiedCount = ratios.filter((r) => roundToDecimals(r, 4) === roundedMaxRatio).length;
     return tiedCount >= 2;
   }
 
   // Fallback to sampleCount
-  const validSampleCountPatterns = result.patterns.filter(
-    (p) => p.sampleCount !== undefined && !Number.isNaN(p.sampleCount),
-  );
+  const sampleCounts = validSampleCounts(result.patterns);
 
-  if (validSampleCountPatterns.length >= 2) {
-    const maxSample = Math.max(...validSampleCountPatterns.map((p) => p.sampleCount!));
-    const tiedCount = validSampleCountPatterns.filter((p) => p.sampleCount === maxSample).length;
+  if (sampleCounts.length >= 2) {
+    const maxSample = Math.max(...sampleCounts);
+    const tiedCount = sampleCounts.filter((count) => count === maxSample).length;
     return tiedCount >= 2;
   }
 
@@ -166,11 +179,10 @@ export function extractTiedPatterns(result: OccurrenceQueryResult): ExtractedPat
     return [];
   }
 
-  const validRatioPatterns = result.patterns.filter((p) => toComparableRatio(p.ratio) !== null);
+  const ratios = comparableRatios(result.patterns);
 
-  if (validRatioPatterns.length > 0) {
-    const maxRatio = Math.max(...validRatioPatterns.map((p) => toComparableRatio(p.ratio)!));
-    const roundedMaxRatio = roundToDecimals(maxRatio, 4);
+  if (ratios.length > 0) {
+    const roundedMaxRatio = roundToDecimals(Math.max(...ratios), 4);
     return result.patterns.filter((p) => {
       const r = toComparableRatio(p.ratio);
       return r !== null && roundToDecimals(r, 4) === roundedMaxRatio;
@@ -178,12 +190,10 @@ export function extractTiedPatterns(result: OccurrenceQueryResult): ExtractedPat
   }
 
   // Fallback to sampleCount
-  const validSampleCountPatterns = result.patterns.filter(
-    (p) => p.sampleCount !== undefined && !Number.isNaN(p.sampleCount),
-  );
+  const sampleCounts = validSampleCounts(result.patterns);
 
-  if (validSampleCountPatterns.length > 0) {
-    const maxSample = Math.max(...validSampleCountPatterns.map((p) => p.sampleCount!));
+  if (sampleCounts.length > 0) {
+    const maxSample = Math.max(...sampleCounts);
     return result.patterns.filter((p) => p.sampleCount === maxSample);
   }
 
@@ -329,308 +339,130 @@ export function aggregateTiedCombinations(results: ReadonlyArray<OccurrenceQuery
 }
 
 /**
- * Queries pattern analysis for a single alarm occurrence.
+ * Queries CloudWatch for native patterns in one occurrence.
+ * @param logsService - Logs Insights reader
+ * @param logGroup - Group to search
+ * @param queryString - Logs Insights query including the pattern command
+ * @param occurrence - Occurrence and its evaluation window
+ * @returns Patterns and their counts in the occurrence
  */
 export async function queryPatternsForOccurrence(
-  logsService: AWSCloudWatchLogsService,
+  logsService: Pick<AWSCloudWatchLogsQueryService, 'queryWithStatistics'>,
   logGroup: string,
   queryString: string,
   occurrence: AlarmOccurrence,
-  signal?: AbortSignal,
 ): Promise<OccurrenceQueryResult> {
-  const timeRange = {
+  const { rows } = await logsService.queryWithStatistics([logGroup], queryString, {
     start: occurrence.queryStartTime,
     end: occurrence.queryEndTime,
-  };
-
-  const options: AWSCloudWatchLogsQueryOptions = signal === undefined ? {} : { signal };
-  const rows = await logsService.query([logGroup], queryString, timeRange, options);
-
-  const foundPatterns: ExtractedPatternItem[] = [];
-
-  for (const row of rows) {
-    const extracted = extractPatternFromRow(row);
-    if (extracted !== null) {
-      foundPatterns.push(extracted);
-    }
-  }
-
-  return {
-    occurrence,
-    patterns: foundPatterns,
-  };
+  });
+  const patterns = rows.flatMap((row) => {
+    const pattern = extractPatternFromRow(row);
+    return pattern === null ? [] : [pattern];
+  });
+  return { occurrence, patterns };
 }
 
 /**
- * Splits a CloudWatch Logs Insights query string into individual pipeline commands by `|`.
- * Correctly preserves pipes inside double quotes, single quotes, and regular expressions.
- */
-export function splitCloudWatchCommands(query: string): string[] {
-  if (!query || query.trim().length === 0) {
-    return [];
-  }
-
-  const commands: string[] = [];
-  let current = '';
-  let inDoubleQuote = false;
-  let inSingleQuote = false;
-  let inRegex = false;
-  let escapeCount = 0;
-
-  const isRegexStart = (str: string, slashIndex: number): boolean => {
-    let i = slashIndex - 1;
-    while (i >= 0 && /\s/.test(str[i]!)) {
-      i--;
-    }
-    if (i < 0) return true;
-    const prevChar = str[i]!;
-    if (['(', ',', '[', '=', '~', '!', '+', '-', '*', '%', ':'].includes(prevChar)) {
-      return true;
-    }
-    const end = i + 1;
-    while (i >= 0 && /[@\w.-]/.test(str[i]!)) {
-      i--;
-    }
-    const word = str.slice(i + 1, end).toLowerCase();
-    if (['like', 'match', 'return'].includes(word)) {
-      return true;
-    }
-    while (i >= 0 && /\s/.test(str[i]!)) {
-      i--;
-    }
-    const end2 = i + 1;
-    while (i >= 0 && /\w/.test(str[i]!)) {
-      i--;
-    }
-    const prevWord = str.slice(i + 1, end2).toLowerCase();
-    if (prevWord === 'parse') {
-      return true;
-    }
-    return false;
-  };
-
-  for (let i = 0; i < query.length; i++) {
-    const char = query[i]!;
-
-    if (char === '\\') {
-      escapeCount++;
-      current += char;
-      continue;
-    }
-
-    const isEscaped = escapeCount % 2 === 1;
-    escapeCount = 0;
-
-    if (inDoubleQuote) {
-      if (char === '"' && !isEscaped) {
-        inDoubleQuote = false;
-      }
-      current += char;
-    } else if (inSingleQuote) {
-      if (char === '\'' && !isEscaped) {
-        inSingleQuote = false;
-      }
-      current += char;
-    } else if (inRegex) {
-      if (char === '/' && !isEscaped) {
-        inRegex = false;
-      }
-      current += char;
-    } else {
-      if (char === '"') {
-        inDoubleQuote = true;
-        current += char;
-      } else if (char === '\'') {
-        inSingleQuote = true;
-        current += char;
-      } else if (char === '/' && isRegexStart(query, i)) {
-        inRegex = true;
-        current += char;
-      } else if (char === '|') {
-        const trimmed = current.trim();
-        if (trimmed.length > 0) {
-          commands.push(trimmed);
-        }
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-  }
-
-  const lastTrimmed = current.trim();
-  if (lastTrimmed.length > 0) {
-    commands.push(lastTrimmed);
-  }
-
-  return commands;
-}
-
-export interface PatternQueryInfo {
-  readonly targetField: string;
-  readonly baseQuery: string;
-}
-
-/**
- * Extracts the target field to parse and the sanitized upstream base query from a CloudWatch query.
- * Excludes display, sort, and limit commands that would conflict with stats aggregation.
- */
-export function extractPatternQueryInfo(queryAwsCloudWatch?: string): PatternQueryInfo {
-  if (!queryAwsCloudWatch || queryAwsCloudWatch.trim().length === 0) {
-    return { targetField: '@message', baseQuery: '' };
-  }
-
-  const commands = splitCloudWatchCommands(queryAwsCloudWatch);
-  let targetField = '@message';
-  let patternCommandIndex = -1;
-
-  for (let i = 0; i < commands.length; i++) {
-    const cmd = commands[i]!;
-    const match = cmd.match(/^\s*pattern(?:\s+([@\w.-]+|`[^`]+`|"[^"]+"|'[^']+'))?\s*$/i);
-    if (match) {
-      patternCommandIndex = i;
-      if (match[1]) {
-        targetField = match[1].replace(/^[`"']|[`"']$/g, '');
-      }
-      break;
-    }
-  }
-
-  const upstreamCommands = patternCommandIndex !== -1 ? commands.slice(0, patternCommandIndex) : commands;
-  const filteredCommands = upstreamCommands.filter((cmd) => !/^\s*(display|sort|limit)\b/i.test(cmd));
-
-  return {
-    targetField,
-    baseQuery: filteredCommands.join(' | '),
-  };
-}
-
-/**
- * Builds a CloudWatch Logs Insights resolution query using parse, filter ispresent and stats.
- * Inherits upstream pipeline filters and target field from queryAwsCloudWatch if provided.
- * Returns null if the pattern does not contain any <*> tokens.
+ * Builds an anchored parse and statistics query using the original pipeline and field.
+ * @param pattern - Native CloudWatch pattern
+ * @param source - Resolved pipeline and pattern field
+ * @returns Resolution query and capture count, or null for a pattern without wildcards
  */
 export function buildPatternResolutionQuery(
   pattern: string,
-  queryAwsCloudWatch?: string,
-): { query: string; tokenCount: number } | null {
-  const parts = pattern.split('<*>');
+  source: PatternQuery,
+): { readonly query: string; readonly tokenCount: number } | null {
+  const parts = pattern.split('<*>').map(escapeLogsInsightsRegexLiteral);
   const tokenCount = parts.length - 1;
+  if (tokenCount === 0) return null;
 
-  if (tokenCount <= 0) {
-    return null;
-  }
-
-  const globPattern = pattern.replaceAll('<*>', '*');
-  const quotedGlob = globPattern.includes('"') ? `'${globPattern}'` : `"${globPattern}"`;
-
-  const varNames = Array.from({ length: tokenCount }, (_, i) => `t${i}`).join(', ');
-  const statsClauses = Array.from(
+  const regex = parts
+    .slice(1)
+    .reduce((prefix, literal, index) => `${prefix}(?<t${index}>.*?)${literal}`, parts[0] ?? '');
+  const stats = Array.from(
     { length: tokenCount },
-    (_, i) => `count_distinct(t${i}) as cd${i}, earliest(t${i}) as v${i}`,
-  ).join(', ');
-
-  const { targetField, baseQuery } = extractPatternQueryInfo(queryAwsCloudWatch);
-  const resolutionTail = `parse ${targetField} ${quotedGlob} as ${varNames} | filter ispresent(t0) | stats ${statsClauses}`;
-  const query = baseQuery.length > 0 ? `${baseQuery} | ${resolutionTail}` : resolutionTail;
-
+    (_, index) => `count_distinct(t${index}) as cd${index}, earliest(t${index}) as v${index}`,
+  );
   return {
-    query,
+    query: [
+      ...source.lines,
+      `parse ${source.patternField} /^${regex}$/`,
+      'filter ispresent(t0)',
+      `stats ${stats.join(', ')}`,
+    ].join('\n| '),
     tokenCount,
   };
 }
 
 /**
- * Empirically resolves static <*> tokens in a pattern by running resolution queries across occurrence windows.
- * Replaces tokens that remain constant (count_distinct = 1 and same value in all windows) with their actual value.
+ * Replaces the placeholders whose values are stable across every occurrence window.
+ * @param logsService - Logs Insights reader
+ * @param logGroup - Group to search
+ * @param pattern - Native CloudWatch pattern
+ * @param occurrenceWindows - Windows where the pattern appeared
+ * @param source - Pipeline and field used by the native pattern query
+ * @param logger - Logger for query failures
+ * @returns Pattern with confirmed values restored
  */
 export async function resolvePatternTokens(
-  logsService: AWSCloudWatchLogsService,
+  logsService: Pick<AWSCloudWatchLogsQueryService, 'queryWithStatistics'>,
   logGroup: string,
   pattern: string,
-  occurrenceWindows: ReadonlyArray<{ start: Date; end: Date }>,
-  queryAwsCloudWatch?: string,
+  occurrenceWindows: ReadonlyArray<AWSCloudWatchLogsTimeRange>,
+  source: PatternQuery,
+  logger: Pick<GOLogger, 'warning'>,
 ): Promise<string> {
-  const resolutionQuery = buildPatternResolutionQuery(pattern, queryAwsCloudWatch);
-  if (resolutionQuery === null || occurrenceWindows.length === 0) {
-    return pattern;
-  }
+  const resolution = buildPatternResolutionQuery(pattern, source);
+  if (resolution === null || occurrenceWindows.length === 0) return pattern;
 
-  const { query, tokenCount } = resolutionQuery;
-  const tokenValues: Array<string | null> = Array.from({ length: tokenCount }, () => null);
-  const tokenFailed: boolean[] = Array.from({ length: tokenCount }, () => false);
-
+  const stable = new Map<number, string>();
+  const discarded = new Set<number>();
   for (const window of occurrenceWindows) {
-    let rows: ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>;
+    if (discarded.size === resolution.tokenCount) return pattern;
+    let row: ReadonlyArray<GOLogsInsightsResultField> | undefined;
     try {
-      rows = await logsService.query([logGroup], query, window);
-    } catch (err) {
-      console.warn(
-        `[WARN] Impossibile eseguire query di risoluzione per pattern su finestra ${window.start.toISOString()}:`,
-        err,
+      const { rows } = await logsService.queryWithStatistics([logGroup], resolution.query, window);
+      row = rows[0];
+    } catch (error: unknown) {
+      logger.warning(
+        `Impossibile risolvere i token per la finestra ${window.start.toISOString()}: ${getErrorMessage(error)}`,
       );
-      // Transient error on this window: cannot confirm stability
-      for (let i = 0; i < tokenCount; i++) {
-        tokenFailed[i] = true;
-      }
-      break;
+      return pattern;
     }
+    if (row === undefined) return pattern;
 
-    if (rows.length === 0) {
-      // No rows returned: cannot confirm stability
-      for (let i = 0; i < tokenCount; i++) {
-        tokenFailed[i] = true;
-      }
-      break;
-    }
-
-    const firstRow = rows[0];
-    if (!firstRow) {
-      for (let i = 0; i < tokenCount; i++) {
-        tokenFailed[i] = true;
-      }
-      break;
-    }
-
-    for (let i = 0; i < tokenCount; i++) {
-      if (tokenFailed[i]) {
-        continue;
-      }
-
-      const cdVal = readRowField(firstRow, `cd${i}`);
-      const vVal = readRowField(firstRow, `v${i}`);
-
-      if (cdVal === undefined || Number(cdVal) !== 1 || vVal === undefined) {
-        tokenFailed[i] = true;
-        continue;
-      }
-
-      if (tokenValues[i] === null) {
-        tokenValues[i] = vVal;
-      } else if (tokenValues[i] !== vVal) {
-        tokenFailed[i] = true;
+    for (let index = 0; index < resolution.tokenCount; index++) {
+      if (discarded.has(index)) continue;
+      const count = readRowField(row, `cd${index}`);
+      const value = readRowField(row, `v${index}`);
+      const previous = stable.get(index);
+      if (Number(count) === 1 && value !== undefined && (previous === undefined || previous === value)) {
+        stable.set(index, value);
+      } else {
+        stable.delete(index);
+        discarded.add(index);
       }
     }
   }
 
-  const resolvedTokens: string[] = [];
-  for (let i = 0; i < tokenCount; i++) {
-    if (!tokenFailed[i] && tokenValues[i] !== null) {
-      resolvedTokens.push(tokenValues[i]!);
-    } else {
-      resolvedTokens.push('<*>');
-    }
-  }
+  return replacePatternTokens(pattern, /<\*>/g, stable);
+}
 
-  const parts = pattern.split('<*>');
-  let resolved = parts[0] ?? '';
-  for (let i = 0; i < tokenCount; i++) {
-    const token = resolvedTokens[i] ?? '<*>';
-    const part = parts[i + 1] ?? '';
-    resolved += token + part;
-  }
-
-  return resolved;
+/**
+ * Restores placeholder values in order without reinterpreting substituted text.
+ * @param pattern - Original template
+ * @param placeholders - Global regex that identifies placeholders
+ * @param values - Stable values indexed by placeholder position
+ * @returns Template with the supplied values restored
+ */
+export function replacePatternTokens(
+  pattern: string,
+  placeholders: RegExp,
+  values: ReadonlyMap<number, string>,
+): string {
+  let index = 0;
+  return pattern.replace(placeholders, (placeholder) => values.get(index++) ?? placeholder);
 }
 
 /**

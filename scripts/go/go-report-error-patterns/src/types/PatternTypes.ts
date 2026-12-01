@@ -1,6 +1,7 @@
-/**
- * Configuration file structure for Go Report Error Patterns
- */
+import type { PatternEngine } from './PatternEngine.js';
+import type { PatternQuery } from './PatternQuery.js';
+
+/** Configuration file structure for Go Report Error Patterns. */
 export interface AlarmPatternConfigFile {
   /** Name of the CloudWatch Alarm */
   readonly alarmName: string;
@@ -9,16 +10,22 @@ export interface AlarmPatternConfigFile {
   /** End timestamp/date string for alarm history search */
   readonly alarmHistoryEndDate: string | number;
   /** CloudWatch log group used for pattern analysis */
-  readonly logGroup: string;
-  /** CloudWatch query string (e.g. pattern analysis query) */
-  readonly queryAwsCloudWatch: string;
+  readonly logGroup?: string | undefined;
+  /** Manual query, which takes precedence over templates */
+  readonly query?: PatternQuery | undefined;
+  /** Explicit catalog template ID */
+  readonly queryTemplate?: string | undefined;
+  /** Variables that override values derived from the alarm name */
+  readonly queryVariables?: Readonly<Record<string, string | number>> | undefined;
+  /** Pattern extraction engine (defaults to drain) */
+  readonly patternEngine?: PatternEngine | undefined;
   /** Optional extra seconds to add before and after the analysis window (defaults to 0) */
   readonly timeWindowExtraSeconds?: number | undefined;
   /** Deprecated alias for timeWindowExtraSeconds */
   readonly bufferSeconds?: number | undefined;
   /** Optional AWS profile name for this specific alarm */
   readonly profile?: string | undefined;
-  /** Optional flag to enable empirical resolution of static <*> tokens in patterns (defaults to false) */
+  /** Restore stable tokens (defaults to true with Drain and false with CloudWatch) */
   readonly resolveStaticTokens?: boolean | undefined;
 }
 
@@ -53,7 +60,7 @@ export interface OccurrenceQueryResult {
 /**
  * Dominant pattern entry in Report A
  */
-export interface DominantPatternItem {
+interface DominantPatternItem {
   readonly pattern: string;
   readonly count: number;
   readonly percentage: number;
@@ -87,7 +94,7 @@ export interface DominantPatternReport {
 /**
  * Pattern coverage entry in Report B
  */
-export interface PatternCoverageItem {
+interface PatternCoverageItem {
   readonly pattern: string;
   readonly count: number;
   readonly percentage: number;
@@ -120,7 +127,7 @@ export interface PatternCoverageReport {
 /**
  * Tied pattern combination entry in Report C
  */
-export interface TiedPatternCombinationItem {
+interface TiedPatternCombinationItem {
   readonly patterns: ReadonlyArray<string>;
   readonly count: number;
   readonly percentage: number;

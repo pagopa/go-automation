@@ -6,8 +6,8 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
-import type { GoReportErrorPatternsConfig } from './types/index.js';
-import { analyzeAlarm, loadAlarmConfigs } from './libs/alarm-analysis.js';
+import { analyzeAlarm } from './libs/alarm-analysis.js';
+import { loadAlarmConfigs } from './libs/alarm-config.js';
 import { exportAllReports } from './libs/report.js';
 import type { GeneratedReports } from './libs/report.js';
 
@@ -19,12 +19,10 @@ import type { GeneratedReports } from './libs/report.js';
 export async function main(script: GOScript): Promise<void> {
   script.logger.section('Starting Go Report Error Patterns');
 
-  const config = await script.getConfiguration<GoReportErrorPatternsConfig>();
-  const alarmConfigs = await loadAlarmConfigs(script, config.configFile);
-
+  const alarmConfigs = await loadAlarmConfigs(script);
   const reports: GeneratedReports[] = [];
   for (const item of alarmConfigs) {
-    reports.push(...(await analyzeAlarm(script, item, config.awsProfiles)));
+    reports.push(...(await analyzeAlarm(script, item)));
   }
 
   await exportAllReports(script, {

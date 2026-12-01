@@ -7,4 +7,5 @@ export interface GoReportErrorPatternsConfig {
   readonly awsProfiles?: ReadonlyArray<string> | undefined;
   /** Path to the JSON configuration file */
   readonly configFile: string;
+  readonly cacheRefresh?: boolean | undefined;
 }

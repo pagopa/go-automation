@@ -18,13 +18,17 @@ Script per analizzare le occorrenze di attivazione di allarmi AWS CloudWatch ed 
 - **Ispezione storico allarmi**: interroga lo storico delle transizioni di stato verso `ALARM` in un arco temporale configurabile (`AWSCloudWatchAlarmsService.describeAlarmStateTransitions`).
 - **Finestra temporale automatica e mirata**: calcola dinamicamente l'intervallo temporale `[queryStartTime, queryEndTime]` a partire dai timestamp dei datapoint responsabili dell'attivazione (`evaluatingDatapoints`), minimizzando il volume di log scansionati.
 - **Espansione finestra configurabile**: possibilità di configurare un margine temporale simmetrico prima e dopo la finestra calcolata tramite il parametro `timeWindowExtraSeconds`.
-- **Pattern analysis CloudWatch Logs**: esecuzione di query CloudWatch Logs Insights mirate con estrazione automatica dei pattern e dei rispettivi valori di ratio (%) e conteggi (`AWSCloudWatchLogsService.query`).
+- **Query per tipo di allarme.** Il catalogo seleziona log group, filtri e campo da analizzare per gli allarmi Interop.
+  Per gli altri allarmi si può fornire una query strutturata.
+- **Due motori.** Drain scarica le righe con una query per occorrenza e calcola i pattern in locale. Il motore
+  `cloudwatch` usa il comando nativo `pattern`.
 - **Sistema di report modulari**:
   - **Report A — Dominant Pattern**: individua il pattern con il `ratio (%)` massimo per ciascuna occorrenza e calcola la frequenza con cui ciascun pattern è risultato la causa dominante dell'allarme.
   - **Report B — Pattern Coverage**: misura la trasversalità dei pattern contando in quante occorrenze distinte ciascun pattern è comparso nei log analizzati.
   - **Report C — Tied Pattern Combinations**: traccia le occorrenze con pareggi (pattern con ratio (%) massimo equivalente) e aggrega le combinazioni ricorrenti di pattern in pareggio.
 - **Flessibilità di profiling**: il profilo AWS associato ad un allarme può essere specificato tramite opportuna proprietà (`profile`) all'interno del file di configurazione e che, in assenza di questo, lo script verificherà la presenza di tale allarme tra tutti i profili forniti in input allo script tramite il parametro `--aws-profiles`.
-- **Risoluzione token statici (opt-in)**: se abilitato tramite il campo `resolveStaticTokens`, lo script esegue query di risoluzione sulle stesse finestre temporali delle occorrenze per determinare empiricamente quali token `<*>` nei pattern CloudWatch hanno valore costante. I token stabili vengono sostituiti con il loro valore reale nei report, migliorando la leggibilità diagnostica. I token genuinamente variabili mantengono il segnaposto `<*>`.
+- **Risoluzione dei token statici.** Drain verifica i valori sulle righe già scaricate. CloudWatch può eseguire query
+  aggiuntive per la stessa verifica. [Risoluzione dei token](STATIC_TOKEN_RESOLUTION.md)
 - **Output dettagliato**: rendering tabellare a console ed esportazione automatica dei report in file JSON strutturati e indentati.
 
 ## Prerequisiti
@@ -55,10 +59,11 @@ aws sso login --profile [nome-profilo]
 
 ### Parametri CLI
 
-| Parametro        | Alias       | Tipo     | Obbligatorio | Default | Descrizione                                                                                         |
-| ---------------- | ----------- | -------- | ------------ | ------- | --------------------------------------------------------------------------------------------------- |
-| `--config-file`  | `-f`, `-cf` | string   | Sì           | -       | Percorso del file JSON di configurazione dell'analisi.                                              |
-| `--aws-profiles` | `-aps`      | string[] | No           | -       | Elenco profili AWS SSO separati da virgola. Opzionale se ogni allarme specifica il proprio profilo. |
+| Parametro         | Alias       | Tipo     | Obbligatorio | Default | Descrizione                                                                                         |
+| ----------------- | ----------- | -------- | ------------ | ------- | --------------------------------------------------------------------------------------------------- |
+| `--config-file`   | `-f`, `-cf` | string   | Sì           | -       | Percorso del file JSON di configurazione dell'analisi.                                              |
+| `--aws-profiles`  | `-aps`      | string[] | No           | -       | Elenco profili AWS SSO separati da virgola. Opzionale se ogni allarme specifica il proprio profilo. |
+| `--cache-refresh` | `-cr`       | boolean  | No           | `false` | Con Drain ignora le righe in cache, rilegge da CloudWatch e riscrive la cache.                      |
 
 ### Variabili d'Ambiente
 
@@ -69,46 +74,77 @@ aws sso login --profile [nome-profilo]
 
 ### File di Configurazione
 
-Nome del file passato con il parametro `--config-file` (es. `config.json`). Un percorso relativo viene cercato prima in `data/go-report-error-patterns/configs/` e poi nella cartella `configs/` dello script; un percorso assoluto viene usato così com'è.
-Il file può contenere un singolo oggetto oppure un array di oggetti configurazione per eseguire l'analisi sequenziale su più allarmi.
+Passare il file JSON con `--config-file`. Un percorso relativo viene cercato in
+`data/go-report-error-patterns/configs/` e poi in `configs/` dello script. Il file può contenere un allarme o un
+array di allarmi. [Configurazione di esempio](configs/config.example.json)
+
+| Proprietà                                      | Tipo                         | Descrizione                                                                                                               |
+| ---------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `alarmName`                                    | string                       | Nome dell'allarme CloudWatch. Obbligatorio.                                                                               |
+| `alarmHistoryStartDate`, `alarmHistoryEndDate` | string ora ISO oppure number | Estremi obbligatori dell'intervallo storico. I timestamp numerici possono essere in secondi o millisecondi.               |
+| `logGroup`                                     | string                       | Obbligatorio con `query`. Indicandolo con un template si sostituisce il log group del catalogo.                           |
+| `query`                                        | object                       | Query manuale con `lines` e `patternField`.                                                                               |
+| `queryTemplate`                                | string                       | ID del modello da usare.                                                                                                  |
+| `queryVariables`                               | object                       | Valori da interpolare nelle righe e nel log group.                                                                        |
+| `patternEngine`                                | string                       | `drain` per l'analisi locale, `cloudwatch` per il comando nativo. Il valore predefinito è `drain`.                        |
+| `resolveStaticTokens`                          | boolean                      | Predefinito a `true` con Drain e a `false` con CloudWatch.                                                                |
+| `profile`                                      | string                       | Profilo dell'allarme, prioritario rispetto a `--aws-profiles`.                                                            |
+| `timeWindowExtraSeconds`                       | number                       | Margine in secondi su entrambi i lati della finestra. Il valore predefinito è `0`. `bufferSeconds` è il precedente alias. |
+
+#### Selezione della query
+
+La query manuale ha precedenza su `queryTemplate`. Se entrambi i campi sono assenti, lo script seleziona
+il primo modello compatibile con il nome dell'allarme.
+
+- `interop-k8s-frontend` e `interop-k8s-backend` ricavano `podApp` ed `env` dal nome. Il backend usa il messaggio
+  estratto dal formato del logger Interop e conserva l'intera riga per formati diversi.
+- `interop-apigw` ricava l'ambiente e la soglia dal nome. Passare `apigwId` in `queryVariables`. Il suffisso
+  `5xx` produce la soglia `500`. Un suffisso numerico o `queryVariables.statusCode` fornisce la soglia per
+  `filter status >= {{statusCode}}`.
+
+`queryVariables` prevale sui valori ricavati dal nome. I segnaposto hanno la forma `{{nome}}`. I valori
+possono contenere lettere ASCII, cifre, punti, underscore, trattini e barre. Con un template esplicito il cui
+schema non riconosce il nome, fornire le variabili richieste dal modello.
+
+Per migrare `queryAwsCloudWatch`, rimuovere la proprietà e usare il riconoscimento automatico oppure fornire
+`query` e `logGroup`. In `query.lines` inserire un comando per riga con i filtri e la costruzione del campo. Lo
+script aggiunge il comando finale in base al motore. Un eventuale `|` iniziale viene rimosso. Impostare
+`query.patternField` sul campo da analizzare, ad esempio `@message` o un alias di `fields`.
 
 ```json
-[
-  {
-    "profile": "prod-account",
-    "alarmName": "service-a-5xx",
-    "logGroup": "/aws/ecs/service-a",
-    "alarmHistoryStartDate": "2026-11-01T00:00:00Z",
-    "alarmHistoryEndDate": "2026-11-03T23:59:59Z",
-    "queryAwsCloudWatch": "fields @timestamp, @message | filter @message like /ERROR/ | pattern @message",
-    "timeWindowExtraSeconds": 30,
-    "resolveStaticTokens": true
-  },
-  {
-    "profile": "dev-account",
-    "alarmName": "service-b-latency",
-    "logGroup": "/aws/ecs/service-b",
-    "alarmHistoryStartDate": "2026-11-01T00:00:00Z",
-    "alarmHistoryEndDate": "2026-11-03T23:59:59Z",
-    "queryAwsCloudWatch": "fields @timestamp, @message | pattern @message",
-    "timeWindowExtraSeconds": 0,
-    "resolveStaticTokens": false
+{
+  "alarmName": "service-a-5xx",
+  "logGroup": "/aws/ecs/service-a",
+  "alarmHistoryStartDate": "2026-11-01T00:00:00Z",
+  "alarmHistoryEndDate": "2026-11-03T23:59:59Z",
+  "query": {
+    "lines": ["filter @message like /ERROR/"],
+    "patternField": "@message"
   }
-]
+}
 ```
 
-#### Dettaglio Campi di Configurazione
+Lo script valida tutte le voci prima di interrogare CloudWatch. Una proprietà legacy o un allarme senza query
+risolvibile termina l'esecuzione con un messaggio diagnostico.
 
-| Proprietà                | Tipo             | Obbligatorio | Descrizione                                                                                                                                                                                                               |
-| ------------------------ | ---------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `alarmName`              | string           | Sì           | Nome dell'allarme CloudWatch da analizzare.                                                                                                                                                                               |
-| `alarmHistoryStartDate`  | string \| number | Sì           | Data/ora iniziale dell'intervallo di ricerca dello storico (ISO 8601 o millisecondi).                                                                                                                                     |
-| `alarmHistoryEndDate`    | string \| number | Sì           | Data/ora finale dell'intervallo di ricerca dello storico (ISO 8601 o millisecondi).                                                                                                                                       |
-| `logGroup`               | string           | Sì           | Nome del CloudWatch Log Group da interrogare.                                                                                                                                                                             |
-| `queryAwsCloudWatch`     | string           | Sì           | Query CloudWatch Logs Insights (deve contenere il comando `pattern`).                                                                                                                                                     |
-| `profile`                | string           | No           | Profilo AWS specifico per l'allarme. Se omesso, si utilizzano i profili passati via `--aws-profiles`.                                                                                                                     |
-| `timeWindowExtraSeconds` | number           | No           | Secondi extra da aggiungere prima e dopo la finestra temporale di analisi (default: `0`).                                                                                                                                 |
-| `resolveStaticTokens`    | boolean          | No           | Se `true`, abilita la risoluzione empirica dei token `<*>` statici nei pattern tramite query aggiuntive. Comporta costo CloudWatch aggiuntivo proporzionale al numero di pattern distinti e occorrenze. Default: `false`. |
+#### Volume di log e ripetibilità
+
+Con Drain ogni occorrenza restituisce fino a 10.000 righe. Quando CloudWatch segnala più righe corrispondenti,
+lo script registra il troncamento e analizza le righe ricevute. A parità di eventi ricevuti, l'ordinamento locale
+produce gli stessi pattern anche se cambia l'ordine della risposta. Il log riporta il numero di query completate
+e i byte analizzati per ogni profilo.
+
+#### Cache delle righe
+
+Con Drain le righe di ogni occorrenza si salvano nella cartella `cache` dello script
+(`data/go-report-error-patterns/cache/`, oppure `GO_CACHE_DIR`), in due file `drain-<allarme>-<hash>`: le righe in
+`.jsonl` e i dati della lettura in `.json`. L'hash dipende da profilo, allarme, log group, query di lettura e
+finestra. Un'esecuzione successiva sulla stessa lettura usa i file e non interroga CloudWatch: il log scrive
+«righe dalla cache» e le query non vengono contate. L'addestramento e la risoluzione dei token rileggono i file in
+streaming, senza tenere in memoria tutte le righe.
+
+Le voci non scadono e non vengono cancellate in automatico. Per rileggere da CloudWatch usare `--cache-refresh`
+oppure cancellare i file `drain-<allarme>-*` dalla cartella.
 
 ### Priorità di Configurazione
 
@@ -191,14 +227,18 @@ Durante l'esecuzione, lo script genera output su console e salva 3 file JSON nel
 ► Starting Go Report Error Patterns
   Analisi configurazione per allarme: "service-a-5xx"
   Intervallo ricerca allarme: 2026-11-01T00:00:00.000Z -> 2026-11-03T23:59:59.000Z
+  Query manuale
   Log Group: /aws/ecs/service-a
 
 ► Esecuzione su profilo AWS: prod-account
   Recupero transizioni di stato dell'allarme "service-a-5xx"...
   Trovate 10 transizioni verso ALARM.
-  [1/10] Esecuzione query pattern per allarme delle 2026-11-01T10:15:00.000Z (finestra: 2026-11-01T10:13:30.000Z -> 2026-11-01T10:15:30.000Z)...
-    -> Rilevati 3 pattern.
+  Motore dei pattern: drain
+  [1/10] Lettura righe per allarme delle 2026-11-01T10:15:00.000Z (finestra: 2026-11-01T10:13:30.000Z -> 2026-11-01T10:15:30.000Z)...
+    -> 430 righe (3.4 MB analizzati).
   ...
+  Pattern estratti con Drain: 3 su 4310 righe.
+  Query eseguite: 10 · byte analizzati: 34 MB
 
 ► Report Dominant Pattern - Profilo: prod-account
   Nome allarme: service-a-5xx
@@ -286,11 +326,10 @@ pnpm build:common
 pnpm --filter=go-report-error-patterns build
 ```
 
-#### I pattern nei report contengono ancora `<*>` anche con `resolveStaticTokens: true`
+#### Un segnaposto rimane nel report con `resolveStaticTokens: true`
 
-**Causa**: Il token varia genuinamente tra le occorrenze o tra i log nell'intervallo analizzato. La risoluzione è corretta: quel valore non è stabile.
-
-**Causa alternativa**: La query CloudWatch specificata in `queryAwsCloudWatch` non usa il comando `pattern`, oppure il campo `@pattern` non viene restituito correttamente.
+La risoluzione sostituisce un segnaposto solo quando il valore è confermato in tutte le occorrenze del pattern.
+Con Drain servono almeno due eventi distinti, identificati da `@ptr`. [Risoluzione dei token](STATIC_TOKEN_RESOLUTION.md)
 
 ### Debug Mode
 

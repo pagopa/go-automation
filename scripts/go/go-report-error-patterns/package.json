@@ -24,6 +24,7 @@
   "author": "Team GO - Gestione Operativa",
   "license": "ISC",
   "dependencies": {
+    "@agentix-e/drain-ts": "catalog:",
     "@go-automation/go-script": "workspace:*",
     "@pagopa/go-aws": "workspace:*",
     "@pagopa/go-common": "workspace:*"

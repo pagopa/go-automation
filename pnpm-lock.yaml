@@ -183,6 +183,9 @@ settings:
 
 catalogs:
   default:
+    '@agentix-e/drain-ts':
+      specifier: 1.1.1
+      version: 1.1.1
     '@arethetypeswrong/cli':
       specifier: 0.18.5
       version: 0.18.5
@@ -1071,6 +1074,9 @@ importers:
 
   scripts/go/go-report-error-patterns:
     dependencies:
+      '@agentix-e/drain-ts':
+        specifier: 'catalog:'
+        version: 1.1.1
       '@go-automation/go-script':
         specifier: workspace:*
         version: link:../../../packages/go-script
@@ -1305,6 +1311,10 @@ importers:
         version: 24.19.4
 
 packages:
+
+  '@agentix-e/drain-ts@1.1.1':
+    resolution: {integrity: sha512-c9oPaDwgG1dkRIUfDxT64q518iRcno5VGMwlmNu90U/qVCfJfBs6p1PMZG197wrL/ISx+l3c9S3RRH8se2746A==}
+    engines: {node: '>=22.0.0', pnpm: '>=10.0.0'}
 
   '@andrewbranch/untar.js@1.0.4':
     resolution: {integrity: sha512-pVXSwPsLuw8IGLo2Di0EaOfsk+ntVvpkk942J/sHYIkwvtKUakEcPh7HBgZ6tuimgzKSEHgCvO4XgQ05DEbwDw==}
@@ -3778,6 +3788,8 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@agentix-e/drain-ts@1.1.1': {}
 
   '@andrewbranch/untar.js@1.0.4': {}
 

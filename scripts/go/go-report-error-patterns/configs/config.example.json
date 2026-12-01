@@ -1,12 +1,17 @@
 [
   {
     "profile": "prod-account",
-    "alarmName": "service-a-5xx",
-    "logGroup": "/aws/ecs/service-a",
-    "alarmHistoryStartDate": "2026-11-01T00:00:00Z",
-    "alarmHistoryEndDate": "2026-11-03T23:59:59Z",
-    "queryAwsCloudWatch": "fields @timestamp, @message | filter @message like /ERROR/ | pattern @message",
-    "timeWindowExtraSeconds": 30
+    "alarmName": "k8s-interop-be-catalog-process-errors-prod",
+    "alarmHistoryStartDate": "2026-11-21T00:00:00Z",
+    "alarmHistoryEndDate": "2026-11-23T17:00:00Z",
+    "timeWindowExtraSeconds": 90
+  },
+  {
+    "profile": "prod-account",
+    "alarmName": "interop-selfcare-1.0-prod-apigw-5xx",
+    "alarmHistoryStartDate": "2026-11-23T17:00:00Z",
+    "alarmHistoryEndDate": "2026-11-24T17:00:59Z",
+    "queryVariables": { "apigwId": "example-api-id" }
   },
   {
     "profile": "dev-account",
@@ -14,7 +19,10 @@
     "logGroup": "/aws/ecs/service-b",
     "alarmHistoryStartDate": "2026-11-01T00:00:00Z",
     "alarmHistoryEndDate": "2026-11-03T23:59:59Z",
-    "queryAwsCloudWatch": "fields @timestamp, @message | pattern @message",
-    "timeWindowExtraSeconds": 0
+    "patternEngine": "cloudwatch",
+    "query": {
+      "lines": ["filter @message like /ERROR/"],
+      "patternField": "@message"
+    }
   }
 ]

@@ -55,7 +55,7 @@ export function printAllReports(script: GOScript, reports: GeneratedReports): vo
 /**
  * Exports a single report file to the script execution output directory using GOJSONFileExporter.
  */
-export async function exportReportFile<T>(script: GOScript, fileName: string, data: T): Promise<string> {
+async function exportReportFile<T>(script: GOScript, fileName: string, data: T): Promise<string> {
   const outputPath = script.paths.getExecutionOutputFilePath(fileName);
   const exporter = new GOJSONFileExporter({
     outputPath,
