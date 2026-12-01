@@ -25,6 +25,9 @@ import type { DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult
 /** Default maximum number of items returned by a query to prevent unbounded memory growth. */
 const DEFAULT_MAX_ITEMS = 10_000;
 
+/** Error name DynamoDB uses when a condition expression did not hold. */
+const CONDITION_FAILED = 'ConditionalCheckFailedException';
+
 /** Hard ceiling DynamoDB places on a single `BatchWriteItem` request. */
 const BATCH_WRITE_MAX_ITEMS = 25;
 
@@ -152,6 +155,60 @@ export class AWSDynamoDBService {
       }),
       ...(signal !== undefined ? [{ abortSignal: signal }] : []),
     );
+  }
+
+  /**
+   * Sets one attribute, but only while it still holds the value that was read.
+   *
+   * A compare-and-set, and the reason it exists is that a blind `SET` on a
+   * value derived from the same attribute is **not idempotent**: extending a
+   * TTL by a year means writing `read + 365d`, so running it twice writes
+   * `read + 730d` and nothing anywhere says so. Conditioning the write on the
+   * value that was read turns a double run, and a concurrent change, into a
+   * refusal that the caller can report instead of silent compounding.
+   *
+   * A failed condition comes back as `false`, not as a thrown error: it is an
+   * ordinary outcome of asking, and the item that moved is usually one row of
+   * many. Every other failure still throws.
+   *
+   * The condition also rejects an item that does not carry the attribute at
+   * all, since `#a = :expected` cannot hold when `#a` is absent.
+   *
+   * @param tableName - Table name
+   * @param key - Full item key as a plain object
+   * @param attribute - Attribute to compare and then set
+   * @param expectedValue - Value the attribute must still have
+   * @param newValue - Value to write
+   * @param signal - Optional abort signal to cancel the request
+   * @returns True when the write happened, false when the value had moved
+   */
+  async updateItemIfUnchanged(
+    tableName: string,
+    key: Record<string, unknown>,
+    attribute: string,
+    expectedValue: unknown,
+    newValue: unknown,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    try {
+      await this.client.send(
+        new UpdateItemCommand({
+          TableName: tableName,
+          Key: marshall(key),
+          UpdateExpression: 'SET #a = :updated',
+          ConditionExpression: '#a = :expected',
+          ExpressionAttributeNames: { '#a': attribute },
+          ExpressionAttributeValues: marshall({ ':updated': newValue, ':expected': expectedValue }),
+        }),
+        ...(signal !== undefined ? [{ abortSignal: signal }] : []),
+      );
+      return true;
+    } catch (error: unknown) {
+      // Decided on the error's name, never on an HTTP status: a failed
+      // condition and a denied write are both 400s from this API.
+      if (error instanceof Error && error.name === CONDITION_FAILED) return false;
+      throw error;
+    }
   }
 
   /**
