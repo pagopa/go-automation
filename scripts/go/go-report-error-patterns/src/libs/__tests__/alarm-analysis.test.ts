@@ -163,3 +163,24 @@ test('warns about an empty query result for either engine', async () => {
     assert.match(logger.warning.mock.calls[0]?.arguments[0] ?? '', /Nessuna riga.*queryVariables/);
   }
 });
+
+test('a failed occurrence query stops the analysis instead of returning partial results', async () => {
+  for (const patternEngine of ['drain', 'cloudwatch']) {
+    const [settings] = prepareAlarmConfigs({ ...config, patternEngine, resolveStaticTokens: false }, ['test-profile']);
+    assert.ok(settings);
+    let calls = 0;
+    const service = {
+      queryWithStatistics: async () => {
+        calls++;
+        if (calls === 2) throw new Error('ThrottlingException');
+        return Promise.resolve(logsResult([[{ field: 'goPatternText', value: 'server error' }]]));
+      },
+    };
+    await withTemporaryCache(async (directory) => {
+      await assert.rejects(
+        analyzeLogOccurrences(testLogger(), service, settings, occurrences, cacheIn(directory)),
+        /allarme delle 2026-11-25T13:15:15\.000Z: ThrottlingException/,
+      );
+    });
+  }
+});

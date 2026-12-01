@@ -203,7 +203,7 @@ async function analyzeWithCloudWatch(
 }
 
 async function queryOccurrences<T>(
-  logger: Pick<GOLogger, 'info' | 'warning'>,
+  logger: Pick<GOLogger, 'info'>,
   occurrences: ReadonlyArray<AlarmOccurrence>,
   action: string,
   query: OccurrenceQueryFn<T>,
@@ -219,7 +219,10 @@ async function queryOccurrences<T>(
     try {
       results.push(await query(occurrence));
     } catch (error: unknown) {
-      logger.warning(`Errore durante l'esecuzione della query per l'allarme ${timestamp}: ${getErrorMessage(error)}`);
+      // A report built on the remaining occurrences would look complete, so the whole analysis stops.
+      throw new Error(`${action} non riuscita per l'allarme delle ${timestamp}: ${getErrorMessage(error)}`, {
+        cause: error,
+      });
     }
   }
   return results;
