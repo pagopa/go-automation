@@ -8,9 +8,13 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { runExtend } from '../libs/runExtend.js';
+import { main } from '../main.js';
 import type { ShipmentTtl, TtlStatus } from '../types/index.js';
 
 import { fakeScript, makeConfig, makeRow, makeShape } from './fixtures.js';
@@ -150,5 +154,61 @@ describe('runExtend plan rendering', () => {
 
     assert.ok(logs.lines.some((line) => line.includes('AR_ADDRESS') && line.includes('→')));
     assert.ok(logs.warnings.some((line) => line.includes('2 row(s) across 1 shipment(s)')));
+  });
+});
+
+/** Il client provider finto che i test di `main` sostituiscono. */
+interface ClientProviderStub {
+  resolveAccountId: ResolveAccountIdFn;
+  dynamoDB?: unknown;
+}
+
+/** Risolve l'account del profilo. */
+type ResolveAccountIdFn = () => Promise<string>;
+
+/** Restituisce il provider del profilo. */
+type ClientProviderFn = () => ClientProviderStub;
+
+describe('main, when the operator declines the write', () => {
+  it('exits 1 and sends no UpdateItem', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-extend-main-'));
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    await fs.writeFile(path.join(directory, 'requestIds.txt'), 'REQ_1\n', 'utf8');
+
+    const commands: string[] = [];
+    const ttl = String(Math.floor(Date.now() / 1000) + 10 * 86_400);
+    const { script, questions } = fakeScript(directory, { confirm: false });
+    const config = makeConfig({ extend: true, expiresDays: 58 });
+    const clients = script.aws.clients as unknown as { getClientProvider: ClientProviderFn };
+    const base = clients.getClientProvider();
+    clients.getClientProvider = () => ({
+      ...base,
+      dynamoDB: {
+        send: async (command: { constructor: { name: string } }) => {
+          commands.push(command.constructor.name);
+          return await Promise.resolve({
+            Items: [{ requestId: { S: 'REQ_1' }, addressType: { S: 'AR_ADDRESS' }, ttl: { N: ttl } }],
+          });
+        },
+      },
+    });
+    Object.assign(script, { getConfiguration: async () => await Promise.resolve(config) });
+
+    const previous = process.exitCode;
+    try {
+      process.exitCode = undefined;
+      await main(script);
+      assert.equal(process.exitCode, 1);
+    } finally {
+      process.exitCode = previous;
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+
+    assert.equal(questions.length, 1, 'the operator was asked once');
+    assert.deepEqual(
+      commands.filter((name) => name !== 'QueryCommand'),
+      [],
+      'only the read happened',
+    );
   });
 });
