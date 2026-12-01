@@ -16,6 +16,7 @@ import {
   buildPatternResolutionQuery,
   resolvePatternTokens,
   applyPatternResolutions,
+  queryPatternsForOccurrence,
   type OccurrenceQueryResult,
 } from '../pattern-analyzer.js';
 
@@ -428,4 +429,25 @@ test('applyPatternResolutions maps patterns immutably', () => {
 
   // Ensure original array and objects are untouched
   assert.strictEqual(originalResults[0]?.patterns[0]?.pattern, 'ERROR status <*> for endpoint <*>');
+});
+
+test('queryPatternsForOccurrence reads every result page of the native pattern query', async () => {
+  const queryWithStatistics = mock.fn(async () =>
+    Promise.resolve(
+      logsResult([
+        [
+          { field: '@pattern', value: 'Error <*>' },
+          { field: '@ratio', value: '1' },
+        ],
+      ]),
+    ),
+  );
+  const result = await queryPatternsForOccurrence({ queryWithStatistics }, '/logs', 'pattern @message', mockOccurrence);
+  assert.deepEqual(queryWithStatistics.mock.calls[0]?.arguments, [
+    ['/logs'],
+    'pattern @message',
+    { start: mockOccurrence.queryStartTime, end: mockOccurrence.queryEndTime },
+    { paginateResults: true },
+  ]);
+  assert.equal(result.patterns[0]?.pattern, 'Error <*>');
 });

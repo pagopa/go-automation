@@ -352,10 +352,13 @@ export async function queryPatternsForOccurrence(
   queryString: string,
   occurrence: AlarmOccurrence,
 ): Promise<OccurrenceQueryResult> {
-  const { rows } = await logsService.queryWithStatistics([logGroup], queryString, {
-    start: occurrence.queryStartTime,
-    end: occurrence.queryEndTime,
-  });
+  // Every page, or an error: a missing page would silently drop patterns from the reports.
+  const { rows } = await logsService.queryWithStatistics(
+    [logGroup],
+    queryString,
+    { start: occurrence.queryStartTime, end: occurrence.queryEndTime },
+    { paginateResults: true },
+  );
   const patterns = rows.flatMap((row) => {
     const pattern = extractPatternFromRow(row);
     return pattern === null ? [] : [pattern];
