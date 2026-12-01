@@ -1568,17 +1568,8 @@ packages:
     resolution: {integrity: sha512-UmpOTft7EIMCJRpLy5oy8rLNXdyhTBMMOaNi5t4B/2zEiluyys3pKc1jBXDE22SXmmwMgKtJ/m2qxgD/w1iJJA==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-<<<<<<< HEAD
   '@changesets/write@1.1.0':
     resolution: {integrity: sha512-kB0RCF6bybhXpkCi9Gc9gGksYRN/txIrTt6zJwMxhlcr1lCdZvhJz7QaMVLDaLPHBn+Jnr0CPivPPHfez5kLDA==}
-=======
-  '@changesets/types@7.1.0':
-    resolution: {integrity: sha512-UmpOTft7EIMCJRpLy5oy8rLNXdyhTBMMOaNi5t4B/2zEiluyys3pKc1jBXDE22SXmmwMgKtJ/m2qxgD/w1iJJA==}
-    engines: {node: ^22.11 || ^24 || >=26}
-
-  '@changesets/write@1.0.1':
-    resolution: {integrity: sha512-q/ThtP9gcnEP6xlv7LrY26C2mHqdGBti/MmOVngt/M/oIGYkssmQGxPK9WzBNt2juVcH/vml2WQ+ra8LXYOTaA==}
->>>>>>> 105e56b7 (Update dependency @changesets/parse to v1.1.0)
     engines: {node: ^22.11 || ^24 || >=26}
 
   '@clack/core@1.6.0':
@@ -4313,15 +4304,9 @@ snapshots:
 
   '@changesets/read@1.1.0':
     dependencies:
-<<<<<<< HEAD
       '@changesets/git': 4.0.2
       '@changesets/parse': 1.1.0
       '@changesets/types': 7.1.0
-=======
-      '@changesets/git': 4.0.1
-      '@changesets/parse': 1.1.0
-      '@changesets/types': 7.0.0
->>>>>>> 105e56b7 (Update dependency @changesets/parse to v1.1.0)
 
   '@changesets/should-skip-package@1.0.1':
     dependencies:
@@ -4329,13 +4314,7 @@ snapshots:
 
   '@changesets/types@7.1.0': {}
 
-<<<<<<< HEAD
   '@changesets/write@1.1.0':
-=======
-  '@changesets/types@7.1.0': {}
-
-  '@changesets/write@1.0.1':
->>>>>>> 105e56b7 (Update dependency @changesets/parse to v1.1.0)
     dependencies:
       '@changesets/format': 0.1.3
       '@changesets/types': 7.1.0
