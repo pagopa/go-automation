@@ -9,6 +9,20 @@ const PATTERN_FIELD = /^@?(?:[A-Za-z_](?:\w|\.(?=\w))*|`[^`\r\n\0]+`)$/;
 const API_GATEWAY_TEMPLATE = 'interop-apigw';
 const INTEROP_K8S_LOG_GROUP = '/aws/eks/interop-eks-cluster-{{env}}/application';
 
+/**
+ * Describes the query of an alarm for the log and the HTML report.
+ * @param alarmQuery - Resolved query of the alarm
+ * @returns The template and its variables, or the manual query label
+ */
+export function describeAlarmQuery(alarmQuery: AlarmQuery): string {
+  const variables = Object.entries(alarmQuery.variables)
+    .filter(([name]) => name !== 'alarmName')
+    .map(([name, value]) => `${name}=${value}`)
+    .join(', ');
+  const label = alarmQuery.templateId === undefined ? 'Query manuale' : `Modello di query: ${alarmQuery.templateId}`;
+  return variables === '' ? label : `${label} (${variables})`;
+}
+
 /** Projected field name shared by the read query and its decoder. */
 export const LOG_TEXT_FIELD = 'goPatternText';
 

@@ -8,8 +8,8 @@
 import type { GOScript } from '@go-automation/go-script';
 import { analyzeAlarm } from './libs/alarm-analysis.js';
 import { loadAlarmConfigs } from './libs/alarm-config.js';
-import { exportAllReports } from './libs/report.js';
-import type { GeneratedReports } from './libs/report.js';
+import { exportAllReports, validateHtmlReportOptions } from './libs/report.js';
+import type { GeneratedReports } from './types/GeneratedReports.js';
 
 /**
  * Main script execution function
@@ -18,6 +18,7 @@ import type { GeneratedReports } from './libs/report.js';
  */
 export async function main(script: GOScript): Promise<void> {
   script.logger.section('Starting Go Report Error Patterns');
+  await validateHtmlReportOptions(script);
 
   const alarmConfigs = await loadAlarmConfigs(script);
   const reports: GeneratedReports[] = [];
@@ -25,11 +26,7 @@ export async function main(script: GOScript): Promise<void> {
     reports.push(...(await analyzeAlarm(script, item)));
   }
 
-  await exportAllReports(script, {
-    dominantReports: reports.map((report) => report.dominantReport),
-    patternCoverageReports: reports.map((report) => report.patternCoverageReport),
-    tiedCombinationsReports: reports.map((report) => report.tiedCombinationsReport),
-  });
+  await exportAllReports(script, reports);
 
   script.logger.success('Analisi dei pattern completata con successo.');
 }

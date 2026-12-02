@@ -29,7 +29,7 @@ Script per analizzare le occorrenze di attivazione di allarmi AWS CloudWatch ed 
 - **Flessibilità di profiling**: lo script cerca ogni allarme su tutti i profili passati con `--aws-profiles`; la proprietà `profile` del file di configurazione limita un allarme a uno di quei profili.
 - **Risoluzione dei token statici.** Drain verifica i valori sulle righe già scaricate. CloudWatch può eseguire query
   aggiuntive per la stessa verifica. [Risoluzione dei token](STATIC_TOKEN_RESOLUTION.md)
-- **Output dettagliato**: rendering tabellare a console ed esportazione automatica dei report in file JSON strutturati e indentati.
+- **Output dettagliato**: rendering tabellare a console, esportazione automatica dei report in file JSON strutturati e indentati e una pagina HTML che li raccoglie tutti.
 
 ## Prerequisiti
 
@@ -59,11 +59,13 @@ aws sso login --profile [nome-profilo]
 
 ### Parametri CLI
 
-| Parametro         | Alias       | Tipo     | Obbligatorio | Default | Descrizione                                                                                    |
-| ----------------- | ----------- | -------- | ------------ | ------- | ---------------------------------------------------------------------------------------------- |
-| `--config-file`   | `-f`, `-cf` | string   | Sì           | -       | Percorso del file JSON di configurazione dell'analisi.                                         |
-| `--aws-profiles`  | `-aps`      | string[] | Sì           | -       | Elenco profili AWS SSO separati da virgola. Il `profile` di un allarme deve essere tra questi. |
-| `--cache-refresh` | `-cr`       | boolean  | No           | `false` | Con Drain ignora le righe in cache, rilegge da CloudWatch e riscrive la cache.                 |
+| Parametro               | Alias       | Tipo     | Obbligatorio | Default       | Descrizione                                                                                    |
+| ----------------------- | ----------- | -------- | ------------ | ------------- | ---------------------------------------------------------------------------------------------- |
+| `--config-file`         | `-f`, `-cf` | string   | Sì           | -             | Percorso del file JSON di configurazione dell'analisi.                                         |
+| `--aws-profiles`        | `-aps`      | string[] | Sì           | -             | Elenco profili AWS SSO separati da virgola. Il `profile` di un allarme deve essere tra questi. |
+| `--cache-refresh`       | `-cr`       | boolean  | No           | `false`       | Con Drain ignora le righe in cache, rilegge da CloudWatch e riscrive la cache.                 |
+| `--report-html-enabled` | `-rhe`      | boolean  | No           | `true`        | Scrive il report HTML accanto ai JSON; `--report-html-enabled=false` lo disattiva.             |
+| `--report-html-file`    | `-rhf`      | string   | No           | `report.html` | Nome del report HTML nella cartella di output: senza cartelle, diverso dai JSON e dal log.     |
 
 ### Variabili d'Ambiente
 
@@ -216,6 +218,23 @@ Durante l'esecuzione, lo script genera output su console e salva 3 file JSON nel
   Contiene la misura di trasversalità dei pattern: per ogni pattern rilevato, indica il numero di occorrenze distinte in cui è comparso e la relativa percentuale sul totale delle occorrenze.
 - **Tied Pattern Combinations Report**: `report-tied-pattern-combinations.json`  
   Riepiloga le combinazioni di pattern che hanno condiviso il ratio (%) massimo nelle stesse occorrenze. Qualora non si siano verificati pareggi, il report include un messaggio esplicativo.
+
+### Report HTML
+
+Accanto ai JSON lo script scrive `report.html` (il nome si cambia con `--report-html-file`, la pagina si disattiva
+con `--report-html-enabled=false`). È una pagina unica, senza file esterni né JavaScript, che si apre nel browser e
+si può allegare così com'è:
+
+- in testa la data di generazione e il numero di allarmi, profili e occorrenze, poi un indice se le sezioni sono più
+  di una;
+- una sezione per ogni allarme e profilo, con l'intervallo dello storico, il motore, la query o il modello usato, il
+  log group e gli indicatori (occorrenze, con e senza pattern, in pareggio);
+- i tre report in tabelle con le percentuali anche come barre; la metodologia di ciascuno è in un riquadro
+  richiudibile;
+- i pattern interi, mai troncati, con i segnaposto `<*>`, `<UUID>` e `<HEX>` evidenziati.
+
+La pagina segue il tema chiaro o scuro del sistema e ha uno stile di stampa, utile anche per salvarla in PDF. I JSON
+non cambiano: il contesto dell'analisi compare solo nell'HTML.
 
 ### Esempio Output Console
 

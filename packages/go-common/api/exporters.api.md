@@ -152,6 +152,25 @@ export interface GOFileListExporterOptions {
 }
 ```
 
+### `GOHTMLFileExporter` (value)
+
+```ts
+export declare class GOHTMLFileExporter implements GOFileExporter<GOHTMLFragment | string> {
+    private readonly options;
+    constructor(options: GOHTMLFileExporterOptions);
+    export(document: GOHTMLFragment | string): Promise<void>;
+}
+```
+
+### `GOHTMLFileExporterOptions` (type)
+
+```ts
+export interface GOHTMLFileExporterOptions {
+    readonly outputPath: string;
+    readonly encoding?: BufferEncoding;
+}
+```
+
 ### `GOHTMLListExporter` (value)
 
 ```ts
@@ -173,7 +192,6 @@ export declare class GOHTMLListExporter<TItem extends Record<string, unknown>> e
     private buildHeaderRow;
     private buildRow;
     private shouldAllowRawHtml;
-    private escapeHtml;
 }
 ```
 

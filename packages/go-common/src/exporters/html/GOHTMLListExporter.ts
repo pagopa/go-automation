@@ -6,6 +6,7 @@ import * as fs from 'fs';
 
 import { GOEventEmitterBase } from '../../events/GOEventEmitterBase.js';
 import { toError } from '../../errors/GOErrorUtils.js';
+import { escapeHtml } from '../../utils/GOHTMLTemplate.js';
 import { valueToString } from '../../utils/GOValueToString.js';
 import type { GOListExporter } from '../GOListExporter.js';
 import type { GOListExporterEventMap } from '../GOListExporterEvents.js';
@@ -260,7 +261,7 @@ export class GOHTMLListExporter<TItem extends Record<string, unknown>>
       return '';
     }
 
-    const headers = this.columns.map((col) => `<th>${this.escapeHtml(col)}</th>`).join('');
+    const headers = this.columns.map((col) => `<th>${escapeHtml(col)}</th>`).join('');
     return `<tr>${headers}</tr>\n`;
   }
 
@@ -278,7 +279,7 @@ export class GOHTMLListExporter<TItem extends Record<string, unknown>>
         const value = item[col];
         const displayValue = valueToString(value);
         const shouldAllowRawHtml = this.shouldAllowRawHtml(col);
-        return `<td>${shouldAllowRawHtml ? displayValue : this.escapeHtml(displayValue)}</td>`;
+        return `<td>${shouldAllowRawHtml ? displayValue : escapeHtml(displayValue)}</td>`;
       })
       .join('');
 
@@ -292,19 +293,5 @@ export class GOHTMLListExporter<TItem extends Record<string, unknown>>
     if (!this.options.allowRawHtml) return false;
     if (this.options.allowRawHtml === true) return true;
     return this.options.allowRawHtml.includes(columnName);
-  }
-
-  /**
-   * Escape HTML special characters
-   */
-  private escapeHtml(text: string): string {
-    const map: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;',
-    };
-    return text.replace(/[&<>"']/g, (m) => map[m] ?? m);
   }
 }

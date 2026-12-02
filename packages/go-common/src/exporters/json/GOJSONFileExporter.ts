@@ -7,12 +7,7 @@
  * Use cases: execution traces, configuration snapshots, report summaries.
  */
 
-import { randomUUID } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import * as fs from 'node:fs/promises';
-import * as path from 'node:path';
-import { finished } from 'node:stream/promises';
-
+import { writeFileAtomically } from '../GOAtomicFileWriter.js';
 import type { GOFileExporter } from '../GOFileExporter.js';
 import type { GOJSONFileExporterOptions } from './GOJSONFileExporterOptions.js';
 import { GOJSONStreamWriter } from './GOJSONStreamWriter.js';
@@ -45,24 +40,8 @@ export class GOJSONFileExporter implements GOFileExporter<unknown> {
     const pretty = this.options.pretty ?? true;
     const indent = pretty ? (this.options.indent ?? 2) : undefined;
 
-    const dir = path.dirname(outputPath);
-    await fs.mkdir(dir, { recursive: true });
-
-    const temporaryPath = path.join(dir, `.${path.basename(outputPath)}.${randomUUID()}.tmp`);
-    const stream = createWriteStream(temporaryPath, { encoding, flags: 'wx' });
-    const written = finished(stream);
-    // Awaited below: the handler only keeps an early failure from being reported as unhandled.
-    written.catch(() => undefined);
-    try {
+    await writeFileAtomically(outputPath, encoding, async (stream) => {
       await new GOJSONStreamWriter(indent === undefined ? {} : { indent }).write(data, stream);
-      stream.end();
-      await written;
-      await fs.rename(temporaryPath, outputPath);
-    } catch (error) {
-      stream.destroy();
-      await written.catch(() => undefined);
-      await fs.rm(temporaryPath, { force: true });
-      throw error;
-    }
+    });
   }
 }

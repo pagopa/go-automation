@@ -189,9 +189,8 @@ function pushArg(
   type: GOConfigParameterType,
 ): void {
   if (type === GOConfigParameterType.BOOL) {
-    if (value === true) {
-      args.push(flag);
-    }
+    // An explicit false must reach the script: the parameter's default may be true.
+    args.push(value === true ? flag : `${flag}=false`);
   } else if (Array.isArray(value)) {
     args.push(flag, value.join(','));
   } else {

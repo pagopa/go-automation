@@ -8,6 +8,12 @@
 export declare function compileRegex(pattern: string): RegExp;
 ```
 
+### `escapeHtml` (value)
+
+```ts
+export declare function escapeHtml(text: string): string;
+```
+
 ### `formatBytes` (value)
 
 ```ts
@@ -22,6 +28,22 @@ export interface GOFormatBytesOptions {
     readonly scaledFractionDigits?: number;
     readonly autoFractionDigitsBelow?: number;
 }
+```
+
+### `GOHTMLFragment` (value)
+
+```ts
+export declare class GOHTMLFragment {
+    readonly html: string;
+    constructor(html: string);
+    toString(): string;
+}
+```
+
+### `GOHTMLValue` (type)
+
+```ts
+export type GOHTMLValue = string | number | false | undefined | GOHTMLFragment | ReadonlyArray<GOHTMLValue>;
 ```
 
 ### `GORegexCache` (value)
@@ -73,6 +95,12 @@ export declare function hasMessage(value: unknown): value is {
 
 ```ts
 export declare function hasProperty<K extends string>(obj: unknown, key: K): obj is Record<K, unknown>;
+```
+
+### `html` (value)
+
+```ts
+export declare function html(strings: TemplateStringsArray, ...values: ReadonlyArray<GOHTMLValue>): GOHTMLFragment;
 ```
 
 ### `isArray` (value)
@@ -255,6 +283,12 @@ export declare function parseFiniteNumber(value: string | undefined): number | u
 
 ```ts
 export declare function parseInteger(value: string | undefined): number | undefined;
+```
+
+### `rawHtml` (value)
+
+```ts
+export declare function rawHtml(text: string): GOHTMLFragment;
 ```
 
 ### `safeJsonStringify` (value)

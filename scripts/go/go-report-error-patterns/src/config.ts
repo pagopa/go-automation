@@ -42,4 +42,20 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     defaultValue: false,
     aliases: ['cr'],
   },
+  {
+    name: 'report.html.enabled',
+    type: GOConfigParameterType.BOOL,
+    description: 'Write the HTML report next to the JSON reports (disable with --report-html-enabled=false)',
+    required: false,
+    defaultValue: true,
+    aliases: ['rhe'],
+  },
+  {
+    name: 'report.html.file',
+    type: GOConfigParameterType.STRING,
+    description: 'File name of the HTML report in the execution output directory',
+    required: false,
+    defaultValue: 'report.html',
+    aliases: ['rhf'],
+  },
 ] as const;

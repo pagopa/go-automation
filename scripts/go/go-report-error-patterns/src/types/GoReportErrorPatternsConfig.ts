@@ -8,4 +8,6 @@ export interface GoReportErrorPatternsConfig {
   /** Path to the JSON configuration file */
   readonly configFile: string;
   readonly cacheRefresh?: boolean | undefined;
+  readonly reportHtmlEnabled: boolean;
+  readonly reportHtmlFile: string;
 }

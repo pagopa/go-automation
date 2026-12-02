@@ -24,6 +24,8 @@ export * from './json/GOJSONStreamWriterOptions.js';
 // HTML Exporter
 export * from './html/GOHTMLListExporter.js';
 export * from './html/GOHTMLListExporterOptions.js';
+export * from './html/GOHTMLFileExporter.js';
+export * from './html/GOHTMLFileExporterOptions.js';
 
 // Binary File Exporter
 export * from './binary/GOBinaryFileExporter.js';

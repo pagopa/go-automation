@@ -10,6 +10,7 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import type { GOLogger } from '@pagopa/go-common/logging';
 import { formatBytes } from '@pagopa/go-common/utils';
 import type { AlarmAnalysisConfig } from '../types/AlarmAnalysisConfig.js';
+import type { GeneratedReports } from '../types/GeneratedReports.js';
 import type { GoReportErrorPatternsConfig } from '../types/GoReportErrorPatternsConfig.js';
 import type { OccurrenceRowSource } from '../types/OccurrenceRowSource.js';
 import type { AlarmOccurrence, OccurrenceQueryResult } from '../types/PatternTypes.js';
@@ -18,8 +19,8 @@ import { buildDrainPatterns } from './drain-patterns.js';
 import { OccurrenceLogCache } from './log-cache.js';
 import { readLogsForOccurrence, warnIfTruncated } from './log-reader.js';
 import { applyPatternResolutions, queryPatternsForOccurrence, resolvePatternTokens } from './pattern-analyzer.js';
-import { composeLogReadQuery, composePatternQuery } from './query-templates.js';
-import { buildAllReports, printAllReports, type GeneratedReports } from './report.js';
+import { composeLogReadQuery, composePatternQuery, describeAlarmQuery } from './query-templates.js';
+import { buildAllReports, printAllReports } from './report.js';
 
 type OccurrenceQueryFn<TResult> = (occurrence: AlarmOccurrence) => Promise<TResult>;
 type RowCache = Pick<OccurrenceLogCache, 'find' | 'save' | 'rows'>;
@@ -34,17 +35,11 @@ export async function analyzeAlarm(
   script: GOScript,
   config: AlarmAnalysisConfig,
 ): Promise<ReadonlyArray<GeneratedReports>> {
-  const { alarmName, alarmQuery, timeRange } = config;
+  const { alarmName, alarmQuery, timeRange, patternEngine } = config;
   const { cacheRefresh } = await script.getConfiguration<GoReportErrorPatternsConfig>();
-  const variables = Object.entries(alarmQuery.variables)
-    .filter(([name]) => name !== 'alarmName')
-    .map(([name, value]) => `${name}=${value}`)
-    .join(', ');
   script.logger.info(`Analisi configurazione per allarme: "${alarmName}"`);
   script.logger.info(`Intervallo ricerca allarme: ${timeRange.start.toISOString()} -> ${timeRange.end.toISOString()}`);
-  const queryLabel =
-    alarmQuery.templateId === undefined ? 'Query manuale' : `Modello di query: ${alarmQuery.templateId}`;
-  script.logger.info(variables === '' ? queryLabel : `${queryLabel} (${variables})`);
+  script.logger.info(describeAlarmQuery(alarmQuery));
   script.logger.info(`Log Group: ${alarmQuery.logGroup}`);
 
   const reports: GeneratedReports[] = [];
@@ -68,7 +63,7 @@ export async function analyzeAlarm(
       cacheRefresh === true,
     );
     const patterns = await analyzeLogOccurrences(script.logger, logsService, config, occurrences, cache);
-    const generated = buildAllReports(profile, alarmName, patterns);
+    const generated = buildAllReports(profile, alarmName, patterns, { alarmQuery, patternEngine, timeRange });
     printAllReports(script, generated);
     reports.push(generated);
   }
