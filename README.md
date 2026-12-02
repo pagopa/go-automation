@@ -42,7 +42,7 @@ Il repository tratta script e automazioni come componenti software a tutti gli e
 
 ## Avvio rapido
 
-Servono Node.js 22, 24 o 26+ e pnpm 10.28+.
+Servono Node.js con versione `^22.22.2`, `^24.15.0` o `>=26.0.0` e pnpm 10.28+.
 
 ```bash
 git clone git@github.com:pagopa/go-automation.git
