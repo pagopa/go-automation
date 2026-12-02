@@ -32,7 +32,7 @@ export interface UnconfiguredFile {
 }
 
 /**
- * Lists the table files of one account that the map does not declare.
+ * Lists the table files of the given accounts that the map does not declare.
  *
  * @param layout - Repository layout
  * @param accounts - Account directories to look in
@@ -47,18 +47,25 @@ export async function findUnconfiguredFiles(
   const found: UnconfiguredFile[] = [];
 
   for (const account of accounts) {
-    const directory = path.join(layout.configPath, layout.env, layout.confDir, account, layout.dynamodbDir);
+    // The two places `loadRepositoryItems` reads a table from: the environment's
+    // own directory and the one shared by every environment.
+    const directories = [
+      path.join(layout.configPath, layout.env, layout.confDir, account, layout.dynamodbDir),
+      path.join(layout.configPath, layout.confDir, account, layout.dynamodbDir),
+    ];
 
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dal checkout che l'operatore ha indicato con --config-path.
-    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const directory of directories) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dal checkout che l'operatore ha indicato con --config-path.
+      const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
 
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(TABLE_FILE_EXTENSION)) continue;
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith(TABLE_FILE_EXTENSION)) continue;
 
-      const name = entry.name.slice(0, -TABLE_FILE_EXTENSION.length);
-      if (declared.includes(name)) continue;
+        const name = entry.name.slice(0, -TABLE_FILE_EXTENSION.length);
+        if (declared.includes(name)) continue;
 
-      found.push({ account, source: path.join(directory, entry.name), name });
+        found.push({ account, source: path.join(directory, entry.name), name });
+      }
     }
   }
 

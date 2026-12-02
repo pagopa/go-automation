@@ -15,6 +15,7 @@
  * reported and left alone, because every request is a put.
  */
 
+import { GOEnv } from '@go-automation/go-script';
 import type { GOScript } from '@go-automation/go-script';
 import { GOPathType } from '@pagopa/go-common/files';
 import {
@@ -44,7 +45,13 @@ import type { SendSyncAnagraficaConfig } from './types/index.js';
  * @param script - The GOScript instance for logging and prompts
  */
 export async function main(script: GOScript): Promise<void> {
-  const config = await script.getConfiguration<SendSyncAnagraficaConfig>();
+  const loaded = await script.getConfiguration<SendSyncAnagraficaConfig>();
+
+  // go-cli's global --dry-run arrives as GO_DRY_RUN, but a `dry.run: false` in
+  // a config file outranks an environment alias. A preview asked for on the
+  // command line must never be turned into real writes by a file.
+  const config: SendSyncAnagraficaConfig =
+    new GOEnv().get('GO_DRY_RUN') === 'true' ? { ...loaded, dryRun: true } : loaded;
 
   assertResourcesConfigured(config);
   assertEnvironment(config);
@@ -67,7 +74,9 @@ export async function main(script: GOScript): Promise<void> {
     ? []
     : await findUnconfiguredFiles(
         layoutOf(config),
-        [config.accountsCore, config.accountsConfinfo],
+        // Logical account names, which are the repository directory names; the
+        // `accounts.*` settings are profile-name markers and may differ.
+        ['core', 'confinfo'],
         [...declared.map((table) => table.name)],
       );
 

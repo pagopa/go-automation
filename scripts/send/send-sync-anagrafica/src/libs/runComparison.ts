@@ -7,6 +7,7 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
+import { parseAwsProfileEntries } from '@pagopa/go-aws';
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { profileForAccount } from './profileForAccount.js';
 import { compareTable } from './compareTable.js';
@@ -149,6 +150,9 @@ export async function runComparison(
     confinfo: config.accountsConfinfo,
   };
 
+  // `aws.profiles` may carry `profile:fallback` entries; GOScript registers the
+  // clients under the plain names, so routing must use those too.
+  const profiles = parseAwsProfileEntries(config.awsProfiles).profileNames;
   const outcomes: TableOutcome[] = [];
 
   for (const account of ['core', 'confinfo']) {
@@ -156,7 +160,7 @@ export async function runComparison(
     if (wanted.length === 0) continue;
 
     const marker = markers[account] ?? account;
-    const profile = profileForAccount(config.awsProfiles, marker);
+    const profile = profileForAccount(profiles, marker);
     const provider = script.aws.clients.getClientProvider(profile);
     const service = new AWSDynamoDBService(provider.dynamoDB);
 

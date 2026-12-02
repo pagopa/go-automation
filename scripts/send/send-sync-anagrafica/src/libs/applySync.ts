@@ -9,6 +9,7 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
+import { DynamoDBBatchWriteError } from '@pagopa/go-aws/dynamodb';
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { displayKey, itemKey } from './itemKey.js';
 import { splitKey } from './planSync.js';
@@ -37,18 +38,28 @@ async function applyReplace(
 ): Promise<TableSyncResult> {
   const items = plan.writes.map((write) => write.item);
 
-  const result = await service.batchWriteItemRaw(plan.table, items, {
-    onRetry: (remaining, attempt) => {
-      script.logger.warning(`${plan.table}: DynamoDB rejected ${String(remaining)} item(s), retry ${String(attempt)}`);
-    },
-  });
-
-  return {
-    table: plan.table,
-    written: result.written,
-    failed: result.unprocessed.map((item) => displayKey(itemKey(item, plan.keys))),
-    error: undefined,
+  const onRetry = (remaining: number, attempt: number): void => {
+    script.logger.warning(`${plan.table}: DynamoDB rejected ${String(remaining)} item(s), retry ${String(attempt)}`);
   };
+  const keyOf = (item: Record<string, unknown>): string => displayKey(itemKey(item, plan.keys));
+
+  try {
+    const result = await service.batchWriteItemRaw(plan.table, items, { onRetry });
+
+    return { table: plan.table, written: result.written, failed: result.unprocessed.map(keyOf), error: undefined };
+  } catch (error: unknown) {
+    if (!(error instanceof DynamoDBBatchWriteError)) throw error;
+
+    // Earlier batches are in the table and stay counted as written. What is
+    // listed as failed is every item not confirmed: rejected ones, plus the
+    // failing batch and the ones never attempted, a few of which may have landed.
+    return {
+      table: plan.table,
+      written: error.written,
+      failed: [...error.unprocessed, ...error.unconfirmed].map(keyOf),
+      error: `${error.message} (${String(error.unconfirmed.length)} item(s) unconfirmed, possibly written)`,
+    };
+  }
 }
 
 /** Writes a merge-mode table one item at a time, setting only declared attributes. */

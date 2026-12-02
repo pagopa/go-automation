@@ -9,6 +9,7 @@
  * - un item che fallisce in merge non deve portarsi dietro gli altri.
  */
 
+import { DynamoDBBatchWriteError } from '@pagopa/go-aws/dynamodb';
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -200,5 +201,27 @@ describe('applyPlan with nothing to do', () => {
     assert.deepEqual(batches, []);
     assert.deepEqual(updates, []);
     assert.equal(result.written, 0);
+  });
+});
+
+describe('applyPlan when a later batch throws', () => {
+  it('keeps the batches that landed as written and lists only the unconfirmed items as failed', async () => {
+    const service = {
+      batchWriteItemRaw: async (): Promise<never> =>
+        await Promise.reject(
+          new DynamoDBBatchWriteError(
+            'AccessDenied',
+            { written: 25, unprocessed: [], unconfirmed: [{ cxId: s('z') }] },
+            new Error('AccessDenied'),
+          ),
+        ),
+    } as unknown as AWSDynamoDBService;
+    const { script } = fakeScript();
+
+    const result = await applyPlan(script, service, plan());
+
+    assert.equal(result.written, 25);
+    assert.equal(result.failed.length, 1);
+    assert.match(result.error ?? '', /AccessDenied/);
   });
 });

@@ -80,6 +80,24 @@ function isProtected(item: Record<string, unknown>, table: AnagraficaTable): boo
 }
 
 /**
+ * Whether the live item already says what a sync of this table would write.
+ *
+ * A `replace` table is rewritten whole, so the items must be equal. A `merge`
+ * table only has the declared attributes set and keeps the rest, so extra live
+ * attributes are not drift: comparing them would flag the item again after
+ * every successful sync.
+ */
+function sameForSync(
+  table: AnagraficaTable,
+  liveItem: Record<string, unknown>,
+  repositoryItem: Record<string, unknown>,
+): boolean {
+  if (table.syncMode !== 'merge') return deepEqualWire(liveItem, repositoryItem);
+
+  return Object.entries(repositoryItem).every(([name, value]) => deepEqualWire(liveItem[name], value));
+}
+
+/**
  * Compares the live table against the items the repository declares.
  *
  * @param table - Table declaration, carrying its key schema
@@ -118,7 +136,7 @@ export function compareTable(
       (isProtected(liveItem, table) ? protectedItems : onlyLive).push(entry);
       continue;
     }
-    if (!deepEqualWire(liveItem, repositoryItem)) {
+    if (!sameForSync(table, liveItem, repositoryItem)) {
       different.push({ key: displayKey(key), live: liveItem, repository: repositoryItem });
     }
   }

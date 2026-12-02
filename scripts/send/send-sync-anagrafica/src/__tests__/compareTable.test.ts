@@ -28,6 +28,29 @@ describe('compareTable', () => {
     assert.deepEqual([...result.onlyRepository], []);
   });
 
+  it('does not call a merge table drifted for attributes only the table holds', () => {
+    // A merge sync sets the declared attributes and keeps the rest, so the
+    // extra live attribute survives it: comparing whole items would flag the
+    // same item again after every successful sync.
+    const table = makeTable({ syncMode: 'merge' });
+    const comparison = compareTable(table, [{ cxId: s('a'), extra: s('live') }], [{ cxId: s('a') }]);
+
+    assert.equal(comparison.different.length, 0);
+  });
+
+  it('still reports a merge table whose declared attribute differs', () => {
+    const table = makeTable({ syncMode: 'merge' });
+    const comparison = compareTable(table, [{ cxId: s('a'), v: s('old') }], [{ cxId: s('a'), v: s('new') }]);
+
+    assert.equal(comparison.different.length, 1);
+  });
+
+  it('keeps whole-item equality for a replace table, which a sync rewrites whole', () => {
+    const comparison = compareTable(makeTable(), [{ cxId: s('a'), extra: s('live') }], [{ cxId: s('a') }]);
+
+    assert.equal(comparison.different.length, 1);
+  });
+
   it('ignores attribute order, which the two sides really do differ in', () => {
     // The live pn-EcAnagrafica starts with sqsArn where the file starts with
     // sqsName: comparing serialised text would call every item different.
