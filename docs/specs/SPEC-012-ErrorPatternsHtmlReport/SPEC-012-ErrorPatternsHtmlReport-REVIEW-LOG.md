@@ -86,3 +86,15 @@ committente approva le correzioni e le proposte dell'autore.
   attributi tra virgolette doppie.
 - Non corretti: cartella d'esecuzione condivisa da due avvii nello stesso secondo (comportamento esistente di
   `GOPaths`, fuori ambito), palette di stampa (estetica), nome del file temporaneo oltre 255 byte (caso limite).
+
+## Seconda ispezione Codex (2 dicembre 2026)
+
+Ispezione nuova sul codice corretto: le correzioni della prima sono confermate, verdetto REVISE con 6 finding nuovi.
+
+- Corretti: la JSDoc di `html` limita la garanzia al contenuto e agli attributi tra virgolette con testo semplice
+  e nomina `srcdoc`, gestori di eventi, `style` e URL; nell'indice il profilo sta dentro il link, così due link
+  allo stesso allarme su profili diversi hanno nomi distinti.
+- Non corretti: oscurare i letterali della query manuale (la query viene dal file di configurazione dell'operatore e
+  la v02 chiede di mostrarla); `--report-html-file` senza valore e nomi con NUL (casi limite, il primo è del
+  parser di go-script per ogni stringa); campo privato in `GOHTMLFragment` (già deciso: solo JSDoc).
+- Budget di due ispezioni esaurito: le due ultime correzioni non sono state ispezionate da Codex.
