@@ -40,7 +40,7 @@ tramite la CLI `--mode` (`-m`).
 ### Parametri CLI
 
 | Parametro                     | Alias           | Tipo   | Default | Descrizione                                                                                                                                                          |
-|-------------------------------|-----------------| ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ----------------------------- | --------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--mode`                      | `-m`            | string | `all`   | Modalità di esecuzione (`all`, `check-feedback`, `get-attachments`, `retrieve-attachments`, `retrieve-glacier`, `validate-pdf`, `fetch-timelines`, `verify-pcretry`) |
 | `--aws-profiles`              | `-aps`          | string | -       | Nome dei profili AWS SSO                                                                                                                                             |
 | `--env-ame`                   | `-e`            | string | -       | Nome dell'ambiente (`dev`, `uat`, `test`, `prod`, `hotfix`)                                                                                                          |
