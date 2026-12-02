@@ -128,6 +128,7 @@ In alternativa, `pnpm go` offre un entry point centralizzato (backed by
 conoscere in anticipo il nome esatto del filtro pnpm:
 
 ```bash
+pnpm build:packages
 pnpm go
 ```
 
