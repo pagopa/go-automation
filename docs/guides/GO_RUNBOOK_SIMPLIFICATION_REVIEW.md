@@ -106,7 +106,7 @@ Inoltre `assertAwsAccounts` percorre nuovamente `collectRunbookSteps`. Il percor
 
 ### R6 — Estrarre i due casi comuni dei readmodel writer SQL — A
 
-**Evidenza:** [attribute-registry knownCases](../../packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-attribute-registry-readmodel-writer-sql-errors/knownCases.ts) e [catalog knownCases](../../packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-catalog-readmodel-writer-sql-errors/knownCases.ts): stessi pattern di errore rete e rejoin Kafka, stessa restrizione a prod, stessi dettagli e direttive di analisi. jscpd rileva blocchi di 29 e 27 righe.
+**Evidenza:** [attribute-registry knownCases](https://github.com/pagopa/go-automation/blob/80b83276/packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-attribute-registry-readmodel-writer-sql-errors/knownCases.ts) e [catalog knownCases](https://github.com/pagopa/go-automation/blob/80b83276/packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-catalog-readmodel-writer-sql-errors/knownCases.ts): stessi pattern di errore rete e rejoin Kafka, stessa restrizione a prod, stessi dettagli e direttive di analisi. jscpd rileva blocchi di 29 e 27 righe.
 
 **Proposta:** factory di questi specifici casi che riceva l'alarm e gli id/descrizioni distintivi. Continuare a usare `knownCase` come costruttore comune. Non sostituire direttamente con `interopK8sKnownCase`: quest'ultimo cerca sia nei log applicativi sia nel CID tracker, mentre questi casi cercano soltanto nello step applicativo e impongono prod.
 
