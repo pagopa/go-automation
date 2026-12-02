@@ -1,5 +1,7 @@
 # Scripts - Guida Completa
 
+[← Torna al README](../../README.md)
+
 > Tutto quello che serve sapere per sviluppare, mantenere e deployare script nel monorepo GO Automation.
 
 ## Indice
@@ -558,7 +560,7 @@ Ogni push su `main`/`develop` e ogni Pull Request esegue questi check:
 
 ### Lo stesso gate in locale: `pnpm check`
 
-Ogni controllo è un comando di [`bins/check.sh`](../bins/check.sh), che la CI e gli script di `package.json` richiamano:
+Ogni controllo è un comando di [`bins/check.sh`](../../bins/check.sh), che la CI e gli script di `package.json` richiamano:
 in locale e in CI girano gli stessi comandi.
 
 ```bash

@@ -1,5 +1,7 @@
 # Quality gate, linting e verifica dei repository GO
 
+[← Torna al README](../../README.md)
+
 Data dell'analisi: **13 novembre 2026**.
 
 Repository esaminati:

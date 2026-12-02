@@ -1,5 +1,7 @@
 # CONVENTIONS.md - go-common Usage Guide for Scripts
 
+[← Torna al README](../../README.md)
+
 > **Ogni script in `scripts/` DEVE utilizzare le funzionalità di `@pagopa/go-common` invece di reimplementarle o installare librerie di terze parti equivalenti.**
 
 Queste convenzioni sono **enforce** automaticamente da:

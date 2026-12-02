@@ -1,5 +1,7 @@
 # README Template per Script GO Automation
 
+[← Torna al README](../../README.md)
+
 > **Guida per la creazione di documentazione standardizzata**
 >
 > Questo template definisce la struttura obbligatoria per tutti i README degli script nel monorepo GO Automation.

@@ -1,5 +1,7 @@
 # Versioni e rilasci dei package pubblicati
 
+[← Torna al README](../../README.md)
+
 > Come si dichiarano le modifiche, come si fa un rilascio e cosa controlla la CI per `@pagopa/go-common`, `@pagopa/go-aws` e `@pagopa/go-runbook`.
 >
 > Data: 2026-11-16.

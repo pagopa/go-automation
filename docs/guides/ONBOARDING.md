@@ -1,5 +1,7 @@
 # Onboarding Guide
 
+[← Torna al README](../../README.md)
+
 Benvenuto nel team **GO - Gestione Operativa**!
 Questa guida ti aiuterà a configurare il tuo ambiente di sviluppo per lavorare sul monorepo `go-automation`.
 
@@ -119,6 +121,16 @@ pnpm --filter=go-report-alarms build
 pnpm --filter=go-report-alarms start -- --aws-profile sso_pn-core-dev
 ```
 
+### Entry Point Centralizzato
+
+In alternativa, `pnpm go` offre un entry point centralizzato (backed by
+`@go-automation/go-cli`) con discovery e scaffold integrati, senza dover
+conoscere in anticipo il nome esatto del filtro pnpm:
+
+```bash
+pnpm go
+```
+
 ## 5. Creare il tuo primo Script
 
 Utilizza lo strumento di scaffolding integrato:
@@ -128,6 +140,12 @@ Utilizza lo strumento di scaffolding integrato:
 ```
 
 Segui le istruzioni a video per generare la struttura del progetto. Consulta [SCRIPTS.md](./SCRIPTS.md) per la guida completa.
+
+Per una nuova Lambda:
+
+```bash
+./bins/create-lambda.sh
+```
 
 ## 6. Risorse Utili
 

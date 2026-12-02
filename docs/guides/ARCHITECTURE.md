@@ -1,21 +1,25 @@
 # Architettura del Monorepo
 
+[← Torna al README](../../README.md)
+
 > Documentazione tecnica della struttura e architettura del monorepo GO Automation.
 
 ## Indice
 
 1. [Overview](#overview)
-2. [Struttura delle Directory](#struttura-delle-directory)
-3. [Descrizione Dettagliata delle Cartelle](#descrizione-dettagliata-delle-cartelle)
-4. [Introduzione a pnpm](#introduzione-a-pnpm)
-5. [Workspace pnpm](#workspace-pnpm)
-6. [Sistema di Build](#sistema-di-build)
-7. [Dipendenze tra Package](#dipendenze-tra-package)
-8. [TypeScript Configuration](#typescript-configuration)
-9. [Convenzioni di Naming](#convenzioni-di-naming)
-10. [Struttura Standard degli Script](#struttura-standard-degli-script)
-11. [Directory Data Centralizzata](#directory-data-centralizzata)
-12. [Deployment Modes](#deployment-modes)
+2. [Principi Architetturali](#principi-architetturali)
+3. [Struttura delle Directory](#struttura-delle-directory)
+4. [Descrizione Dettagliata delle Cartelle](#descrizione-dettagliata-delle-cartelle)
+5. [Introduzione a pnpm](#introduzione-a-pnpm)
+6. [Workspace pnpm](#workspace-pnpm)
+7. [Sistema di Build](#sistema-di-build)
+8. [Dipendenze tra Package](#dipendenze-tra-package)
+9. [Gestione Dipendenze](#gestione-dipendenze)
+10. [TypeScript Configuration](#typescript-configuration)
+11. [Convenzioni di Naming](#convenzioni-di-naming)
+12. [Struttura Standard degli Script](#struttura-standard-degli-script)
+13. [Directory Data Centralizzata](#directory-data-centralizzata)
+14. [Deployment Modes](#deployment-modes)
 
 ---
 
@@ -46,6 +50,48 @@ GO Automation è un **monorepo TypeScript** gestito con **pnpm workspaces**. Ogg
 - **Scaffold standard più rigoroso**: i tipi di configurazione vivono in `src/types/`, `config.ts` contiene solo metadata e parameters, `main.ts` deve restare focalizzato sulla sola `main()`
 - **Quality pipeline più forte**: CI riutilizzabile, validazione scaffold, soglie di coverage e workflow separato di security audit
 - **`go-common` ampliata**: nuovi moduli JSON import/export, messaging con adapter Slack, helper ECS/S3 e miglioramenti a `GOPaths` per ambienti AWS-managed
+
+---
+
+## Principi Architetturali
+
+GO Automation costituisce il nucleo operativo del GO SDK ed è implementato come monorepo TypeScript. Il sistema adotta un approccio ingegneristico alle attività di Quality Assurance e Gestione Operativa, trattando gli script e le automazioni come componenti software a tutti gli effetti: soggetti a processi formali di analisi, progettazione, sviluppo e manutenzione.
+
+L'architettura del sistema si fonda su tre principi cardine che ne garantiscono affidabilità, manutenibilità e scalabilità nel tempo.
+
+### Code Quality
+
+Il controllo qualitativo del codice rappresenta il primo requisito architetturale. L'intera codebase opera in **TypeScript strict mode**, abilitando la rilevazione statica di errori, inconsistenze tipologiche e casi limite non gestiti in fase di compilazione anziché a runtime.
+
+Il sistema di type-checking e integrato da strumenti di **analisi statica (ESLint)** configurati secondo standard rigorosi, che impongono uniformità stilistica e prevengono pattern problematici. Questo approccio consente di:
+
+- Anticipare l'identificazione di difetti a _compile-time_
+- Ridurre il rischio operativo in ambiente di produzione
+- Concentrare l'effort di sviluppo sulla logica di business
+
+### Common Core
+
+La libreria `@pagopa/go-common` implementa il livello di astrazione condiviso dell'SDK. Questo componente centralizza le funzionalità trasversali, fornendo un'interfaccia unificata per:
+
+| Funzionalità     | Descrizione                                                |
+| ---------------- | ---------------------------------------------------------- |
+| Inizializzazione | Bootstrap e configurazione degli script                    |
+| Validazione      | Parsing e verifica di parametri CLI e variabili d'ambiente |
+| Logging          | Sistema di logging strutturato con livelli di severità     |
+| Error Handling   | Gestione standardizzata delle eccezioni                    |
+| Output           | Formattazione consistente dei risultati                    |
+
+L'adozione di un core condiviso garantisce che gli script rimangano snelli e focalizzati, delegando le responsabilità infrastrutturali a componenti già validati. Ogni ottimizzazione al core si propaga automaticamente a tutti i moduli dipendenti.
+
+### Clean Structure
+
+L'organizzazione del repository segue una struttura modulare domain-driven, con separazione netta tra componenti core e script eseguibili. I principi organizzativi includono:
+
+- **Namespace gerarchico**: script raggruppati per dominio (`aws/`, `go/`, `send/`, `interop/`)
+- **Convenzioni di naming uniformi**: coerenza tra package, file e identificatori
+- **Configurazioni standardizzate**: template condivisi per `tsconfig.json` e `package.json`
+
+Questa struttura riduce la complessità cognitiva, accelera l'onboarding di nuovi sviluppatori e minimizza il rischio di errori derivanti da ambiguità architetturali. Il sistema e progettato per scalare in modo ordinato, mantenendo governabilità anche al crescere della codebase.
 
 ---
 
@@ -732,6 +778,16 @@ La build non è più solo compilazione: il monorepo usa una pipeline centralizza
 | `yaml`                   | Parsing config YAML, mediato da `go-common`           |
 | `csv-parse`              | Import CSV, mediato dagli importer/exporter condivisi |
 | `eslint-plugin-security` | Hardening statico via regole di sicurezza             |
+
+---
+
+## Gestione Dipendenze
+
+Le dipendenze condivise del monorepo sono centralizzate nel catalogo di `pnpm-workspace.yaml`. I `package.json` dei package workspace usano `catalog:` per evitare versioni duplicate e drift tra script, funzioni e librerie.
+
+- `catalogMode: strict` impedisce di aggiungere versioni fuori catalogo con `pnpm add`.
+- `Renovate` gestisce gli aggiornamenti `npm/pnpm` del monorepo, inclusi i cataloghi pnpm.
+- `Renovate` aggiorna anche le `github-actions`, con le PR raggruppate e gli SHA fissati; non c'è più Dependabot.
 
 ---
 

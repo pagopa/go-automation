@@ -1,5 +1,7 @@
 # Account AWS logici: perché, come sono fatti, come funzionano
 
+[← Torna al README](../../README.md)
+
 > Questo documento spiega come i runbook leggono **più account AWS** senza scrivere nel codice gli identificativi degli account o i nomi dei profili. Chi scrive runbook trova i dettagli tecnici in [RUNBOOKENGINE.md §7.1](RUNBOOKENGINE.md#71-account-ambienti-e-permessi).
 >
 > Tutti gli identificativi di account in questo documento sono **finti**.

@@ -1,5 +1,7 @@
 # go-runbook: analisi di semplificazione dopo la riorganizzazione
 
+[← Torna al README](../../README.md)
+
 Data: 15 novembre 2026. Revisione analizzata: `80b83276`. Package: `@pagopa/go-runbook`, versione `0.0.0`.
 
 ## Valutazione complessiva
@@ -58,7 +60,7 @@ Priorità A: prima tranche di riduzioni. Priorità B: interventi utili con maggi
 
 ### R1 — Condividere il contesto dell'allarme nei builder di output — A
 
-**Evidenza:** [API Gateway](../packages/go-runbook/src/toolkits/common/families/apigw/output/buildApiGwOutputContext.ts), [Lambda](../packages/go-runbook/src/toolkits/common/families/lambda/output/buildLambdaOutputContext.ts), [service](../packages/go-runbook/src/toolkits/common/families/service/output/buildServiceOutputContext.ts), [output dichiarato](../packages/go-runbook/src/toolkits/common/output/buildDeclaredOutputContext.ts).
+**Evidenza:** [API Gateway](../../packages/go-runbook/src/toolkits/common/families/apigw/output/buildApiGwOutputContext.ts), [Lambda](../../packages/go-runbook/src/toolkits/common/families/lambda/output/buildLambdaOutputContext.ts), [service](../../packages/go-runbook/src/toolkits/common/families/service/output/buildServiceOutputContext.ts), [output dichiarato](../../packages/go-runbook/src/toolkits/common/output/buildDeclaredOutputContext.ts).
 
 Il blocco `alarm` ripete lettura e normalizzazione di nome, timestamp iniziale/finale e finestra temporale. Anche i primi campi leggibili del risultato sono ripetuti. jscpd segnala la ripetizione su più builder.
 
@@ -78,7 +80,7 @@ Negli stessi builder di R1 ricorrono il controllo della presenza dei log, `type:
 
 ### R3 — Unificare il messaggio di query fallita — A
 
-**Evidenza:** `queryFailed` di [ApiGwReporter](../packages/go-runbook/src/toolkits/common/families/apigw/reporting/ApiGwReporter.ts) e [LambdaReporter](../packages/go-runbook/src/toolkits/common/families/lambda/reporting/LambdaReporter.ts). jscpd individua un blocco di 21 righe.
+**Evidenza:** `queryFailed` di [ApiGwReporter](../../packages/go-runbook/src/toolkits/common/families/apigw/reporting/ApiGwReporter.ts) e [LambdaReporter](../../packages/go-runbook/src/toolkits/common/families/lambda/reporting/LambdaReporter.ts). jscpd individua un blocco di 21 righe.
 
 **Proposta:** condividere la costruzione del `TreeNode` relativo alla query fallita. Mantenere i metodi dei reporter come deleghe, preservando la superficie pubblica. Non serve una superclass dei reporter.
 
@@ -86,7 +88,7 @@ Negli stessi builder di R1 ricorrono il controllo della presenza dei log, `type:
 
 ### R4 — Accorpare il matching del primo elemento nelle condizioni — A
 
-**Evidenza:** [ConditionEvaluator](../packages/go-runbook/src/engine/core/ConditionEvaluator.ts), in particolare `evaluateCompare`, `evaluatePattern` e il ramo `contains.value`. Compare e pattern condividono ciclo, salto di null/undefined e dettaglio della prima corrispondenza; jscpd rileva 22 righe duplicate.
+**Evidenza:** [ConditionEvaluator](../../packages/go-runbook/src/engine/core/ConditionEvaluator.ts), in particolare `evaluateCompare`, `evaluatePattern` e il ramo `contains.value`. Compare e pattern condividono ciclo, salto di null/undefined e dettaglio della prima corrispondenza; jscpd rileva 22 righe duplicate.
 
 **Proposta:** helper privato che scorra l'array con un predicato, senza costruire array intermedi, e costruisca il dettaglio compatto solo quando richiesto. Conservare fuori dall'helper il comportamento scalare e la compilazione della regex.
 
@@ -94,7 +96,7 @@ Negli stessi builder di R1 ricorrono il controllo della presenza dei log, `type:
 
 ### R5 — Eliminare il doppio controllo delle capability — A/B
 
-**Evidenza:** [OperationalRunbookEngine.execute](../packages/go-runbook/src/toolkits/common/engine/OperationalRunbookEngine.ts) chiama `assertRequiredServices`, poi `assertAwsAccounts`, poi [RunbookEngine.execute](../packages/go-runbook/src/engine/core/RunbookEngine.ts), che richiama `assertRequiredServices` con le medesime capability.
+**Evidenza:** [OperationalRunbookEngine.execute](../../packages/go-runbook/src/toolkits/common/engine/OperationalRunbookEngine.ts) chiama `assertRequiredServices`, poi `assertAwsAccounts`, poi [RunbookEngine.execute](../../packages/go-runbook/src/engine/core/RunbookEngine.ts), che richiama `assertRequiredServices` con le medesime capability.
 
 Inoltre `assertAwsAccounts` percorre nuovamente `collectRunbookSteps`. Il percorso operativo comporta quindi tre raccolte degli step per questi controlli.
 
@@ -104,7 +106,7 @@ Inoltre `assertAwsAccounts` percorre nuovamente `collectRunbookSteps`. Il percor
 
 ### R6 — Estrarre i due casi comuni dei readmodel writer SQL — A
 
-**Evidenza:** [attribute-registry knownCases](../packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-attribute-registry-readmodel-writer-sql-errors/knownCases.ts) e [catalog knownCases](../packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-catalog-readmodel-writer-sql-errors/knownCases.ts): stessi pattern di errore rete e rejoin Kafka, stessa restrizione a prod, stessi dettagli e direttive di analisi. jscpd rileva blocchi di 29 e 27 righe.
+**Evidenza:** [attribute-registry knownCases](../../packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-attribute-registry-readmodel-writer-sql-errors/knownCases.ts) e [catalog knownCases](../../packages/go-runbook/src/inventory/interop/k8s/k8s-interop-be-catalog-readmodel-writer-sql-errors/knownCases.ts): stessi pattern di errore rete e rejoin Kafka, stessa restrizione a prod, stessi dettagli e direttive di analisi. jscpd rileva blocchi di 29 e 27 righe.
 
 **Proposta:** factory di questi specifici casi che riceva l'alarm e gli id/descrizioni distintivi. Continuare a usare `knownCase` come costruttore comune. Non sostituire direttamente con `interopK8sKnownCase`: quest'ultimo cerca sia nei log applicativi sia nel CID tracker, mentre questi casi cercano soltanto nello step applicativo e impongono prod.
 
@@ -112,7 +114,7 @@ Inoltre `assertAwsAccounts` percorre nuovamente `collectRunbookSteps`. Il percor
 
 ### R7 — Rimuovere il boilerplate ripetuto nei casi SelfcarePA — A
 
-**Evidenza:** [knownCases SelfcarePA](../packages/go-runbook/src/inventory/send/downstream/pn-external-registries-SelfcarePA-downstream-detection-Alarm/knownCases.ts), tre casi con medesimi dettagli, livello, downstream e stato di analisi. Le differenze utili sono id, descrizione, priorità, pattern e risoluzione.
+**Evidenza:** [knownCases SelfcarePA](../../packages/go-runbook/src/inventory/send/downstream/pn-external-registries-SelfcarePA-downstream-detection-Alarm/knownCases.ts), tre casi con medesimi dettagli, livello, downstream e stato di analisi. Le differenze utili sono id, descrizione, priorità, pattern e risoluzione.
 
 **Proposta:** una factory privata nel file o costanti locali per le righe dei dettagli e i default. Conservare l'attesa del trace lookup (`exists` sul conteggio), anche se il nome suggerisce che basterebbe il solo match sull'errore.
 
@@ -120,7 +122,7 @@ Inoltre `assertAwsAccounts` percorre nuovamente `collectRunbookSteps`. Il percor
 
 ### R8 — Riutilizzare `knownCase` nell'helper INTEROP esistente — B
 
-**Evidenza:** [interopK8sKnownCase](../packages/go-runbook/src/toolkits/interop/families/k8s/knownCases/interopK8sKnownCase.ts) assembla manualmente `KnownCase`, l'azione log e l'annotazione della risoluzione, responsabilità già raccolte in [knownCase](../packages/go-runbook/src/toolkits/common/analysis/knownCase.ts).
+**Evidenza:** [interopK8sKnownCase](../../packages/go-runbook/src/toolkits/interop/families/k8s/knownCases/interopK8sKnownCase.ts) assembla manualmente `KnownCase`, l'azione log e l'annotazione della risoluzione, responsabilità già raccolte in [knownCase](../../packages/go-runbook/src/toolkits/common/analysis/knownCase.ts).
 
 **Proposta:** costruire l'attuale condizione specifica INTEROP e delegare il resto a `knownCase`. È una riduzione di implementazione, non la sostituzione delle condizioni di tutti i runbook con la stessa condizione.
 
@@ -144,7 +146,7 @@ La pubblicazione su GitHub Packages significa che la ricerca nel monorepo non pr
 
 ### R10 — Unificare i resolver di riferimento del controllo switch — B
 
-**Evidenza:** [SwitchBranchStep](../packages/go-runbook/src/engine/steps/control/SwitchBranchStep.ts) mantiene un proprio `resolveRef`, mentre il motore dispone già del [resolver comune](../packages/go-runbook/src/engine/context/resolveRef.ts).
+**Evidenza:** [SwitchBranchStep](../../packages/go-runbook/src/engine/steps/control/SwitchBranchStep.ts) mantiene un proprio `resolveRef`, mentre il motore dispone già del [resolver comune](../../packages/go-runbook/src/engine/context/resolveRef.ts).
 
 **Proposta:** riusare la risoluzione condivisa con un controllo esplicito dei prefissi supportati se si vuole mantenere l'attuale contratto. Il metodo privato attuale risolve soltanto `vars.*` e `params.*`; quello comune risolve anche gli output degli step. Una sostituzione senza filtro amplierebbe il comportamento.
 
@@ -152,7 +154,7 @@ La pubblicazione su GitHub Packages significa che la ricerca nel monorepo non pr
 
 ### R11 — Evitare di copiare `stepResults` quando non cambia — B/C
 
-**Evidenza:** [updateContextWithStepResult](../packages/go-runbook/src/engine/context/RunbookContextHelper.ts) crea sempre `new Map(context.stepResults)`, anche se `result.output` è `undefined` e nessuna voce viene aggiunta. Per `vars` il codice evita già la copia quando non ci sono variabili.
+**Evidenza:** [updateContextWithStepResult](../../packages/go-runbook/src/engine/context/RunbookContextHelper.ts) crea sempre `new Map(context.stepResults)`, anche se `result.output` è `undefined` e nessuna voce viene aggiunta. Per `vars` il codice evita già la copia quando non ci sono variabili.
 
 **Proposta:** applicare lo stesso criterio alla mappa degli output. Preservare l'immutabilità quando un output viene scritto; non mutare la mappa del contesto precedente.
 
@@ -160,7 +162,7 @@ La pubblicazione su GitHub Packages significa che la ricerca nel monorepo non pr
 
 ### R12 — Riutilizzare il motore tra occorrenze quando il logger è lo stesso — C
 
-**Evidenza:** [executeRunbookForOccurrence](../packages/go-runbook/src/runtime/execution/executeRunbookForOccurrence.ts) crea ogni volta `OperationalRunbookEngine`, che ricrea `RunbookEngine`, `ActionExecutor` e `GORegexCache`. Il commento descrive un riuso del motore non presente nell'implementazione.
+**Evidenza:** [executeRunbookForOccurrence](../../packages/go-runbook/src/runtime/execution/executeRunbookForOccurrence.ts) crea ogni volta `OperationalRunbookEngine`, che ricrea `RunbookEngine`, `ActionExecutor` e `GORegexCache`. Il commento descrive un riuso del motore non presente nell'implementazione.
 
 **Proposta:** consentire alla composition root di possedere il motore per un insieme di occorrenze con lo stesso logger. Conservare contesto, trace, servizi e active operations per esecuzione. Non introdurre una cache globale indicizzata da logger o account.
 
@@ -168,7 +170,7 @@ La pubblicazione su GitHub Packages significa che la ricerca nel monorepo non pr
 
 ### R13 — Ridurre il costo del campione dei log senza complicarlo — C
 
-**Evidenza:** [extractRecentLogLines](../packages/go-runbook/src/toolkits/common/parsing/aws/cloudwatch-logs/resultRows.ts) converte tutte le righe, ordina tutto e conserva gli ultimi K elementi. `Date.parse` viene richiamato nel comparatore. I builder usano normalmente K=5.
+**Evidenza:** [extractRecentLogLines](../../packages/go-runbook/src/toolkits/common/parsing/aws/cloudwatch-logs/resultRows.ts) converte tutte le righe, ordina tutto e conserva gli ultimi K elementi. `Date.parse` viene richiamato nel comparatore. I builder usano normalmente K=5.
 
 **Primo intervento:** calcolare una volta il timestamp numerico per riga, mantenendo la semantica dell'ordinamento stabile e il valore zero per timestamp non validi. **Intervento successivo solo con benchmark:** selezione top-K con memoria O(K), invece dell'ordinamento O(N log N).
 
@@ -176,7 +178,7 @@ La seconda soluzione può aumentare il codice e non è automaticamente preferibi
 
 ### R14 — Migrare le viste di compatibilità del registry, poi rimuoverle — B, intervento trasversale
 
-**Evidenza:** [runbookRegistry](../packages/go-runbook/src/inventory/registry/runbookRegistry.ts) mantiene sia `RUNBOOK_CATALOG` sia `RUNBOOK_REGISTRY`. La seconda mappa è ancora utilizzata da `go-analyze-alarm`, `go-rta-check`, `go-watchtower-runbook` e dalle baseline.
+**Evidenza:** [runbookRegistry](../../packages/go-runbook/src/inventory/registry/runbookRegistry.ts) mantiene sia `RUNBOOK_CATALOG` sia `RUNBOOK_REGISTRY`. La seconda mappa è ancora utilizzata da `go-analyze-alarm`, `go-rta-check`, `go-watchtower-runbook` e dalle baseline.
 
 **Proposta:** migrare prima lookup, controllo di presenza ed elenco degli allarmi ai metodi del catalogo, aggiungendo soltanto i metodi mancanti. Poi valutare deprecazione della mappa e del wrapper `validateCloudRunbookRegistry`.
 
@@ -184,7 +186,7 @@ La seconda soluzione può aumentare il codice e non è automaticamente preferibi
 
 ### R15 — Ridurre i costruttori ripetitivi solo se si conserva la serializzazione — B/C
 
-**Evidenza:** step come [QueryApiGwExecutionLogsStep](../packages/go-runbook/src/toolkits/common/families/apigw/steps/QueryApiGwExecutionLogsStep.ts) dichiarano numerosi campi privati e li assegnano uno per uno dal config. È boilerplate riducibile con un config normalizzato conservato nella classe.
+**Evidenza:** step come [QueryApiGwExecutionLogsStep](../../packages/go-runbook/src/toolkits/common/families/apigw/steps/QueryApiGwExecutionLogsStep.ts) dichiarano numerosi campi privati e li assegnano uno per uno dal config. È boilerplate riducibile con un config normalizzato conservato nella classe.
 
 **Valutazione:** candidato reale ma non prioritario. Passare da campi piatti a `this.config` cambia l'oggetto serializzato, i digest e le fingerprint. Anche mantenere il riferimento al config invece di copiarne i valori può cambiare il comportamento se il chiamante lo modifica dopo il costruttore.
 
@@ -192,7 +194,7 @@ Applicarlo soltanto dove si può conservare una rappresentazione stabile o dove 
 
 ### R16 — Aggiornare commenti e documentazione rimasti alla fase precedente — A
 
-**Evidenza:** il [README](../packages/go-runbook/README.md) indica ancora `src/catalog/runbooks/`; [engine/index.ts](../packages/go-runbook/src/engine/index.ts) descrive una fase F1 non più attuale e sostiene che il barrel non è ancora raggiungibile dagli entrypoint; il commento della shared instance di `ConditionEvaluator` la chiama frozen, mentre non viene congelata.
+**Evidenza:** il [README](../../packages/go-runbook/README.md) indica ancora `src/catalog/runbooks/`; [engine/index.ts](../../packages/go-runbook/src/engine/index.ts) descrive una fase F1 non più attuale e sostiene che il barrel non è ancora raggiungibile dagli entrypoint; il commento della shared instance di `ConditionEvaluator` la chiama frozen, mentre non viene congelata.
 
 **Proposta:** descrivere la struttura finale, rimuovere la narrazione delle fasi dai commenti operativi e correggere l'indicazione sul motore riusato in R12. Non serve aggiungere `Object.freeze` solo per rendere vero un commento.
 
@@ -204,13 +206,13 @@ Questi riscontri sono stati riprodotti con chiamate locali ai componenti reali. 
 
 ### C1 — L'azione update può mascherare il fallimento dello step
 
-In [ActionExecutor](../packages/go-runbook/src/engine/actions/ActionExecutor.ts), il ramo `update` attende `action.step.execute(context)` ma ne ignora il risultato. Uno step che restituisce `{ success: false, error: 'write failed' }` senza lanciare un'eccezione produce un `ActionExecutionResult.status === 'success'`. La riproduzione restituisce proprio `success`.
+In [ActionExecutor](../../packages/go-runbook/src/engine/actions/ActionExecutor.ts), il ramo `update` attende `action.step.execute(context)` ma ne ignora il risultato. Uno step che restituisce `{ success: false, error: 'write failed' }` senza lanciare un'eccezione produce un `ActionExecutionResult.status === 'success'`. La riproduzione restituisce proprio `success`.
 
 Inoltre il motore registra l'esito dell'azione nella trace ma non trasforma automaticamente un'azione fallita in `RunbookExecutionResult.status === 'failed'`. Definire separatamente la semantica del fallimento dell'azione, soprattutto per le procedure mutative; non cambiare lo stato del runbook incidentalmente durante R4/R5.
 
 ### C2 — La sub-pipeline gestisce soltanto la direttiva stop
 
-[executeSubPipeline](../packages/go-runbook/src/engine/steps/control/executeSubPipeline.ts) si ferma su errore o `next: 'stop'`, ma non gestisce `resolve` e `goTo`. La riproduzione con uno step che ritorna `next: 'resolve'` conferma che lo step successivo viene eseguito.
+[executeSubPipeline](../../packages/go-runbook/src/engine/steps/control/executeSubPipeline.ts) si ferma su errore o `next: 'stop'`, ma non gestisce `resolve` e `goTo`. La riproduzione con uno step che ritorna `next: 'resolve'` conferma che lo step successivo viene eseguito.
 
 Il tipo `StepResult` permette queste direttive anche negli step annidati. Occorre decidere se vietarle esplicitamente in questo contesto oppure implementarne una semantica documentata. Condividere a forza il loop con il motore principale, prima di questa decisione, rischia di alterare isolamento degli output, trace e gestione dei salti.
 
