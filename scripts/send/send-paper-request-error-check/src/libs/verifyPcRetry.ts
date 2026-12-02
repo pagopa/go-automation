@@ -109,6 +109,7 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
           logger.text(
             `⚠️ ${testRequestId}: stato "${statusRequest}" (pulizia) e raggiunto limite PCRETRY 3 → interrompo.`,
           );
+          errorsCount++;
           break;
         }
 
