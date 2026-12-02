@@ -13,6 +13,7 @@ import {
 import type { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 
 import { AWSDynamoDBService } from '../AWSDynamoDBService.js';
+import { DynamoDBBatchWriteError } from '../models/DynamoDBBatchWriteResult.js';
 
 type DynamoDBCommand =
   | QueryCommand
@@ -209,6 +210,53 @@ describe('AWSDynamoDBService.updateItemRaw', () => {
 });
 
 describe('AWSDynamoDBService.batchWriteItemRaw', () => {
+  it('rejects a batch size or retry budget that would never terminate, before sending', async () => {
+    const fakeClient: FakeDynamoDBClient = {
+      commands: [],
+      async send(command) {
+        this.commands.push(command);
+        await Promise.resolve();
+        return {};
+      },
+    };
+    const service = new AWSDynamoDBService(asDynamoDBClient(fakeClient));
+
+    for (const batchSize of [0, -1, 1.5, Number.NaN]) {
+      await assert.rejects(service.batchWriteItemRaw('t', [wire('a')], { batchSize }), /batchSize/);
+    }
+    for (const maxRetries of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await assert.rejects(service.batchWriteItemRaw('t', [wire('a')], { maxRetries }), /maxRetries/);
+    }
+    assert.equal(fakeClient.commands.length, 0);
+  });
+
+  it('reports what earlier batches wrote when a later request throws', async () => {
+    let calls = 0;
+    const fakeClient: FakeDynamoDBClient = {
+      commands: [],
+      async send(command) {
+        this.commands.push(command);
+        await Promise.resolve();
+        calls += 1;
+        if (calls === 2) throw new Error('AccessDenied');
+        return {};
+      },
+    };
+
+    const items = Array.from({ length: 26 }, (_, index) => wire(String(index)));
+    await assert.rejects(
+      new AWSDynamoDBService(asDynamoDBClient(fakeClient)).batchWriteItemRaw('t', items),
+      (error: unknown) => {
+        assert.ok(error instanceof DynamoDBBatchWriteError);
+        assert.equal(error.written, 25);
+        assert.equal(error.unconfirmed.length, 1);
+        assert.deepEqual([...error.unprocessed], []);
+        assert.match(error.message, /AccessDenied/);
+        return true;
+      },
+    );
+  });
+
   it('splits the items into requests of at most 25', async () => {
     const fakeClient: FakeDynamoDBClient = {
       commands: [],

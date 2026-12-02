@@ -17,6 +17,7 @@ import type { AttributeValue, BatchWriteItemCommandOutput, WriteRequest } from '
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { GOBackoff, GODefaultSleeper } from '@pagopa/go-common/polling';
 
+import { DynamoDBBatchWriteError } from './models/DynamoDBBatchWriteResult.js';
 import type { DynamoDBBatchWriteOptions, DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult.js';
 
 /** Default maximum number of items returned by a query to prevent unbounded memory growth. */
@@ -283,14 +284,26 @@ export class AWSDynamoDBService {
    * @param items - Items to write, each already in wire form
    * @param options - Batch size, retry budget, progress handler and abort signal
    * @returns How many items were written, and which were not
+   * @throws Error when `batchSize` is not a positive integer or `maxRetries` not a non-negative integer
+   * @throws DynamoDBBatchWriteError when a request throws after earlier batches were written
    */
   async batchWriteItemRaw(
     tableName: string,
     items: ReadonlyArray<Record<string, unknown>>,
     options: DynamoDBBatchWriteOptions = {},
   ): Promise<DynamoDBBatchWriteResult> {
-    const batchSize = Math.min(options.batchSize ?? BATCH_WRITE_MAX_ITEMS, BATCH_WRITE_MAX_ITEMS);
+    const requestedBatchSize = options.batchSize ?? BATCH_WRITE_MAX_ITEMS;
     const maxRetries = options.maxRetries ?? BATCH_WRITE_MAX_RETRIES;
+
+    // Checked before anything is sent: a size of 0 never advances the loop
+    // below, and a retry budget of NaN or Infinity is never exhausted.
+    if (!Number.isInteger(requestedBatchSize) || requestedBatchSize < 1) {
+      throw new Error(`batchSize must be a positive integer, got ${String(requestedBatchSize)}`);
+    }
+    if (!Number.isInteger(maxRetries) || maxRetries < 0) {
+      throw new Error(`maxRetries must be a non-negative integer, got ${String(maxRetries)}`);
+    }
+    const batchSize = Math.min(requestedBatchSize, BATCH_WRITE_MAX_ITEMS);
     const sendOptions = options.signal !== undefined ? { abortSignal: options.signal } : undefined;
 
     // `BatchWriteItem` reports rejection in the response body, not by throwing,
@@ -302,45 +315,62 @@ export class AWSDynamoDBService {
     let written = 0;
     const unprocessed: Record<string, unknown>[] = [];
 
-    for (let start = 0; start < items.length; start += batchSize) {
-      let pending: ReadonlyArray<Record<string, unknown>> = items.slice(start, start + batchSize);
-      let attempt = 0;
-      let previousDelayMs: number | undefined;
+    let start = 0;
+    try {
+      for (; start < items.length; start += batchSize) {
+        let pending: ReadonlyArray<Record<string, unknown>> = items.slice(start, start + batchSize);
+        let attempt = 0;
+        let previousDelayMs: number | undefined;
+        // Folded into `written` only once the batch settles, so a failure
+        // mid-batch leaves that batch wholly in `unconfirmed`, not in both.
+        let batchWritten = 0;
 
-      while (pending.length > 0) {
-        const response: BatchWriteItemCommandOutput = await this.client.send(
-          new BatchWriteItemCommand({
-            RequestItems: {
-              [tableName]: pending.map((item) => ({ PutRequest: { Item: item as Record<string, AttributeValue> } })),
-            },
-          }),
-          sendOptions,
-        );
+        while (pending.length > 0) {
+          const response: BatchWriteItemCommandOutput = await this.client.send(
+            new BatchWriteItemCommand({
+              RequestItems: {
+                [tableName]: pending.map((item) => ({ PutRequest: { Item: item as Record<string, AttributeValue> } })),
+              },
+            }),
+            sendOptions,
+          );
 
-        const rejected = rejectedItems(response, tableName);
-        written += pending.length - rejected.length;
+          const rejected = rejectedItems(response, tableName);
+          batchWritten += pending.length - rejected.length;
 
-        if (rejected.length === 0) break;
+          if (rejected.length === 0) break;
 
-        if (attempt >= maxRetries) {
-          unprocessed.push(...rejected);
-          break;
+          if (attempt >= maxRetries) {
+            unprocessed.push(...rejected);
+            break;
+          }
+
+          options.onRetry?.(rejected.length, attempt + 1);
+
+          // Full jitter can return 0 ms, which would re-send the rejected part
+          // immediately and deepen the throttling that caused it.
+          const delayMs = Math.max(
+            BATCH_WRITE_RETRY_BASE_MS,
+            backoff({ attempt, ...(previousDelayMs !== undefined ? { previousDelayMs } : {}) }),
+          );
+          await sleeper.sleep(delayMs, options.signal);
+
+          previousDelayMs = delayMs;
+          pending = rejected;
+          attempt += 1;
         }
 
-        options.onRetry?.(rejected.length, attempt + 1);
-
-        // Full jitter can return 0 ms, which would re-send the rejected part
-        // immediately and deepen the throttling that caused it.
-        const delayMs = Math.max(
-          BATCH_WRITE_RETRY_BASE_MS,
-          backoff({ attempt, ...(previousDelayMs !== undefined ? { previousDelayMs } : {}) }),
-        );
-        await sleeper.sleep(delayMs, options.signal);
-
-        previousDelayMs = delayMs;
-        pending = rejected;
-        attempt += 1;
+        written += batchWritten;
       }
+    } catch (error: unknown) {
+      // The batches before `start` are settled: their items are in `written`
+      // or `unprocessed`. Everything from `start` on is unknown, because the
+      // failing request may or may not have been applied.
+      throw new DynamoDBBatchWriteError(
+        `Batch write on '${tableName}' failed after ${String(written)} item(s) were written: ${(error as Error).message}`,
+        { written, unprocessed, unconfirmed: items.slice(start) },
+        error,
+      );
     }
 
     return { written, unprocessed };
