@@ -22,8 +22,7 @@ test('tiedPatternCombinationsReport buildReport handles occurrences with ties', 
     {
       occurrence: {
         timestamp: new Date('2026-11-01T10:00:00Z'),
-        queryStartTime: new Date('2026-11-01T09:58:00Z'),
-        queryEndTime: new Date('2026-11-01T10:01:00Z'),
+        queryWindows: [{ start: new Date('2026-11-01T09:58:00Z'), end: new Date('2026-11-01T10:01:00Z') }],
         evaluatingDatapointTimestamps: [],
       },
       patterns: [
@@ -33,7 +32,7 @@ test('tiedPatternCombinationsReport buildReport handles occurrences with ties', 
     },
   ];
 
-  const report = buildReport('test-profile', 'test-alarm', mockResults);
+  const report = buildReport('test-profile', 'test-alarm', mockResults, []);
   assert.strictEqual(report.reportType, 'tied-pattern-combinations');
   assert.strictEqual(report.profile, 'test-profile');
   assert.strictEqual(report.alarmName, 'test-alarm');
@@ -50,8 +49,7 @@ test('tiedPatternCombinationsReport buildReport handles occurrences without ties
     {
       occurrence: {
         timestamp: new Date('2026-11-01T10:00:00Z'),
-        queryStartTime: new Date('2026-11-01T09:58:00Z'),
-        queryEndTime: new Date('2026-11-01T10:01:00Z'),
+        queryWindows: [{ start: new Date('2026-11-01T09:58:00Z'), end: new Date('2026-11-01T10:01:00Z') }],
         evaluatingDatapointTimestamps: [],
       },
       patterns: [
@@ -61,7 +59,7 @@ test('tiedPatternCombinationsReport buildReport handles occurrences without ties
     },
   ];
 
-  const report = buildReport('test-profile', 'test-alarm', mockResults);
+  const report = buildReport('test-profile', 'test-alarm', mockResults, []);
   assert.strictEqual(report.reportType, 'tied-pattern-combinations');
   assert.strictEqual(report.totalOccurrences, 1);
   assert.strictEqual(report.message, 'Nessuna occorrenza con pattern in pareggio rilevata.');
@@ -97,6 +95,7 @@ test('tiedPatternCombinationsReport printReport executes with and without ties',
     totalOccurrences: 1,
     message: null,
     tiedCombinations: [{ patterns: ['conn_refused', 'timeout'], count: 1, percentage: 100 }],
+    occurrences: [],
   };
 
   printReport(mockScript, reportWithTies);
@@ -113,6 +112,7 @@ test('tiedPatternCombinationsReport printReport executes with and without ties',
     totalOccurrences: 1,
     message: 'Nessuna occorrenza con pattern in pareggio rilevata.',
     tiedCombinations: [],
+    occurrences: [],
   };
 
   printReport(mockScript, reportWithoutTies);

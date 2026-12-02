@@ -17,7 +17,7 @@ Il motore predefinito `drain` risolve i token in memoria e abilita la risoluzion
 
 ## 2. Modello di Esecuzione: Query Dedicata per Singolo Pattern
 
-Con il motore `cloudwatch`, dato l'insieme di pattern $P_1, P_2, \dots, P_N$ individuati dalla query iniziale $Q$, lo script esegue **una query di risoluzione mirata per ciascun pattern $P_k$** che contiene almeno un token `<*>`, in ogni finestra in cui il pattern si è manifestato.
+Con il motore `cloudwatch`, dato l'insieme di pattern $P_1, P_2, \dots, P_N$ individuati dalla query iniziale $Q$, lo script esegue **una query di risoluzione mirata per ciascun pattern $P_k$** che contiene almeno un token `<*>`, in ogni occorrenza in cui il pattern si è manifestato. La query di un'occorrenza copre l'intervallo dall'inizio della sua prima finestra alla fine dell'ultima e tiene, con un filtro su `@timestamp`, le sole righe delle finestre: una finestra senza righe del pattern non blocca la risoluzione.
 
 ### Motivazione tecnica
 
@@ -82,7 +82,7 @@ Durante la migrazione da `queryAwsCloudWatch`, riportare in `query.lines` i coma
 
 ### 4.4 Coerenza di Contesto
 
-La query $Q_{\text{res}}^{(k)}$ usa lo stesso log group, la stessa finestra temporale, i medesimi filtri e gli stessi campi derivati della ricerca iniziale. Il filtro su `t0` seleziona le righe che corrispondono alla regex di $P_k$.
+La query $Q_{\text{res}}^{(k)}$ usa lo stesso log group, le stesse finestre temporali, i medesimi filtri e gli stessi campi derivati della ricerca iniziale. Il filtro su `t0` seleziona le righe che corrispondono alla regex di $P_k$.
 
 ---
 
@@ -144,14 +144,14 @@ filter apigwId = "xyz123"
 
 ## 6. Algoritmo di Valutazione della Stabilità
 
-L'esecuzione della query $Q_{\text{res}}^{(k)}$ su una specifica finestra temporale restituisce le coppie $(cd_i, v_i)$ in una riga di metriche aggregate, per ciascun token $i \in \{0, \dots, M_k - 1\}$.
+L'esecuzione della query $Q_{\text{res}}^{(k)}$ sulle finestre temporali di un'occorrenza restituisce le coppie $(cd_i, v_i)$ in una riga di metriche aggregate, per ciascun token $i \in \{0, \dots, M_k - 1\}$.
 
-- **$cd_i$** (_Count Distinct_, prodotto da `count_distinct(t_i)`): rappresenta il numero totale di valori univoci e distinti assunti dal token $t_i$ in tutte le righe di log che hanno fatto match con il pattern durante la finestra temporale considerata.
+- **$cd_i$** (_Count Distinct_, prodotto da `count_distinct(t_i)`): rappresenta il numero totale di valori univoci e distinti assunti dal token $t_i$ in tutte le righe di log che hanno fatto match con il pattern durante le finestre temporali dell'occorrenza considerata.
 - **$v_i$** (_Value_, prodotto da `earliest(t_i)`): rappresenta il valore assunto dal token $t_i$ nel primo log in ordine cronologico. Se il token non varia ($cd_i = 1$), $v_i$ rappresenta a tutti gli effetti l'unico valore costante assunto dal token.
 
 La classificazione di un token come **stabile** avviene su due livelli gerarchici.
 
-### 6.1 Livello Intra-Occorrenza (Finestra Temporale della $j$-esima Occorrenza)
+### 6.1 Livello Intra-Occorrenza (Finestre Temporali della $j$-esima Occorrenza)
 
 Sia $j \in \{1, \dots, J\}$ l'indice della specifica occorrenza di attivazione dell'allarme analizzata.
 
@@ -173,11 +173,11 @@ Se una query di risoluzione fallisce o non restituisce alcuna riga, lo script co
 
 ### 6.3 Risoluzione in memoria con Drain
 
-Con Drain, lo script legge il testo di `patternField`, il timestamp e il puntatore `@ptr` con una query per occorrenza. Addestra un unico modello per allarme e profilo, ordinando le righe scaricate per timestamp crescente, testo, indice dell'occorrenza e puntatore. Il modello finale di ogni cluster è usato nel report di tutte le occorrenze in cui il cluster compare.
+Con Drain, lo script legge il testo di `patternField`, il timestamp e il puntatore `@ptr` con una query per finestra di ogni occorrenza. Addestra un unico modello per allarme e profilo, ordinando le righe scaricate per timestamp crescente, testo, indice dell'occorrenza e puntatore. Il modello finale di ogni cluster è usato nel report di tutte le occorrenze in cui il cluster compare.
 
 La risoluzione usa una regex del modello finale per verificare il testo originale delle righe assegnate al cluster. `<*>` cattura un intero token e le maschere `<UUID>` e `<HEX>` catturano rispettivamente un UUID e un esadecimale con prefisso `0x` o `0X`. Se una riga non corrisponde alla regex, lo script conserva tutti i segnaposto del cluster.
 
-Un valore viene ripristinato se è uguale in quella posizione in ogni riga del cluster e se il cluster contiene almeno due `@ptr` distinti e valorizzati. Lo stesso evento letto in due finestre vale una volta per la soglia e contribuisce ai conteggi di entrambe le occorrenze.
+Un valore viene ripristinato se è uguale in quella posizione in ogni riga del cluster e se il cluster contiene almeno due `@ptr` distinti e valorizzati. Lo stesso evento letto nelle finestre di due occorrenze vale una volta per la soglia e contribuisce ai conteggi di entrambe le occorrenze.
 
 Per esempio, due eventi distinti con lo stesso secondo UUID producono il risultato seguente.
 
@@ -188,7 +188,7 @@ Modello    error ids <UUID>-<UUID>
 Risultato  error ids <UUID>-6f1c2a9e-4b7d-4e2a-9c3f-1a2b3c4d5e6f
 ```
 
-La verifica avviene in memoria sui record scaricati, fino a 10.000 per occorrenza. Quando CloudWatch segnala più righe corrispondenti del limite, lo script registra il troncamento e analizza le righe ricevute.
+La verifica avviene in memoria sui record scaricati, fino a 10.000 per finestra. Quando CloudWatch segnala più righe corrispondenti del limite, lo script registra il troncamento e analizza le righe ricevute.
 
 ---
 

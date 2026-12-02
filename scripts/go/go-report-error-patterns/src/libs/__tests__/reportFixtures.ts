@@ -7,6 +7,16 @@ import {
 
 /** Returns the reports of one alarm on one profile, with one dominant pattern and no ties. */
 export function sampleReports(alarmName = 'test-alarm', profile = 'test-profile'): GeneratedReports {
+  const occurrences = [
+    {
+      timestamp: '2026-11-22T10:15:00.000Z',
+      windows: [
+        { start: '2026-11-22T10:00:00.000Z', end: '2026-11-22T10:05:00.000Z' },
+        { start: '2026-11-22T10:10:00.000Z', end: '2026-11-22T10:15:00.000Z' },
+      ],
+      durationSeconds: 600,
+    },
+  ];
   return {
     dominantReport: {
       reportType: 'dominant-pattern',
@@ -17,6 +27,7 @@ export function sampleReports(alarmName = 'test-alarm', profile = 'test-profile'
       occurrencesWithPatterns: 1,
       occurrencesWithoutPatterns: 0,
       dominantPatterns: [{ pattern: 'Error: timeout', count: 1, percentage: 100, hasTies: false }],
+      occurrences,
     },
     patternCoverageReport: {
       reportType: 'pattern-coverage',
@@ -27,6 +38,7 @@ export function sampleReports(alarmName = 'test-alarm', profile = 'test-profile'
       occurrencesWithPatterns: 1,
       occurrencesWithoutPatterns: 0,
       patternCoverage: [{ pattern: 'Error: timeout', count: 1, percentage: 100 }],
+      occurrences,
     },
     tiedCombinationsReport: {
       reportType: 'tied-pattern-combinations',
@@ -36,6 +48,7 @@ export function sampleReports(alarmName = 'test-alarm', profile = 'test-profile'
       totalOccurrences: 1,
       message: 'Nessuna occorrenza con pattern in pareggio rilevata.',
       tiedCombinations: [],
+      occurrences,
     },
     analysis: {
       alarmQuery: {

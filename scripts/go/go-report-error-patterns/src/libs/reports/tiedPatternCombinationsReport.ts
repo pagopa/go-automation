@@ -1,5 +1,7 @@
 import { GOScript } from '@go-automation/go-script';
-import type { TiedPatternCombinationsReport, OccurrenceQueryResult } from '../../types/PatternTypes.js';
+import type { TiedPatternCombinationsReport } from '../../types/TiedPatternCombinationsReport.js';
+import type { OccurrenceAnalysis } from '../../types/OccurrenceAnalysis.js';
+import type { OccurrenceQueryResult } from '../../types/PatternTypes.js';
 import { aggregateTiedCombinations } from '../pattern-analyzer.js';
 
 export const REPORT_TYPE = 'tied-pattern-combinations';
@@ -16,6 +18,7 @@ export function buildReport(
   profile: string,
   alarmName: string,
   occurrenceResults: ReadonlyArray<OccurrenceQueryResult>,
+  occurrences: ReadonlyArray<OccurrenceAnalysis>,
 ): TiedPatternCombinationsReport {
   const aggregation = aggregateTiedCombinations(occurrenceResults);
 
@@ -27,6 +30,7 @@ export function buildReport(
     totalOccurrences: aggregation.totalOccurrences,
     message: aggregation.message,
     tiedCombinations: aggregation.tiedCombinations,
+    occurrences,
   };
 }
 

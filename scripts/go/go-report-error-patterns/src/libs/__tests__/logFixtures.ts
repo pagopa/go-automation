@@ -2,7 +2,7 @@ import type { AWSCloudWatchLogsQueryResult, GOLogsInsightsResultField } from '@p
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AlarmOccurrence } from '../../types/PatternTypes.js';
+import type { AlarmOccurrence } from '../../types/AlarmOccurrence.js';
 import { OccurrenceLogCache } from '../log-cache.js';
 
 /** Returns a synthetic alarm occurrence with a fixed-width window. */
@@ -10,8 +10,7 @@ export function alarmOccurrence(timestamp = '2026-11-25T13:14:15.000Z'): AlarmOc
   const instant = new Date(timestamp);
   return {
     timestamp: instant,
-    queryStartTime: new Date(instant.getTime() - 60_000),
-    queryEndTime: new Date(instant.getTime() + 60_000),
+    queryWindows: [{ start: new Date(instant.getTime() - 60_000), end: new Date(instant.getTime() + 60_000) }],
     evaluatingDatapointTimestamps: [],
   };
 }

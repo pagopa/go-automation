@@ -90,14 +90,18 @@ test('resolves manual queries before explicit and automatically matched template
     'filter @message like /ERROR|WARN/',
     'filter alarm = "k8s-interop-be-catalog-process-errors-prod"',
   ]);
-  assert.ok(composePatternQuery(manual.query).endsWith('\n| pattern `request-path`'));
+  const window = { start: new Date('2026-11-25T10:00:00.000Z'), end: new Date('2026-11-25T10:05:00.000Z') };
+  assert.ok(composePatternQuery(manual.query, [window]).endsWith('\n| pattern `request-path`'));
   assert.deepEqual(composeLogReadQuery(manual.query).split('\n| ').slice(-4), [
     'fields `request-path` as goPatternText',
     'filter ispresent(goPatternText)',
     'display @timestamp, goPatternText',
     'limit 10000',
   ]);
-  assert.equal(composePatternQuery({ lines: [], patternField: '@message' }), 'pattern @message');
+  assert.equal(
+    composePatternQuery({ lines: [], patternField: '@message' }, [window]),
+    'filter (toMillis(@timestamp) >= 1795600800000 and toMillis(@timestamp) < 1795601100000)\n| pattern @message',
+  );
 });
 
 test('rejects unknown alarm types, invalid variables and malformed manual queries', () => {

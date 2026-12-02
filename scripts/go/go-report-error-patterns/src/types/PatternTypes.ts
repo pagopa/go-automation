@@ -1,5 +1,9 @@
+import type { AlarmOccurrence } from './AlarmOccurrence.js';
+import type { DominantPatternItem } from './DominantPatternItem.js';
+import type { PatternCoverageItem } from './PatternCoverageItem.js';
 import type { PatternEngine } from './PatternEngine.js';
 import type { PatternQuery } from './PatternQuery.js';
+import type { TiedPatternCombinationItem } from './TiedPatternCombinationItem.js';
 
 /** Configuration file structure for Go Report Error Patterns. */
 export interface AlarmPatternConfigFile {
@@ -30,17 +34,6 @@ export interface AlarmPatternConfigFile {
 }
 
 /**
- * Representation of an evaluated alarm occurrence
- */
-export interface AlarmOccurrence {
-  readonly timestamp: Date;
-  readonly historySummary?: string | undefined;
-  readonly queryStartTime: Date;
-  readonly queryEndTime: Date;
-  readonly evaluatingDatapointTimestamps: ReadonlyArray<Date>;
-}
-
-/**
  * Represents the extracted fields of a single pattern found in an occurrence
  */
 export interface ExtractedPatternItem {
@@ -58,16 +51,6 @@ export interface OccurrenceQueryResult {
 }
 
 /**
- * Dominant pattern entry in Report A
- */
-interface DominantPatternItem {
-  readonly pattern: string;
-  readonly count: number;
-  readonly percentage: number;
-  readonly hasTies: boolean;
-}
-
-/**
  * Aggregation result for dominant patterns
  */
 export interface DominantPatternAggregation {
@@ -75,29 +58,6 @@ export interface DominantPatternAggregation {
   readonly occurrencesWithPatterns: number;
   readonly occurrencesWithoutPatterns: number;
   readonly dominantPatterns: ReadonlyArray<DominantPatternItem>;
-}
-
-/**
- * Report A: Dominant Pattern Report
- */
-export interface DominantPatternReport {
-  readonly reportType: 'dominant-pattern';
-  readonly description: string;
-  readonly profile: string;
-  readonly alarmName: string;
-  readonly totalOccurrences: number;
-  readonly occurrencesWithPatterns: number;
-  readonly occurrencesWithoutPatterns: number;
-  readonly dominantPatterns: ReadonlyArray<DominantPatternItem>;
-}
-
-/**
- * Pattern coverage entry in Report B
- */
-interface PatternCoverageItem {
-  readonly pattern: string;
-  readonly count: number;
-  readonly percentage: number;
 }
 
 /**
@@ -111,45 +71,9 @@ export interface PatternCoverageAggregation {
 }
 
 /**
- * Report B: Pattern Coverage Report
- */
-export interface PatternCoverageReport {
-  readonly reportType: 'pattern-coverage';
-  readonly description: string;
-  readonly profile: string;
-  readonly alarmName: string;
-  readonly totalOccurrences: number;
-  readonly occurrencesWithPatterns: number;
-  readonly occurrencesWithoutPatterns: number;
-  readonly patternCoverage: ReadonlyArray<PatternCoverageItem>;
-}
-
-/**
- * Tied pattern combination entry in Report C
- */
-interface TiedPatternCombinationItem {
-  readonly patterns: ReadonlyArray<string>;
-  readonly count: number;
-  readonly percentage: number;
-}
-
-/**
  * Aggregation result for tied pattern combinations
  */
 export interface TiedCombinationAggregation {
-  readonly totalOccurrences: number;
-  readonly message: string | null;
-  readonly tiedCombinations: ReadonlyArray<TiedPatternCombinationItem>;
-}
-
-/**
- * Report C: Tied Pattern Combinations Report
- */
-export interface TiedPatternCombinationsReport {
-  readonly reportType: 'tied-pattern-combinations';
-  readonly description: string;
-  readonly profile: string;
-  readonly alarmName: string;
   readonly totalOccurrences: number;
   readonly message: string | null;
   readonly tiedCombinations: ReadonlyArray<TiedPatternCombinationItem>;

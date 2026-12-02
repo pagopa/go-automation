@@ -4,11 +4,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
 import type { GoReportErrorPatternsConfig } from '../../types/GoReportErrorPatternsConfig.js';
-import type {
-  DominantPatternReport,
-  PatternCoverageReport,
-  TiedPatternCombinationsReport,
-} from '../../types/PatternTypes.js';
+import type { DominantPatternReport } from '../../types/DominantPatternReport.js';
+import type { PatternCoverageReport } from '../../types/PatternCoverageReport.js';
+import type { TiedPatternCombinationsReport } from '../../types/TiedPatternCombinationsReport.js';
 import { assertHtmlReportFileName, exportAllReports } from '../report.js';
 import {
   DominantPatternReportModule,

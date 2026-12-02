@@ -67,11 +67,33 @@ test('shows a message instead of the tables for an alarm without occurrences', (
   const base = sampleReports();
   const empty: GeneratedReports = {
     ...base,
-    dominantReport: { ...base.dominantReport, totalOccurrences: 0, occurrencesWithPatterns: 0, dominantPatterns: [] },
+    dominantReport: {
+      ...base.dominantReport,
+      totalOccurrences: 0,
+      occurrencesWithPatterns: 0,
+      dominantPatterns: [],
+      occurrences: [],
+    },
   };
   const page = render([empty]);
   assert.ok(page.includes("Nessuna transizione da OK ad ALARM nell'intervallo."));
   assert.equal(page.includes('<table'), false);
+  assert.equal(page.includes('data-report="occurrences"'), false);
+  assert.ok(page.includes('data-value="0"') && page.includes('0 s'));
+});
+
+test('lists the occurrences once per section after the three reports, with the total analyzed duration', () => {
+  const page = render([sampleReports('first-alarm'), sampleReports('second-alarm', 'other-profile')]);
+  assert.equal(page.match(/data-report="occurrences"/g)?.length, 2);
+  const section = page.slice(page.indexOf('id="sezione-1"'), page.indexOf('id="sezione-2"'));
+  assert.ok(section.indexOf('data-report="tied-pattern-combinations"') < section.indexOf('data-report="occurrences"'));
+  assert.ok(section.includes('<tr data-duration="600">'));
+  assert.ok(section.includes('<li>2026-11-22 10:00:00 UTC → 2026-11-22 10:05:00 UTC</li>'));
+  assert.ok(section.includes('<li>2026-11-22 10:10:00 UTC → 2026-11-22 10:15:00 UTC</li>'));
+  assert.match(
+    section,
+    /<div class="kpi" data-value="600">\s*<div class="value">10 min<\/div>\s*<div class="label">Durata analizzata/,
+  );
 });
 
 test('marks tied dominant patterns and lists the combinations, or shows the report message without ties', () => {

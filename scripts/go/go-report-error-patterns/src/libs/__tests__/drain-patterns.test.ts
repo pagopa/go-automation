@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AlarmLogRow } from '../../types/AlarmLogRow.js';
 import type { OccurrenceRowSource } from '../../types/OccurrenceRowSource.js';
-import type { AlarmOccurrence, OccurrenceQueryResult } from '../../types/PatternTypes.js';
+import type { AlarmOccurrence } from '../../types/AlarmOccurrence.js';
+import type { OccurrenceQueryResult } from '../../types/PatternTypes.js';
 import { buildDrainPatterns, buildTemplateRegex, compareLogRows, StableTokenTracker } from '../drain-patterns.js';
 import { extractDominantPattern, extractTiedPatterns } from '../pattern-analyzer.js';
 import { alarmOccurrence } from './logFixtures.js';
@@ -222,17 +223,16 @@ test('opens a source only when the merge reaches its window and closes every str
   assert.equal(open, 0);
 });
 
-test('opens a source from its query start floored to the second, as Logs Insights receives it', async () => {
+test('opens a source only when the merge reaches the start of its first window', async () => {
   let open = 0;
   let maxOpen = 0;
-  const window = (startMs: number): AlarmOccurrence => ({
-    timestamp: new Date(startMs + 60_000),
-    queryStartTime: new Date(startMs),
-    queryEndTime: new Date(startMs + 120_000),
+  const occurrence = (...starts: ReadonlyArray<number>): AlarmOccurrence => ({
+    timestamp: new Date((starts.at(-1) ?? 0) + 60_000),
+    queryWindows: starts.map((start) => ({ start: new Date(start), end: new Date(start + 1_000) })),
     evaluatingDatapointTimestamps: [],
   });
-  const tracked = (occurrence: AlarmOccurrence, rows: ReadonlyArray<AlarmLogRow>): OccurrenceRowSource => ({
-    occurrence,
+  const tracked = (source: AlarmOccurrence, rows: ReadonlyArray<AlarmLogRow>): OccurrenceRowSource => ({
+    occurrence: source,
     rows: async function* () {
       open++;
       maxOpen = Math.max(maxOpen, open);
@@ -244,10 +244,28 @@ test('opens a source from its query start floored to the second, as Logs Insight
       }
     },
   });
-  // The second query starts at 1.900s but Logs Insights reads from 1.000s, so its 1.100s row precedes 1.200s.
+  // The first occurrence ends before the second starts: one stream at a time.
   await buildDrainPatterns(
-    [tracked(window(1_000), [row('error a', 'a', 1_200)]), tracked(window(1_900), [row('error b', 'b', 1_100)])],
+    [
+      tracked(occurrence(1_000), [row('error a', 'a', 1_200)]),
+      tracked(occurrence(5_000), [row('error b', 'b', 5_100)]),
+    ],
+    false,
+  );
+  assert.equal(maxOpen, 1);
+
+  // An occurrence with two windows stays open across its gap, where the other occurrence starts.
+  maxOpen = 0;
+  const results = await buildDrainPatterns(
+    [
+      tracked(occurrence(1_000, 9_000), [row('error a', 'a', 1_200), row('error a', 'c', 9_100)]),
+      tracked(occurrence(5_000), [row('error b', 'b', 5_100)]),
+    ],
     false,
   );
   assert.equal(maxOpen, 2);
+  assert.deepEqual(
+    results.map(({ patterns }) => patterns.map(({ sampleCount }) => sampleCount)),
+    [[2], [1]],
+  );
 });

@@ -8,6 +8,7 @@ import type { GeneratedReports } from '../types/GeneratedReports.js';
 import type { GoReportErrorPatternsConfig } from '../types/GoReportErrorPatternsConfig.js';
 import type { OccurrenceQueryResult } from '../types/PatternTypes.js';
 import { renderHtmlReport } from './reports/htmlReport.js';
+import { buildOccurrenceAnalyses, printOccurrences } from './reports/occurrenceAnalysis.js';
 import {
   DominantPatternReportModule,
   PatternCoverageReportModule,
@@ -28,21 +29,28 @@ export function buildAllReports(
   occurrenceResults: ReadonlyArray<OccurrenceQueryResult>,
   analysis: AlarmAnalysisSettings,
 ): GeneratedReports {
+  const occurrences = buildOccurrenceAnalyses(occurrenceResults);
   return {
-    dominantReport: DominantPatternReportModule.buildReport(profile, alarmName, occurrenceResults),
-    patternCoverageReport: PatternCoverageReportModule.buildReport(profile, alarmName, occurrenceResults),
-    tiedCombinationsReport: TiedPatternCombinationsReportModule.buildReport(profile, alarmName, occurrenceResults),
+    dominantReport: DominantPatternReportModule.buildReport(profile, alarmName, occurrenceResults, occurrences),
+    patternCoverageReport: PatternCoverageReportModule.buildReport(profile, alarmName, occurrenceResults, occurrences),
+    tiedCombinationsReport: TiedPatternCombinationsReportModule.buildReport(
+      profile,
+      alarmName,
+      occurrenceResults,
+      occurrences,
+    ),
     analysis,
   };
 }
 
 /**
- * Prints all 3 reports to the logger via their respective modules.
+ * Prints all 3 reports to the logger via their respective modules, then the occurrences table.
  */
 export function printAllReports(script: GOScript, reports: GeneratedReports): void {
   DominantPatternReportModule.printReport(script, reports.dominantReport);
   PatternCoverageReportModule.printReport(script, reports.patternCoverageReport);
   TiedPatternCombinationsReportModule.printReport(script, reports.tiedCombinationsReport);
+  printOccurrences(script, reports.dominantReport.occurrences);
 }
 
 /**

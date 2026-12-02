@@ -1,5 +1,7 @@
 import { GOScript } from '@go-automation/go-script';
-import type { DominantPatternReport, OccurrenceQueryResult } from '../../types/PatternTypes.js';
+import type { DominantPatternReport } from '../../types/DominantPatternReport.js';
+import type { OccurrenceAnalysis } from '../../types/OccurrenceAnalysis.js';
+import type { OccurrenceQueryResult } from '../../types/PatternTypes.js';
 import { aggregateDominantPatterns } from '../pattern-analyzer.js';
 
 export const REPORT_TYPE = 'dominant-pattern';
@@ -16,6 +18,7 @@ export function buildReport(
   profile: string,
   alarmName: string,
   occurrenceResults: ReadonlyArray<OccurrenceQueryResult>,
+  occurrences: ReadonlyArray<OccurrenceAnalysis>,
 ): DominantPatternReport {
   const aggregation = aggregateDominantPatterns(occurrenceResults);
 
@@ -28,6 +31,7 @@ export function buildReport(
     occurrencesWithPatterns: aggregation.occurrencesWithPatterns,
     occurrencesWithoutPatterns: aggregation.occurrencesWithoutPatterns,
     dominantPatterns: aggregation.dominantPatterns,
+    occurrences,
   };
 }
 

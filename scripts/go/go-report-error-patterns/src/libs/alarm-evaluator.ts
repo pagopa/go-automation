@@ -1,31 +1,35 @@
 import type { AlarmHistoryItem } from '@pagopa/go-aws/cloudwatch-alarms';
-import type { AlarmOccurrence } from '../types/PatternTypes.js';
+import type { AWSCloudWatchLogsTimeRange } from '@pagopa/go-aws/cloudwatch-logs/insights';
+import type { AlarmOccurrence } from '../types/AlarmOccurrence.js';
+import { mergeWindows } from './occurrence-windows.js';
+
+interface RawDatapoint {
+  readonly timestamp?: string | undefined;
+  readonly value?: number | undefined;
+}
 
 interface RawHistoryData {
-  readonly version?: string;
-  readonly oldState?: { readonly stateValue?: string };
   readonly newState?: {
-    readonly stateValue?: string;
     readonly stateReasonData?: {
       readonly period?: number;
       readonly startDate?: string;
-      readonly evaluatedDatapoints?: ReadonlyArray<{ readonly timestamp?: string }>;
+      readonly threshold?: number;
+      readonly evaluatedDatapoints?: ReadonlyArray<RawDatapoint>;
     };
   };
-  readonly trigger?: {
-    readonly period?: number;
-    readonly evaluationPeriods?: number;
-    readonly datapointsToAlarm?: number;
-    readonly evaluatingDatapoints?: ReadonlyArray<{
-      readonly timestamp?: string;
-      readonly value?: number;
-    }>;
-  };
-  readonly evaluatingDatapoints?: ReadonlyArray<{
-    readonly timestamp?: string;
-    readonly value?: number;
-  }>;
 }
+
+interface Datapoint {
+  readonly timestamp: Date;
+  readonly value?: number;
+}
+
+const BREACHES: ReadonlyMap<string, (value: number, threshold: number) => boolean> = new Map([
+  ['GreaterThanOrEqualToThreshold', (value: number, threshold: number) => value >= threshold],
+  ['GreaterThanThreshold', (value: number, threshold: number) => value > threshold],
+  ['LessThanThreshold', (value: number, threshold: number) => value < threshold],
+  ['LessThanOrEqualToThreshold', (value: number, threshold: number) => value <= threshold],
+]);
 
 /**
  * Parses an ISO string, timestamp number or date into a valid Date object.
@@ -61,15 +65,31 @@ export function parseDateInput(value: string | number | Date): Date {
 }
 
 /**
- * Extracts evaluating datapoints and calculates optimal query time range
- * for an alarm state transition to ALARM.
+ * Tells whether a comparison operator has a static threshold that the datapoint values can be compared with.
+ * @param operator - Comparison operator of the alarm
+ * @returns True for the four static threshold operators
+ */
+export function isStaticThresholdOperator(operator: string | undefined): boolean {
+  return operator !== undefined && BREACHES.has(operator);
+}
+
+/**
+ * Computes the half-open log windows of an OK-to-ALARM transition: the period of each datapoint that breached the
+ * threshold, widened by the extra seconds on both sides, sorted and merged when they overlap or touch.
+ *
+ * Without a static operator or a threshold, or when no datapoint breached it, every evaluated datapoint with a
+ * value is used. Without any datapoint with a value, the window runs from the evaluation start (or one period
+ * before the transition) to the transition.
  *
  * @param item - The alarm history item containing transition data
- * @param timeWindowExtraSeconds - Extra seconds to pad before and after the calculated query window
+ * @param timeWindowExtraSeconds - Extra seconds to pad before and after each window
+ * @param comparisonOperator - Comparison operator of the alarm, if known
+ * @returns The occurrence with its windows, or undefined when the history data is missing or not JSON
  */
 export function extractAlarmOccurrenceWindow(
   item: AlarmHistoryItem,
   timeWindowExtraSeconds = 0,
+  comparisonOperator?: string,
 ): AlarmOccurrence | undefined {
   if (!item.HistoryData) {
     return undefined;
@@ -84,69 +104,58 @@ export function extractAlarmOccurrenceWindow(
 
   const itemTimestamp = item.Timestamp ?? new Date();
   const paddingMs = Math.max(timeWindowExtraSeconds, 0) * 1000;
-  const reasonData = parsed.newState?.stateReasonData;
-  if (reasonData !== undefined) {
-    // DescribeAlarmHistory: each evaluated datapoint is stamped with the start of its period.
-    const periodMs = (reasonData.period ?? 60) * 1000;
-    const timestamps = parseTimestamps(reasonData.evaluatedDatapoints ?? []);
-    const starts = [...parseTimestamps([{ timestamp: reasonData.startDate }]), ...timestamps];
-    const first = starts.length > 0 ? Math.min(...starts.map((date) => date.getTime())) : undefined;
-    const last = timestamps.at(-1);
-    return {
-      timestamp: itemTimestamp,
-      historySummary: item.HistorySummary,
-      queryStartTime: new Date((first ?? itemTimestamp.getTime() - periodMs) - paddingMs),
-      queryEndTime: new Date((last === undefined ? itemTimestamp.getTime() : last.getTime() + periodMs) + paddingMs),
-      evaluatingDatapointTimestamps: timestamps,
-    };
-  }
+  // DescribeAlarmHistory: each evaluated datapoint is stamped with the start of its period.
+  const reasonData = parsed.newState?.stateReasonData ?? {};
+  const periodMs = (reasonData.period ?? 60) * 1000;
+  const datapoints = parseDatapoints(reasonData.evaluatedDatapoints ?? []);
+  const withValue = datapoints.filter((datapoint) => datapoint.value !== undefined);
+  const breach = comparisonOperator === undefined ? undefined : BREACHES.get(comparisonOperator);
+  const { threshold } = reasonData;
+  const breaching =
+    breach === undefined || typeof threshold !== 'number'
+      ? []
+      : withValue.filter(({ value }) => value !== undefined && breach(value, threshold));
+  const selected = breaching.length > 0 ? breaching : withValue;
 
-  const datapointTimestamps = parseTimestamps(
-    parsed.trigger?.evaluatingDatapoints ?? parsed.evaluatingDatapoints ?? [],
-  );
-
-  const periodSeconds = parsed.trigger?.period ?? 60;
-
-  let queryStartTime: Date;
-  let queryEndTime: Date;
-
-  const firstDp = datapointTimestamps[0];
-  const lastDp = datapointTimestamps.at(-1);
-
-  if (firstDp !== undefined && lastDp !== undefined) {
-    // Query range covers the datapoints window, minus one period before the first datapoint
-    // and up to the last datapoint + user extra seconds
-    queryStartTime = new Date(firstDp.getTime() - periodSeconds * 1000 - paddingMs);
-    queryEndTime = new Date(lastDp.getTime() + paddingMs);
+  let windows: AWSCloudWatchLogsTimeRange[];
+  if (selected.length > 0) {
+    windows = selected.map(({ timestamp }) => ({
+      start: new Date(timestamp.getTime() - paddingMs),
+      end: new Date(timestamp.getTime() + periodMs + paddingMs),
+    }));
   } else {
-    // Fallback if evaluatingDatapoints is empty
-    const evalPeriods = parsed.trigger?.evaluationPeriods ?? 1;
-    const durationMs = evalPeriods * periodSeconds * 1000;
-    queryStartTime = new Date(itemTimestamp.getTime() - durationMs - paddingMs);
-    queryEndTime = new Date(itemTimestamp.getTime() + paddingMs);
+    const [evaluationStart] = parseDatapoints([{ timestamp: reasonData.startDate }]);
+    windows = [
+      {
+        start: new Date((evaluationStart?.timestamp.getTime() ?? itemTimestamp.getTime() - periodMs) - paddingMs),
+        end: new Date(itemTimestamp.getTime() + paddingMs),
+      },
+    ];
   }
 
   return {
     timestamp: itemTimestamp,
     historySummary: item.HistorySummary,
-    queryStartTime,
-    queryEndTime,
-    evaluatingDatapointTimestamps: datapointTimestamps,
+    queryWindows: mergeWindows(windows),
+    evaluatingDatapointTimestamps: datapoints.map(({ timestamp }) => timestamp),
   };
 }
 
 /**
- * Parses the datapoint timestamps, skipping missing or malformed ones, in ascending order.
+ * Parses the datapoints, skipping missing or malformed timestamps, in ascending order.
  */
-function parseTimestamps(datapoints: ReadonlyArray<{ readonly timestamp?: string | undefined }>): Date[] {
-  const dates: Date[] = [];
-  for (const { timestamp } of datapoints) {
+function parseDatapoints(datapoints: ReadonlyArray<RawDatapoint>): Datapoint[] {
+  const parsed: Datapoint[] = [];
+  for (const { timestamp, value } of datapoints) {
     if (!timestamp) continue;
     try {
-      dates.push(parseDateInput(timestamp));
+      const date = parseDateInput(timestamp);
+      parsed.push(
+        typeof value === 'number' && Number.isFinite(value) ? { timestamp: date, value } : { timestamp: date },
+      );
     } catch {
       // ignore malformed timestamp
     }
   }
-  return dates.sort((a, b) => a.getTime() - b.getTime());
+  return parsed.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 }

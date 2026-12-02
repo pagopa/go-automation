@@ -2,6 +2,8 @@ import type { AWSCloudWatchLogsTimeRange } from '@pagopa/go-aws/cloudwatch-logs/
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import type { PatternQuery } from '../../types/PatternQuery.js';
+import { composeWindowFilter } from '../occurrence-windows.js';
+import { composePatternQuery } from '../query-templates.js';
 import { logsResult } from './logFixtures.js';
 import {
   extractPatternFromRow,
@@ -22,8 +24,7 @@ import {
 
 const mockOccurrence = {
   timestamp: new Date('2026-11-01T12:00:00Z'),
-  queryStartTime: new Date('2026-11-01T11:58:00Z'),
-  queryEndTime: new Date('2026-11-01T12:01:00Z'),
+  queryWindows: [{ start: new Date('2026-11-01T11:58:00Z'), end: new Date('2026-11-01T12:01:00Z') }],
   evaluatingDatapointTimestamps: [],
 };
 
@@ -287,8 +288,9 @@ const apiQuery: PatternQuery = {
   patternField: 'msg',
 };
 
-test('buildPatternResolutionQuery retains the filters and parses the selected field', () => {
-  assert.equal(buildPatternResolutionQuery('Plain error', messageQuery), null);
+test('buildPatternResolutionQuery retains the filters, keeps the windows and parses the selected field', () => {
+  const windows = mockOccurrence.queryWindows;
+  assert.equal(buildPatternResolutionQuery('Plain error', messageQuery, windows), null);
 
   for (const source of [
     messageQuery,
@@ -296,11 +298,12 @@ test('buildPatternResolutionQuery retains the filters and parses the selected fi
     { lines: ['filter pod_app = "test-pod"'], patternField: 'log' },
     { lines: ['filter @message like /ERROR|WARN/'], patternField: '`request-path`' },
   ]) {
-    const result = buildPatternResolutionQuery('error <*>', source);
+    const result = buildPatternResolutionQuery('error <*>', source, windows);
     assert.ok(result);
     assert.equal(result.tokenCount, 1);
     assert.deepEqual(result.query.split('\n| '), [
       ...source.lines,
+      composeWindowFilter(windows),
       `parse ${source.patternField} /^error (?<t0>.*?)$/`,
       'filter ispresent(t0)',
       'stats count_distinct(t0) as cd0, earliest(t0) as v0',
@@ -310,10 +313,10 @@ test('buildPatternResolutionQuery retains the filters and parses the selected fi
 
 test('buildPatternResolutionQuery escapes literal punctuation and anchors the captures', () => {
   const literal = 'Error * (api/v1) ["a\'b"] | . + ? ^ $ \\';
-  const result = buildPatternResolutionQuery(`${literal} <!<*>> in <*>`, messageQuery);
+  const result = buildPatternResolutionQuery(`${literal} <!<*>> in <*>`, messageQuery, mockOccurrence.queryWindows);
   assert.ok(result);
   assert.equal(result.tokenCount, 2);
-  const parseLine = result.query.split('\n')[0];
+  const parseLine = result.query.split('\n| ').find((line) => line.startsWith('parse '));
   assert.ok(parseLine);
   assert.ok(parseLine.includes('api\\/v1'));
   const regex = new RegExp(parseLine.slice('parse @message /'.length, -1));
@@ -321,11 +324,12 @@ test('buildPatternResolutionQuery escapes literal punctuation and anchors the ca
   assert.equal(regex.test(`prefix ${literal} <!a> in b`), false);
 });
 
-test('resolvePatternTokens restores stable values across windows and keeps the original query filters', async () => {
+test('resolvePatternTokens restores stable values across occurrences and keeps the original query filters', async () => {
   const windows = [
     { start: new Date('2026-11-25T10:00:00Z'), end: new Date('2026-11-25T10:05:00Z') },
     { start: new Date('2026-11-25T11:00:00Z'), end: new Date('2026-11-25T11:05:00Z') },
   ];
+  const occurrences = windows.map((window) => [window]);
   const logger = { warning: mock.fn<(message: string) => void>() };
   const queryWithStatistics = mock.fn(
     async (_groups: ReadonlyArray<string>, _query: string, { start }: AWSCloudWatchLogsTimeRange) =>
@@ -337,23 +341,32 @@ test('resolvePatternTokens restores stable values across windows and keeps the o
             { field: 'cd1', value: '1' },
             { field: 'v1', value: '504' },
             { field: 'cd2', value: '1' },
-            { field: 'v2', value: start === windows[0]?.start ? '/one' : '/two' },
+            { field: 'v2', value: start.getTime() === windows[0]?.start.getTime() ? '/one' : '/two' },
           ],
         ]),
       ),
   );
   const service = { queryWithStatistics };
-  assert.equal(await resolvePatternTokens(service, '/access', 'Plain error', windows, apiQuery, logger), 'Plain error');
+  assert.equal(
+    await resolvePatternTokens(service, '/access', 'Plain error', occurrences, apiQuery, logger),
+    'Plain error',
+  );
   assert.equal(queryWithStatistics.mock.callCount(), 0);
 
   const pattern = '<*> - <*> - <*>';
-  assert.equal(await resolvePatternTokens(service, '/access', pattern, windows, apiQuery, logger), '<*> - 504 - <*>');
+  assert.equal(
+    await resolvePatternTokens(service, '/access', pattern, occurrences, apiQuery, logger),
+    '<*> - 504 - <*>',
+  );
   assert.equal(queryWithStatistics.mock.callCount(), 2);
   for (const [index, call] of queryWithStatistics.mock.calls.entries()) {
     const [groups, query, window] = call.arguments;
     assert.deepEqual(groups, ['/access']);
     assert.deepEqual(window, windows[index]);
-    assert.deepEqual(query.split('\n| ').slice(0, 3), apiQuery.lines);
+    assert.deepEqual(query.split('\n| ').slice(0, 4), [
+      ...apiQuery.lines,
+      composeWindowFilter(occurrences[index] ?? []),
+    ]);
     assert.ok(query.includes('parse msg /^(?<t0>.*?)'));
   }
   assert.equal(logger.warning.mock.callCount(), 0);
@@ -379,7 +392,7 @@ test('resolvePatternTokens stops querying once every token is variable', async (
     { queryWithStatistics },
     '/logs',
     'Code <*>',
-    windows,
+    windows.map((window) => [window]),
     messageQuery,
     logger,
   );
@@ -387,8 +400,41 @@ test('resolvePatternTokens stops querying once every token is variable', async (
   assert.equal(queryWithStatistics.mock.callCount(), 1);
 });
 
+test('resolvePatternTokens queries the envelope of an occurrence with several windows once', async () => {
+  // The pattern appears only in the first window: the second, without its rows, does not block the resolution.
+  const windows = [
+    { start: new Date('2026-11-25T10:00:00Z'), end: new Date('2026-11-25T10:05:00Z') },
+    { start: new Date('2026-11-25T10:10:00Z'), end: new Date('2026-11-25T10:15:00Z') },
+  ];
+  const queryWithStatistics = mock.fn(
+    async (_groups: ReadonlyArray<string>, _query: string, _range: AWSCloudWatchLogsTimeRange) =>
+      Promise.resolve(
+        logsResult([
+          [
+            { field: 'cd0', value: '1' },
+            { field: 'v0', value: '504' },
+          ],
+        ]),
+      ),
+  );
+  const logger = { warning: mock.fn<(message: string) => void>() };
+  const resolved = await resolvePatternTokens(
+    { queryWithStatistics },
+    '/logs',
+    'Code <*>',
+    [windows],
+    messageQuery,
+    logger,
+  );
+  assert.equal(resolved, 'Code 504');
+  assert.equal(queryWithStatistics.mock.callCount(), 1);
+  const [, query, range] = queryWithStatistics.mock.calls[0]?.arguments ?? [];
+  assert.deepEqual(range, { start: windows[0]?.start, end: windows[1]?.end });
+  assert.ok(query?.includes(composeWindowFilter(windows)));
+});
+
 test('resolvePatternTokens keeps the template if a window is empty or fails', async () => {
-  const windows = [{ start: mockOccurrence.queryStartTime, end: mockOccurrence.queryEndTime }];
+  const windows = [mockOccurrence.queryWindows];
   const logger = { warning: mock.fn<(message: string) => void>() };
   const failure = { queryWithStatistics: async () => Promise.reject(new Error('test query failure')) };
   const empty = { queryWithStatistics: async () => Promise.resolve(logsResult([])) };
@@ -442,11 +488,11 @@ test('queryPatternsForOccurrence reads every result page of the native pattern q
       ]),
     ),
   );
-  const result = await queryPatternsForOccurrence({ queryWithStatistics }, '/logs', 'pattern @message', mockOccurrence);
+  const result = await queryPatternsForOccurrence({ queryWithStatistics }, '/logs', messageQuery, mockOccurrence);
   assert.deepEqual(queryWithStatistics.mock.calls[0]?.arguments, [
     ['/logs'],
-    'pattern @message',
-    { start: mockOccurrence.queryStartTime, end: mockOccurrence.queryEndTime },
+    composePatternQuery(messageQuery, mockOccurrence.queryWindows),
+    mockOccurrence.queryWindows[0],
     { paginateResults: true },
   ]);
   assert.equal(result.patterns[0]?.pattern, 'Error <*>');

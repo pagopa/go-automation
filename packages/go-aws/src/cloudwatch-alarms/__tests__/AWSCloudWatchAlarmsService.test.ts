@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { DescribeAlarmHistoryCommand } from '@aws-sdk/client-cloudwatch';
+import { DescribeAlarmHistoryCommand, DescribeAlarmsCommand } from '@aws-sdk/client-cloudwatch';
 import type { AlarmHistoryItem, CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 
 import { FakeAwsClient } from '../../__tests__/helpers/FakeAwsClient.js';
@@ -107,6 +107,37 @@ describe('AWSCloudWatchAlarmsService', () => {
     assert.deepStrictEqual(items, [matching]);
     assert.strictEqual(client.inputs(DescribeAlarmHistoryCommand)[0]?.['HistoryItemType'], 'StateUpdate');
     assert.strictEqual(isCloudWatchAlarmStateTransition(matching), true);
+  });
+
+  it('reads the comparison operator of the metric alarm with the exact name', async () => {
+    const client = new FakeAwsClient([
+      {
+        MetricAlarms: [
+          { AlarmName: 'alarm-a-copy', ComparisonOperator: 'LessThanThreshold' },
+          { AlarmName: 'alarm-a', ComparisonOperator: 'GreaterThanOrEqualToThreshold' },
+        ],
+      },
+    ]);
+    const controller = new AbortController();
+
+    const operator = await serviceOf(client).describeAlarmComparisonOperator('  alarm-a ', controller.signal);
+
+    assert.strictEqual(operator, 'GreaterThanOrEqualToThreshold');
+    assert.deepStrictEqual(client.inputs(DescribeAlarmsCommand), [
+      { AlarmNames: ['alarm-a'], AlarmTypes: ['MetricAlarm'] },
+    ]);
+    assert.deepStrictEqual(client.sendOptions[0], { abortSignal: controller.signal });
+  });
+
+  it('returns undefined for a missing alarm and propagates AWS errors', async () => {
+    const client = new FakeAwsClient([{ MetricAlarms: [] }, {}, new Error('AccessDenied')]);
+    const service = serviceOf(client);
+
+    assert.strictEqual(await service.describeAlarmComparisonOperator('alarm-a'), undefined);
+    assert.strictEqual(await service.describeAlarmComparisonOperator('alarm-a'), undefined);
+    await assert.rejects(service.describeAlarmComparisonOperator('alarm-a'), /AccessDenied/);
+    await assert.rejects(service.describeAlarmComparisonOperator('  '), /alarm name cannot be empty/);
+    assert.strictEqual(client.commands.length, 3);
   });
 
   it('provides immutable alarm-history projection helpers', () => {

@@ -7,15 +7,18 @@ import {
 } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import type { GOLogger } from '@pagopa/go-common/logging';
+import type { AlarmOccurrence } from '../types/AlarmOccurrence.js';
 import type { PatternQuery } from '../types/PatternQuery.js';
 import type {
-  AlarmOccurrence,
   ExtractedPatternItem,
   OccurrenceQueryResult,
   DominantPatternAggregation,
   PatternCoverageAggregation,
   TiedCombinationAggregation,
 } from '../types/PatternTypes.js';
+
+import { composeWindowFilter, toQueryRange } from './occurrence-windows.js';
+import { composePatternQuery } from './query-templates.js';
 
 export type { OccurrenceQueryResult } from '../types/PatternTypes.js';
 
@@ -339,24 +342,24 @@ export function aggregateTiedCombinations(results: ReadonlyArray<OccurrenceQuery
 }
 
 /**
- * Queries CloudWatch for native patterns in one occurrence.
+ * Queries CloudWatch for native patterns in one occurrence, with one query over its windows.
  * @param logsService - Logs Insights reader
  * @param logGroup - Group to search
- * @param queryString - Logs Insights query including the pattern command
- * @param occurrence - Occurrence and its evaluation window
+ * @param source - Pipeline and field of the native pattern query
+ * @param occurrence - Occurrence and its windows
  * @returns Patterns and their counts in the occurrence
  */
 export async function queryPatternsForOccurrence(
   logsService: Pick<AWSCloudWatchLogsQueryService, 'queryWithStatistics'>,
   logGroup: string,
-  queryString: string,
+  source: PatternQuery,
   occurrence: AlarmOccurrence,
 ): Promise<OccurrenceQueryResult> {
   // Every page, or an error: a missing page would silently drop patterns from the reports.
   const { rows } = await logsService.queryWithStatistics(
     [logGroup],
-    queryString,
-    { start: occurrence.queryStartTime, end: occurrence.queryEndTime },
+    composePatternQuery(source, occurrence.queryWindows),
+    toQueryRange(occurrence.queryWindows),
     { paginateResults: true },
   );
   const patterns = rows.flatMap((row) => {
@@ -367,14 +370,17 @@ export async function queryPatternsForOccurrence(
 }
 
 /**
- * Builds an anchored parse and statistics query using the original pipeline and field.
+ * Builds an anchored parse and statistics query using the original pipeline and field, restricted to the windows
+ * of one occurrence.
  * @param pattern - Native CloudWatch pattern
  * @param source - Resolved pipeline and pattern field
+ * @param windows - Windows of the occurrence
  * @returns Resolution query and capture count, or null for a pattern without wildcards
  */
 export function buildPatternResolutionQuery(
   pattern: string,
   source: PatternQuery,
+  windows: ReadonlyArray<AWSCloudWatchLogsTimeRange>,
 ): { readonly query: string; readonly tokenCount: number } | null {
   const parts = pattern.split('<*>').map(escapeLogsInsightsRegexLiteral);
   const tokenCount = parts.length - 1;
@@ -390,6 +396,7 @@ export function buildPatternResolutionQuery(
   return {
     query: [
       ...source.lines,
+      composeWindowFilter(windows),
       `parse ${source.patternField} /^${regex}$/`,
       'filter ispresent(t0)',
       `stats ${stats.join(', ')}`,
@@ -399,11 +406,12 @@ export function buildPatternResolutionQuery(
 }
 
 /**
- * Replaces the placeholders whose values are stable across every occurrence window.
+ * Replaces the placeholders whose values are stable across every occurrence, with one query per occurrence over
+ * its windows.
  * @param logsService - Logs Insights reader
  * @param logGroup - Group to search
  * @param pattern - Native CloudWatch pattern
- * @param occurrenceWindows - Windows where the pattern appeared
+ * @param occurrenceWindows - Windows of each occurrence where the pattern appeared
  * @param source - Pipeline and field used by the native pattern query
  * @param logger - Logger for query failures
  * @returns Pattern with confirmed values restored
@@ -412,24 +420,23 @@ export async function resolvePatternTokens(
   logsService: Pick<AWSCloudWatchLogsQueryService, 'queryWithStatistics'>,
   logGroup: string,
   pattern: string,
-  occurrenceWindows: ReadonlyArray<AWSCloudWatchLogsTimeRange>,
+  occurrenceWindows: ReadonlyArray<ReadonlyArray<AWSCloudWatchLogsTimeRange>>,
   source: PatternQuery,
   logger: Pick<GOLogger, 'warning'>,
 ): Promise<string> {
-  const resolution = buildPatternResolutionQuery(pattern, source);
-  if (resolution === null || occurrenceWindows.length === 0) return pattern;
-
   const stable = new Map<number, string>();
   const discarded = new Set<number>();
-  for (const window of occurrenceWindows) {
-    if (discarded.size === resolution.tokenCount) return pattern;
+  for (const windows of occurrenceWindows) {
+    const resolution = buildPatternResolutionQuery(pattern, source, windows);
+    if (resolution === null || discarded.size === resolution.tokenCount) return pattern;
+    const range = toQueryRange(windows);
     let row: ReadonlyArray<GOLogsInsightsResultField> | undefined;
     try {
-      const { rows } = await logsService.queryWithStatistics([logGroup], resolution.query, window);
+      const { rows } = await logsService.queryWithStatistics([logGroup], resolution.query, range);
       row = rows[0];
     } catch (error: unknown) {
       logger.warning(
-        `Impossibile risolvere i token per la finestra ${window.start.toISOString()}: ${getErrorMessage(error)}`,
+        `Impossibile risolvere i token per l'occorrenza con finestre da ${range.start.toISOString()}: ${getErrorMessage(error)}`,
       );
       return pattern;
     }

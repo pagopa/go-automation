@@ -1,9 +1,11 @@
+import { formatDuration } from '@pagopa/go-common/dates';
 import { html, rawHtml, type GOHTMLFragment, type GOHTMLValue } from '@pagopa/go-common/utils';
 import type { AlarmQuery } from '../../types/AlarmQuery.js';
 import type { GeneratedReports } from '../../types/GeneratedReports.js';
 import type { HtmlReportContext } from '../../types/HtmlReportContext.js';
 import type { PatternEngine } from '../../types/PatternEngine.js';
 import { describeAlarmQuery } from '../query-templates.js';
+import { totalDurationSeconds } from './occurrenceAnalysis.js';
 
 const PLACEHOLDER = /<\*>|<UUID>|<HEX>/g;
 const TITLE = 'Pattern di errore degli allarmi';
@@ -84,7 +86,8 @@ code.pattern, pre.query {
 pre.query { margin: 6px 0 4px; }
 mark.ph { background: var(--ph-soft); color: var(--ph); border-radius: 4px; padding: 0 2px; font-weight: 600; }
 .tie { color: var(--warn); font-weight: 700; margin-left: 4px; }
-ul.combo { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+ul.combo, ul.windows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+ul.windows { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar { position: relative; height: 22px; border-radius: 6px; background: var(--bar-track); overflow: hidden; }
 .bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--bar); }
 .bar-label {
@@ -105,7 +108,7 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; text-align: cen
 
 /**
  * Renders the HTML page of a run: an index when there are several sections, then one section per alarm and
- * profile with the analysis settings, the indicators and the three reports.
+ * profile with the analysis settings, the indicators, the three reports and the occurrences.
  * Every value from the reports is escaped by the `html` template; placeholders in patterns are highlighted.
  * @param sections - Reports of each alarm and profile, in run order
  * @param context - Generation time and script metadata
@@ -163,7 +166,8 @@ function renderSection(section: GeneratedReports, index: number): GOHTMLFragment
   const reports =
     dominantReport.totalOccurrences === 0
       ? html`<p class="empty">Nessuna transizione da OK ad ALARM nell'intervallo.</p>`
-      : [renderDominant(section), renderCoverage(section), renderTies(section)];
+      : [renderDominant(section), renderCoverage(section), renderTies(section), renderOccurrences(section)];
+  const durationSeconds = totalDurationSeconds(dominantReport.occurrences);
   return html`<section
     class="card alarm"
     id="${sectionId(index)}"
@@ -197,6 +201,7 @@ function renderSection(section: GeneratedReports, index: number): GOHTMLFragment
       ${renderKpi(dominantReport.occurrencesWithPatterns, 'Con pattern')}
       ${renderKpi(dominantReport.occurrencesWithoutPatterns, 'Senza pattern')}
       ${renderKpi(tied, 'In pareggio', tied > 0)}
+      ${renderKpi(formatDuration(durationSeconds * 1000, 'it'), 'Durata analizzata', false, durationSeconds)}
     </div>
     ${reports}
   </section>`;
@@ -271,6 +276,28 @@ function renderTies({ tiedCombinationsReport }: GeneratedReports): GOHTMLFragmen
   );
 }
 
+function renderOccurrences({ dominantReport }: GeneratedReports): GOHTMLFragment {
+  const rows = dominantReport.occurrences.map(
+    (item, index) =>
+      html`<tr data-duration="${item.durationSeconds}">
+        <td class="rank">${index + 1}</td>
+        <td class="rank">${formatUtc(new Date(item.timestamp))}</td>
+        <td>
+          <ul class="windows">
+            ${item.windows.map(
+              ({ start, end }) => html`<li>${formatUtc(new Date(start))} → ${formatUtc(new Date(end))}</li>`,
+            )}
+          </ul>
+        </td>
+        <td class="num">${formatDuration(item.durationSeconds * 1000, 'it')}</td>
+      </tr>`,
+  );
+  return html`<section class="report" data-report="occurrences">
+    <h3>Occorrenze</h3>
+    ${renderTable(['#', 'Transizione', 'Finestre lette', 'Durata'], rows, 3)}
+  </section>`;
+}
+
 function renderReport(
   tag: string,
   title: string,
@@ -288,10 +315,14 @@ function renderReport(
   </section>`;
 }
 
-function renderTable(headers: ReadonlyArray<string>, rows: ReadonlyArray<GOHTMLFragment>): GOHTMLFragment {
-  // The third column holds the counts, aligned to the right like their cells.
+function renderTable(
+  headers: ReadonlyArray<string>,
+  rows: ReadonlyArray<GOHTMLFragment>,
+  numericColumn = 2,
+): GOHTMLFragment {
+  // The numeric column, by default the third with the counts, is aligned to the right like its cells.
   const cells = headers.map((header, index) =>
-    index === 2 ? html`<th class="num">${header}</th>` : html`<th>${header}</th>`,
+    index === numericColumn ? html`<th class="num">${header}</th>` : html`<th>${header}</th>`,
   );
   return html`<div class="table-wrap">
     <table>
@@ -307,8 +338,8 @@ function renderTable(headers: ReadonlyArray<string>, rows: ReadonlyArray<GOHTMLF
   </div>`;
 }
 
-function renderKpi(value: number, label: string, warn = false): GOHTMLFragment {
-  return html`<div class="kpi${warn ? ' warn' : ''}" data-value="${value}">
+function renderKpi(value: number | string, label: string, warn = false, dataValue = value): GOHTMLFragment {
+  return html`<div class="kpi${warn ? ' warn' : ''}" data-value="${dataValue}">
     <div class="value">${value}</div>
     <div class="label">${label}</div>
   </div>`;

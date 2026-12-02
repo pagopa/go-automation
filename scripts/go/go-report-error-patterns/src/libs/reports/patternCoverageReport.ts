@@ -1,5 +1,7 @@
 import { GOScript } from '@go-automation/go-script';
-import type { PatternCoverageReport, OccurrenceQueryResult } from '../../types/PatternTypes.js';
+import type { PatternCoverageReport } from '../../types/PatternCoverageReport.js';
+import type { OccurrenceAnalysis } from '../../types/OccurrenceAnalysis.js';
+import type { OccurrenceQueryResult } from '../../types/PatternTypes.js';
 import { aggregatePatternCoverage } from '../pattern-analyzer.js';
 
 export const REPORT_TYPE = 'pattern-coverage';
@@ -16,6 +18,7 @@ export function buildReport(
   profile: string,
   alarmName: string,
   occurrenceResults: ReadonlyArray<OccurrenceQueryResult>,
+  occurrences: ReadonlyArray<OccurrenceAnalysis>,
 ): PatternCoverageReport {
   const aggregation = aggregatePatternCoverage(occurrenceResults);
 
@@ -28,6 +31,7 @@ export function buildReport(
     occurrencesWithPatterns: aggregation.occurrencesWithPatterns,
     occurrencesWithoutPatterns: aggregation.occurrencesWithoutPatterns,
     patternCoverage: aggregation.patternCoverage,
+    occurrences,
   };
 }
 

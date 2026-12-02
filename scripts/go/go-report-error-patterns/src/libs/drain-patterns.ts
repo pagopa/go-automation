@@ -163,13 +163,13 @@ export async function buildDrainPatterns(
 async function* mergeSources(
   sources: ReadonlyArray<OccurrenceRowSource>,
 ): AsyncGenerator<{ readonly index: number; readonly row: AlarmLogRow }> {
-  // Rows never precede their query start, which Logs Insights receives floored to the second, so a source is
-  // opened only once the merge reaches that start and dropped when it ends: the open streams are those of
-  // overlapping windows, not one per occurrence.
+  // Rows never precede the start of the first window of their occurrence, so a source is opened only once the
+  // merge reaches that start and dropped when it ends: the open streams are those of overlapping occurrences,
+  // not one per occurrence.
   const pending = sources
     .map((source, index) => ({
       index,
-      start: Math.floor(source.occurrence.queryStartTime.getTime() / 1000) * 1000,
+      start: source.occurrence.queryWindows[0]?.start.getTime() ?? Number.NEGATIVE_INFINITY,
       source,
     }))
     .toSorted((left, right) => left.start - right.start || left.index - right.index);

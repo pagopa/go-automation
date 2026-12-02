@@ -10,16 +10,20 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import type { GOLogger } from '@pagopa/go-common/logging';
 import { formatBytes } from '@pagopa/go-common/utils';
 import type { AlarmAnalysisConfig } from '../types/AlarmAnalysisConfig.js';
+import type { AlarmLogRow } from '../types/AlarmLogRow.js';
 import type { GeneratedReports } from '../types/GeneratedReports.js';
 import type { GoReportErrorPatternsConfig } from '../types/GoReportErrorPatternsConfig.js';
+import type { LogCacheKey } from '../types/LogCacheKey.js';
 import type { OccurrenceRowSource } from '../types/OccurrenceRowSource.js';
-import type { AlarmOccurrence, OccurrenceQueryResult } from '../types/PatternTypes.js';
-import { extractAlarmOccurrenceWindow } from './alarm-evaluator.js';
+import type { AlarmOccurrence } from '../types/AlarmOccurrence.js';
+import type { OccurrenceQueryResult } from '../types/PatternTypes.js';
+import { extractAlarmOccurrenceWindow, isStaticThresholdOperator } from './alarm-evaluator.js';
 import { buildDrainPatterns } from './drain-patterns.js';
 import { OccurrenceLogCache } from './log-cache.js';
-import { readLogsForOccurrence, warnIfTruncated } from './log-reader.js';
+import { readLogsForWindow, warnIfTruncated } from './log-reader.js';
+import { describeWindows } from './occurrence-windows.js';
 import { applyPatternResolutions, queryPatternsForOccurrence, resolvePatternTokens } from './pattern-analyzer.js';
-import { composeLogReadQuery, composePatternQuery, describeAlarmQuery } from './query-templates.js';
+import { composeLogReadQuery, describeAlarmQuery } from './query-templates.js';
 import { buildAllReports, printAllReports } from './report.js';
 
 type OccurrenceQueryFn<TResult> = (occurrence: AlarmOccurrence) => Promise<TResult>;
@@ -52,8 +56,10 @@ export async function analyzeAlarm(
     script.logger.info(`Recupero transizioni di stato dell'allarme "${alarmName}"...`);
     const transitions = await alarmsService.describeAlarmStateTransitions({ alarmName, timeRange });
     script.logger.info(`Trovate ${transitions.length} transizioni verso ALARM.`);
+    const operator =
+      transitions.length > 0 ? await readComparisonOperator(alarmsService, alarmName, script.logger) : undefined;
     const occurrences = transitions
-      .map((transition) => extractAlarmOccurrenceWindow(transition, config.timeWindowExtraSeconds))
+      .map((transition) => extractAlarmOccurrenceWindow(transition, config.timeWindowExtraSeconds, operator))
       .filter((occurrence): occurrence is AlarmOccurrence => occurrence !== undefined);
 
     const cache = new OccurrenceLogCache(
@@ -68,6 +74,27 @@ export async function analyzeAlarm(
     reports.push(generated);
   }
   return reports;
+}
+
+/**
+ * Reads the comparison operator that selects the datapoints above the threshold, warning when the windows fall back
+ * to every evaluated datapoint. An AWS error is not a fallback: it stops the analysis like any other AWS error.
+ * @param service - Alarms reader of the profile
+ * @param alarmName - Alarm whose history is analyzed
+ * @param logger - Script logger
+ * @returns The operator, or undefined when the alarm was not found
+ */
+export async function readComparisonOperator(
+  service: Pick<AWSCloudWatchAlarmsService, 'describeAlarmComparisonOperator'>,
+  alarmName: string,
+  logger: Pick<GOLogger, 'warning'>,
+): Promise<string | undefined> {
+  const operator = await service.describeAlarmComparisonOperator(alarmName);
+  if (!isStaticThresholdOperator(operator)) {
+    const reason = operator === undefined ? 'allarme non trovato' : `operatore ${operator} senza soglia statica`;
+    logger.warning(`${reason} per "${alarmName}": le finestre coprono i periodi di tutti i datapoint valutati.`);
+  }
+  return operator;
 }
 
 /**
@@ -132,26 +159,31 @@ async function analyzeWithDrain(
     occurrences,
     'Lettura righe',
     async (occurrence): Promise<OccurrenceRowSource> => {
-      const key = {
-        alarmName: config.alarmName,
-        logGroup,
-        query: queryString,
-        start: occurrence.queryStartTime.toISOString(),
-        end: occurrence.queryEndTime.toISOString(),
-      };
-      let entry = await cache.find(key);
-      if (entry === undefined) {
-        const read = await readLogsForOccurrence(reader, logGroup, queryString, occurrence, logger);
-        entry = await cache.save(key, read);
-        logger.text(
-          `  -> ${read.rowsReceived} righe (${formatBytes(read.statistics.bytesScanned)} analizzati), salvate in cache.`,
-        );
-      } else {
-        warnIfTruncated(logger, occurrence, entry, ' (dalla cache)');
-        logger.text(`  -> ${entry.rowsReceived} righe dalla cache.`);
+      const keys: LogCacheKey[] = [];
+      for (const [index, window] of occurrence.queryWindows.entries()) {
+        const label = occurrence.queryWindows.length > 1 ? `finestra ${index + 1}: ` : '';
+        const key = {
+          alarmName: config.alarmName,
+          logGroup,
+          query: queryString,
+          start: window.start.toISOString(),
+          end: window.end.toISOString(),
+        };
+        let entry = await cache.find(key);
+        if (entry === undefined) {
+          const read = await readLogsForWindow(reader, logGroup, queryString, occurrence, window, logger);
+          entry = await cache.save(key, read);
+          logger.text(
+            `  -> ${label}${read.rowsReceived} righe (${formatBytes(read.statistics.bytesScanned)} analizzati), salvate in cache.`,
+          );
+        } else {
+          warnIfTruncated(logger, occurrence, window, entry, ' (dalla cache)');
+          logger.text(`  -> ${label}${entry.rowsReceived} righe dalla cache.`);
+        }
+        totalRows += entry.rowCount;
+        keys.push(key);
       }
-      totalRows += entry.rowCount;
-      return { occurrence, rows: () => cache.rows(key) };
+      return { occurrence, rows: () => concatRows(cache, keys) };
     },
   );
 
@@ -163,6 +195,11 @@ async function analyzeWithDrain(
   return results;
 }
 
+async function* concatRows(cache: RowCache, keys: ReadonlyArray<LogCacheKey>): AsyncGenerator<AlarmLogRow> {
+  // The windows are sorted and disjoint, so their rows chain in training order.
+  for (const key of keys) yield* cache.rows(key);
+}
+
 async function analyzeWithCloudWatch(
   logger: Pick<GOLogger, 'info' | 'text' | 'warning'>,
   reader: Pick<AWSCloudWatchLogsQueryService, 'queryWithStatistics'>,
@@ -170,20 +207,19 @@ async function analyzeWithCloudWatch(
   occurrences: ReadonlyArray<AlarmOccurrence>,
 ): Promise<ReadonlyArray<OccurrenceQueryResult>> {
   const { logGroup, query } = config.alarmQuery;
-  const queryString = composePatternQuery(query);
   const results = await queryOccurrences(logger, occurrences, 'Esecuzione query pattern', async (occurrence) => {
-    const result = await queryPatternsForOccurrence(reader, logGroup, queryString, occurrence);
+    const result = await queryPatternsForOccurrence(reader, logGroup, query, occurrence);
     logger.text(`  -> Rilevati ${result.patterns.length} pattern.`);
     return result;
   });
   if (!config.resolveStaticTokens) return results;
 
   logger.info('Risoluzione token statici nei pattern...');
-  const windowsByPattern = new Map<string, AWSCloudWatchLogsTimeRange[]>();
+  const windowsByPattern = new Map<string, ReadonlyArray<AWSCloudWatchLogsTimeRange>[]>();
   for (const { occurrence, patterns } of results) {
     for (const pattern of new Set(patterns.map((item) => item.pattern))) {
       const windows = windowsByPattern.get(pattern) ?? [];
-      windows.push({ start: occurrence.queryStartTime, end: occurrence.queryEndTime });
+      windows.push(occurrence.queryWindows);
       windowsByPattern.set(pattern, windows);
     }
   }
@@ -208,10 +244,8 @@ async function queryOccurrences<T>(
   const results: T[] = [];
   for (const [index, occurrence] of occurrences.entries()) {
     const timestamp = occurrence.timestamp.toISOString();
-    const start = occurrence.queryStartTime.toISOString();
-    const end = occurrence.queryEndTime.toISOString();
     logger.info(
-      `[${index + 1}/${occurrences.length}] ${action} per allarme delle ${timestamp} (finestra: ${start} -> ${end})...`,
+      `[${index + 1}/${occurrences.length}] ${action} per allarme delle ${timestamp} (${describeWindows(occurrence.queryWindows)})...`,
     );
     try {
       results.push(await query(occurrence));

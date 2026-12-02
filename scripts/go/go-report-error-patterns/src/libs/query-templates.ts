@@ -1,7 +1,9 @@
+import type { AWSCloudWatchLogsTimeRange } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import type { AlarmQuery } from '../types/AlarmQuery.js';
 import type { PatternQuery } from '../types/PatternQuery.js';
 import type { AlarmPatternConfigFile } from '../types/PatternTypes.js';
 import type { QueryTemplate } from '../types/QueryTemplate.js';
+import { composeWindowFilter } from './occurrence-windows.js';
 
 const VARIABLE = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g;
 const VARIABLE_VALUE = /^[A-Za-z0-9._/-]+$/;
@@ -26,8 +28,8 @@ export function describeAlarmQuery(alarmQuery: AlarmQuery): string {
 /** Projected field name shared by the read query and its decoder. */
 export const LOG_TEXT_FIELD = 'goPatternText';
 
-/** Maximum number of events downloaded per occurrence by the local engine. */
-export const MAX_LOG_ROWS_PER_OCCURRENCE = 10_000;
+/** Maximum number of events downloaded per read (one window of an occurrence) by the local engine. */
+export const MAX_LOG_ROWS_PER_READ = 10_000;
 
 /** Ordered by precedence for automatic selection. */
 export const QUERY_TEMPLATES: ReadonlyArray<QueryTemplate> = [
@@ -78,7 +80,7 @@ export const QUERY_TEMPLATES: ReadonlyArray<QueryTemplate> = [
       lines: [
         'filter apigwId = "{{apigwId}}"',
         'filter status >= {{statusCode}}',
-        'fields concat(sourceIp, " - ", status, " - ", requestPath) as msg',
+        'fields concat(sourceIp, " ", status, " ", requestPath) as msg',
       ],
       patternField: 'msg',
     },
@@ -101,12 +103,13 @@ export function resolveAlarmQuery(config: AlarmPatternConfigFile): AlarmQuery {
 }
 
 /**
- * Appends the native clustering command to the base query.
+ * Restricts the base query to the windows of an occurrence and appends the native clustering command.
  * @param source - Resolved query
+ * @param windows - Windows of the occurrence
  * @returns Logs Insights query for the CloudWatch engine
  */
-export function composePatternQuery(source: PatternQuery): string {
-  return [...source.lines, `pattern ${source.patternField}`].join('\n| ');
+export function composePatternQuery(source: PatternQuery, windows: ReadonlyArray<AWSCloudWatchLogsTimeRange>): string {
+  return [...source.lines, composeWindowFilter(windows), `pattern ${source.patternField}`].join('\n| ');
 }
 
 /**
@@ -120,7 +123,7 @@ export function composeLogReadQuery(source: PatternQuery): string {
     `fields ${source.patternField} as ${LOG_TEXT_FIELD}`,
     `filter ispresent(${LOG_TEXT_FIELD})`,
     `display @timestamp, ${LOG_TEXT_FIELD}`,
-    `limit ${MAX_LOG_ROWS_PER_OCCURRENCE}`,
+    `limit ${MAX_LOG_ROWS_PER_READ}`,
   ].join('\n| ');
 }
 

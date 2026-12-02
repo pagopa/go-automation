@@ -22,8 +22,7 @@ test('dominantPatternReport buildReport builds correct report structure', () => 
     {
       occurrence: {
         timestamp: new Date('2026-11-01T10:00:00Z'),
-        queryStartTime: new Date('2026-11-01T09:58:00Z'),
-        queryEndTime: new Date('2026-11-01T10:01:00Z'),
+        queryWindows: [{ start: new Date('2026-11-01T09:58:00Z'), end: new Date('2026-11-01T10:01:00Z') }],
         evaluatingDatapointTimestamps: [],
       },
       patterns: [
@@ -34,15 +33,14 @@ test('dominantPatternReport buildReport builds correct report structure', () => 
     {
       occurrence: {
         timestamp: new Date('2026-11-01T11:00:00Z'),
-        queryStartTime: new Date('2026-11-01T10:58:00Z'),
-        queryEndTime: new Date('2026-11-01T11:01:00Z'),
+        queryWindows: [{ start: new Date('2026-11-01T10:58:00Z'), end: new Date('2026-11-01T11:01:00Z') }],
         evaluatingDatapointTimestamps: [],
       },
       patterns: [],
     },
   ];
 
-  const report = buildReport('test-profile', 'test-alarm', mockResults);
+  const report = buildReport('test-profile', 'test-alarm', mockResults, []);
   assert.strictEqual(report.reportType, 'dominant-pattern');
   assert.strictEqual(report.profile, 'test-profile');
   assert.strictEqual(report.alarmName, 'test-alarm');
@@ -84,6 +82,7 @@ test('dominantPatternReport printReport executes successfully with ties note', (
     occurrencesWithPatterns: 2,
     occurrencesWithoutPatterns: 0,
     dominantPatterns: [{ pattern: 'timeout', count: 2, percentage: 100, hasTies: true }],
+    occurrences: [],
   };
 
   printReport(mockScript, mockReport);

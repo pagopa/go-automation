@@ -11,10 +11,12 @@ const CACHE_VERSION = 1;
 const UNSAFE_FILE_NAME_CHARS = /[^A-Za-z0-9._-]/g;
 
 /**
- * Keeps the rows read for each occurrence in the script cache, so later runs skip the query and Drain
+ * Keeps the rows read for each occurrence window in the script cache, so later runs skip the query and Drain
  * reads them back as a stream instead of holding them in memory.
  */
 export class OccurrenceLogCache {
+  private readonly refreshed = new Set<string>();
+
   /**
    * @param resolveCacheFile - Maps a file name to its path in the cache directory
    * @param profile - AWS profile used for the reads
@@ -31,10 +33,11 @@ export class OccurrenceLogCache {
   /**
    * Finds the complete entry of a read.
    * @param key - Read to look up
-   * @returns The entry, or undefined if missing, incomplete, from another format version or refreshing
+   * @returns The entry, or undefined if missing, incomplete, from another format version, or refreshing and not
+   *   yet saved by this instance
    */
   public async find(key: LogCacheKey): Promise<LogCacheEntry | undefined> {
-    if (this.refresh) return undefined;
+    if (this.refresh && !this.refreshed.has(this.baseName(key))) return undefined;
     const importer = new GOJSONFileImporter<LogCacheEntry>({ inputPath: this.entryPath(key), optional: true });
     const entry = await importer.import();
     return entry?.version === CACHE_VERSION ? entry : undefined;
@@ -68,6 +71,7 @@ export class OccurrenceLogCache {
       createdAt: new Date().toISOString(),
     };
     await this.entryExporter(key).export(entry);
+    this.refreshed.add(this.baseName(key));
     return entry;
   }
 
