@@ -191,6 +191,21 @@ export declare class AWSDynamoDBService {
 const DYNAMODB_CLIENT: AWSClientFactory<DynamoDBClient>;
 ```
 
+### `DynamoDBBatchWriteError` (value)
+
+```ts
+export declare class DynamoDBBatchWriteError extends Error {
+    readonly written: number;
+    readonly unprocessed: ReadonlyArray<Record<string, unknown>>;
+    readonly unconfirmed: ReadonlyArray<Record<string, unknown>>;
+    constructor(message: string, partial: {
+        readonly written: number;
+        readonly unprocessed: ReadonlyArray<Record<string, unknown>>;
+        readonly unconfirmed: ReadonlyArray<Record<string, unknown>>;
+    }, cause: unknown);
+}
+```
+
 ### `DynamoDBBatchWriteOptions` (type)
 
 ```ts
