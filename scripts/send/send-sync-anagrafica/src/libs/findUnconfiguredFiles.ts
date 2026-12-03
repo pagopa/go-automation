@@ -11,10 +11,9 @@
  * schema is, and neither is guessable from a path.
  */
 
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
-import { isEnoentError } from '@pagopa/go-common/utils';
+import { listFiles } from '@pagopa/go-common/files';
 import { TABLE_FILE_EXTENSION, tableDirectories } from './loadRepositoryItems.js';
 import type { RepositoryLayout, UnconfiguredFile } from '../types/index.js';
 
@@ -35,21 +34,13 @@ export async function findUnconfiguredFiles(
 
   for (const account of accounts) {
     for (const directory of tableDirectories(layout, account)) {
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dal checkout che l'operatore ha indicato con --config-path.
-      const entries = await fs.readdir(directory, { withFileTypes: true }).catch((error: unknown) => {
-        // Only a directory that is not there means "no file"; any other error
-        // would silently hide the files the run is looking for.
-        if (isEnoentError(error)) return [];
-        throw error;
-      });
+      const files = await listFiles(directory, { extension: TABLE_FILE_EXTENSION, optional: true });
 
-      for (const entry of entries) {
-        if (!entry.isFile() || !entry.name.endsWith(TABLE_FILE_EXTENSION)) continue;
-
-        const name = entry.name.slice(0, -TABLE_FILE_EXTENSION.length);
+      for (const file of files) {
+        const name = file.slice(0, -TABLE_FILE_EXTENSION.length);
         if (declared.includes(name)) continue;
 
-        found.push({ account, source: path.join(directory, entry.name), name });
+        found.push({ account, source: path.join(directory, file), name });
       }
     }
   }
