@@ -1,5 +1,11 @@
 # @pagopa/go-common
 
+## 1.0.0-next.4
+
+### Patch Changes
+
+- [#318](https://github.com/pagopa/go-automation/pull/318) [`b9725f1`](https://github.com/pagopa/go-automation/commit/b9725f16780fe8394c54571e8f7a04cb4e513f98) - Corregge i link alle guide nel README, spostate in `docs/guides/`.
+
 ## 1.0.0-next.3
 
 ### Minor Changes

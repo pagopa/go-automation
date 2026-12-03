@@ -33,7 +33,7 @@ Dato un allarme CloudWatch e il momento in cui e scattato, esegue automaticament
 
 Analizza gli errori HTTP sull'API Gateway del microservizio `pn-user-attributes` (rubrica AppIO).
 
-**Analisi** (albero degli errori, vedi [RUNBOOKENGINE.md §19.12](../../../docs/RUNBOOKENGINE.md#1912-famiglia-send-api-gateway)):
+**Analisi** (albero degli errori, vedi [RUNBOOKENGINE.md §19.12](../../../docs/guides/RUNBOOKENGINE.md#1912-famiglia-send-api-gateway)):
 
 1. Query API GW AccessLog — filtra `status >= 400` nella time window
 2. Per **ogni** richiesta in errore: estrae trace id, stato e metadati; controlla la Lambda authorizer

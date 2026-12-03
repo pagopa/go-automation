@@ -1,5 +1,7 @@
 # Conflitto tra pnpm deploy e VSCode "Go to Definition"
 
+[← Torna al README](../../README.md)
+
 > **Problema**: In un monorepo pnpm con TypeScript, esiste un conflitto tra la funzionalità `pnpm deploy` e la navigazione del codice in VSCode.
 
 **Data**: Gennaio 2026

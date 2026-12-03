@@ -1,10 +1,12 @@
 # Runbook Engine - Reference
 
+[← Torna al README](../../README.md)
+
 > **Documentazione di riferimento per il motore di esecuzione runbook**
 > Package: `@pagopa/go-runbook`. L'engine descritto qui è l'entrypoint `.`; i toolkit operativi sono in `./toolkits/*`, i runbook in `./inventory`, la composizione in `./runtime` (struttura completa in §13).
 
 Per il contratto delle evidenze custom e dei campi diagnostici, vedere
-[Output delle diagnostiche dei runbook](architecture/runbook-evidence.md).
+[Output delle diagnostiche dei runbook](runbook-evidence.md).
 
 ---
 

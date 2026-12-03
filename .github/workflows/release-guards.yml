@@ -6,7 +6,7 @@
 # validator and the dependencies of the BASE commit. The PR is fetched only as data (git objects read
 # by the validator); nothing from it is installed or executed. A PR therefore cannot change the
 # checks that judge it. The token is read-only. "Release Guards" must be a required status check on
-# develop and main (docs/RELEASING.md §8).
+# develop and main (docs/guides/RELEASING.md §8).
 name: Release Guards
 
 on:

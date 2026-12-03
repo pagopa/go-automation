@@ -1,6 +1,8 @@
 # Controllo delle licenze: `check-license-report.mjs`
 
-[`bins/check-license-report.mjs`](../bins/check-license-report.mjs) applica la policy del repository alle licenze delle dipendenze presenti in un report JSON. Accetta un insieme esplicito di licenze, gestisce eccezioni circoscritte e termina con errore quando trova una violazione, facendo fallire il controllo automatico in CI.
+[← Torna al README](../../README.md)
+
+[`bins/check-license-report.mjs`](../../bins/check-license-report.mjs) applica la policy del repository alle licenze delle dipendenze presenti in un report JSON. Accetta un insieme esplicito di licenze, gestisce eccezioni circoscritte e termina con errore quando trova una violazione, facendo fallire il controllo automatico in CI.
 
 Il comando da usare dalla root del repository è:
 
@@ -25,7 +27,7 @@ Lo script è un modulo JavaScript ESM, eseguito direttamente con Node.js: non ri
 
 ### Comando del repository
 
-Nel [`package.json` principale](../package.json), lo script `license:check` è definito così:
+Nel [`package.json` principale](../../package.json), lo script `license:check` è definito così:
 
 ```json
 {
@@ -42,16 +44,16 @@ La pipe passa l'output JSON di `license-report` allo standard input del verifica
 | `opt`  | `optionalDependencies`   |
 | `peer` | `peerDependencies`       |
 
-`license-report` è una `devDependency` della root, dichiarata con `catalog:`. La versione è gestita nel catalogo di [`pnpm-workspace.yaml`](../pnpm-workspace.yaml), attualmente con intervallo `^6.8.6`, e risolta nel lockfile.
+`license-report` è una `devDependency` della root, dichiarata con `catalog:`. La versione è gestita nel catalogo di [`pnpm-workspace.yaml`](../../pnpm-workspace.yaml), attualmente con intervallo `^6.8.6`, e risolta nel lockfile.
 
 **Perimetro effettivo:** il comando viene eseguito dalla root senza l'opzione `--package`. Nella versione 6.8.6, `license-report` legge quindi il `package.json` principale e ne elenca le dipendenze dirette. Il comando attuale non aggrega i manifest dei package workspace e non percorre ricorsivamente le dipendenze transitive. Anche la presenza di una voce nel catalogo pnpm, da sola, non la aggiunge al report.
 
 ### GitHub Actions
 
-Il workflow [`Security Audit`](../.github/workflows/security.yml) contiene il job `license-check`, visualizzato come **License Compliance**. Il job:
+Il workflow [`Security Audit`](../../.github/workflows/security.yml) contiene il job `license-check`, visualizzato come **License Compliance**. Il job:
 
 1. Esegue il checkout del repository.
-2. Richiama l'action locale [`setup-ci`](../.github/actions/setup-ci/action.yml), che configura Node.js e pnpm e installa le dipendenze con `--frozen-lockfile --ignore-scripts`.
+2. Richiama l'action locale [`setup-ci`](../../.github/actions/setup-ci/action.yml), che configura Node.js e pnpm e installa le dipendenze con `--frozen-lockfile --ignore-scripts`.
 3. Esegue `pnpm license:check`.
 
 Il job gira su `ubuntu-latest`, ha un timeout di 15 minuti e non usa `continue-on-error`: una violazione fa fallire il job.
@@ -67,7 +69,7 @@ Il workflow parte nei seguenti casi:
 
 I percorsi monitorati per push e pull request sono `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `**/package.json`, `.github/actions/**`, `.github/workflows/**` e `bins/check-license-report.mjs`, il checker stesso.
 
-Il controllo delle licenze è separato dal job `Dependency Audit`, che esegue `pnpm audit` per le vulnerabilità. Non è richiamato da `pnpm build`, `pnpm test` o `pnpm validate:all`, e il job `CI Success` del workflow [`CI`](../.github/workflows/ci.yml) non dipende da `License Compliance`.
+Il controllo delle licenze è separato dal job `Dependency Audit`, che esegue `pnpm audit` per le vulnerabilità. Non è richiamato da `pnpm build`, `pnpm test` o `pnpm validate:all`, e il job `CI Success` del workflow [`CI`](../../.github/workflows/ci.yml) non dipende da `License Compliance`.
 
 ## Come funziona tecnicamente
 
@@ -163,7 +165,7 @@ Il parser richiede un risultato definito e il consumo di tutti i token. La token
 | ----------------------- | --------------- | ----------------------------------------------------------------------------------- |
 | `eslint-plugin-sonarjs` | `LGPL-3.0-only` | Plugin di lint usato durante lo sviluppo/build, escluso dagli artefatti pubblicati. |
 
-Il plugin è dichiarato nelle `devDependencies` della root e importato da [`eslint.config.mjs`](../eslint.config.mjs), dove viene usata la configurazione `sonarjs.configs.recommended`.
+Il plugin è dichiarato nelle `devDependencies` della root e importato da [`eslint.config.mjs`](../../eslint.config.mjs), dove viene usata la configurazione `sonarjs.configs.recommended`.
 
 `applyException()` viene chiamata soltanto per le voci che non hanno superato la policy ordinaria. Per applicare l'eccezione devono essere vere entrambe le condizioni:
 
@@ -201,7 +203,7 @@ Il completamento normale produce codice `0`. JSON non valido, una forma non supp
 
 ## Uso locale e diagnosi di un fallimento
 
-Occorrono Node.js e pnpm compatibili con gli `engines` del [`package.json`](../package.json), oltre alle dipendenze installate. Dalla root:
+Occorrono Node.js e pnpm compatibili con gli `engines` del [`package.json`](../../package.json), oltre alle dipendenze installate. Dalla root:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -229,7 +231,7 @@ Quando il controllo fallisce, verificare il nome e la licenza nel report, poi ri
 
 ## Come mantenere la policy
 
-La configurazione risiede direttamente in [`check-license-report.mjs`](../bins/check-license-report.mjs):
+La configurazione risiede direttamente in [`check-license-report.mjs`](../../bins/check-license-report.mjs):
 
 - Modificare `ALLOWED_LICENSES` cambia la policy per tutti i pacchetti del report.
 - Modificare `LICENSE_EXCEPTIONS` introduce o aggiorna una deroga per un nome preciso, con licenza attesa e motivazione. Il controllo dell'uso runtime si applica a ogni eccezione.

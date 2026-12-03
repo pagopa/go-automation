@@ -1,5 +1,7 @@
 # Deployment Guide
 
+[← Torna al README](../../README.md)
+
 Questa guida spiega come preparare, pacchettizzare e rilasciare gli script di automazione.
 
 ## Overview del Processo
