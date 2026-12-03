@@ -62,7 +62,13 @@ export class GOJSONListExporter<TItem = Record<string, unknown>>
       mode: 'batch',
     });
 
-    const writer = await this.initializeStream();
+    let writer: GOListExporterStreamWriter<TItem>;
+    try {
+      writer = await this.initializeStream();
+    } catch (error) {
+      this.emit('export:error', { error: toError(error) });
+      throw error;
+    }
 
     try {
       for (const item of items) {

@@ -18,8 +18,9 @@ import type { GOFileListExporterOptions } from './GOFileListExporterOptions.js';
  * Generic file list exporter
  * Exports items to a file, one line per item
  *
- * Strings are written as they are. Any other item is written through the
- * `formatLine` option, or through `valueToString` when none is given.
+ * Every item is written through the `formatLine` option when one is given.
+ * Without it, strings are written as they are and any other item through
+ * `valueToString`.
  *
  * @template TItem - The type of items to export; plain strings by default
  */

@@ -300,6 +300,22 @@ describe('exportOutcomes', () => {
     await fs.rm(directory, { recursive: true, force: true });
   });
 
+  it('writes the whole item in the table formats, however deeply it nests', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-sync-report-'));
+    const { script } = fakeScript(directory);
+    let deep: Record<string, unknown> = { S: 'bottom' };
+    for (let level = 0; level < 8; level++) deep = { M: { inner: deep } };
+    const live = { cfg: deep };
+
+    await exportOutcomes(script, 'report.csv', 'csv', [{ ...outcome('drifted'), onlyLive: [{ key: 'k', live }] }]);
+
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    const written = await fs.readFile(path.join(directory, 'report.csv'), 'utf8');
+    assert.ok(written.includes(JSON.stringify(live).replaceAll('"', '""')));
+    assert.ok(!written.includes('Max Depth'));
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+
   it('keeps the item lists nested in json', async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-sync-report-'));
     const { script } = fakeScript(directory);

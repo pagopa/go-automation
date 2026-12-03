@@ -14,6 +14,7 @@
 
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOTextFileImporter } from '@pagopa/go-common/importers';
+import { isPlainObject } from '@pagopa/go-common/utils';
 import * as path from 'node:path';
 
 import type { RepositoryLayout, RepositoryTable } from '../types/index.js';
@@ -88,10 +89,10 @@ export function parseItems(text: string, source: string): ReadonlyArray<Record<s
       });
     }
 
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    if (!isPlainObject(parsed)) {
       throw new Error(`${source}:${String(index + 1)} is not a JSON object`);
     }
-    items.push(parsed as Record<string, unknown>);
+    items.push(parsed);
   }
 
   return items;

@@ -192,8 +192,8 @@ function tableRows(outcomes: ReadonlyArray<TableOutcome>): ReadonlyArray<Record<
         ...table,
         list,
         key: item.key,
-        live: item.live ?? '',
-        repository: item.repository ?? '',
+        live: item.live === undefined ? '' : JSON.stringify(item.live),
+        repository: item.repository === undefined ? '' : JSON.stringify(item.repository),
       })),
     );
 

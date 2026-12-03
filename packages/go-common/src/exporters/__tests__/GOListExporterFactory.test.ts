@@ -64,4 +64,19 @@ describe('createListExporter', () => {
     assert.equal(await exportRows('txt', options), 'missing\n3\n0\n');
     assert.equal(await exportRows('json', options), JSON.stringify(ROWS));
   });
+
+  it('reports through export:error an output directory that cannot be created', async () => {
+    const occupied = await tmp.write('occupied', '');
+
+    for (const format of ['csv', 'json', 'jsonl'] as const) {
+      const exporter = createListExporter({ outputPath: `${occupied}/rows.${format}`, format });
+      const errors: Error[] = [];
+      exporter.on('export:error', ({ error }) => {
+        errors.push(error);
+      });
+
+      await assert.rejects(exporter.export(ROWS));
+      assert.equal(errors.length, 1, format);
+    }
+  });
 });

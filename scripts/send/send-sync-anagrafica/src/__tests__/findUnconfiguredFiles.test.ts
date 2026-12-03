@@ -14,6 +14,8 @@ import { describe, it } from 'node:test';
 
 import { findUnconfiguredFiles } from '../libs/findUnconfiguredFiles.js';
 
+import { makeTable } from './fixtures.js';
+
 describe('findUnconfiguredFiles', () => {
   it('looks in the environment directory and in the shared one', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'send-sync-unconf-'));
@@ -34,7 +36,7 @@ describe('findUnconfiguredFiles', () => {
     const found = await findUnconfiguredFiles(
       { configPath: root, env: 'test', confDir: '_conf', dynamodbDir: 'dynamodb' },
       ['core'],
-      ['pn-Known'],
+      [makeTable({ name: 'pn-Known', account: 'core' })],
     );
 
     assert.deepEqual(found.map((file) => file.name).sort(), ['pn-Env', 'pn-Shared']);
@@ -53,5 +55,25 @@ describe('findUnconfiguredFiles', () => {
     await fs.writeFile(path.join(root, 'test', '_conf', 'core', 'dynamodb'), '');
 
     await assert.rejects(findUnconfiguredFiles(layout, ['core'], []), { code: 'ENOTDIR' });
+  });
+
+  it('reports a file left in the directory of an account that does not own the table', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'send-sync-unconf-'));
+    const directory = path.join(root, 'test', '_conf', 'core', 'dynamodb');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    await fs.mkdir(directory, { recursive: true });
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    await fs.writeFile(path.join(directory, 'pn-EcAnagrafica.json'), '');
+
+    const found = await findUnconfiguredFiles(
+      { configPath: root, env: 'test', confDir: '_conf', dynamodbDir: 'dynamodb' },
+      ['core'],
+      [makeTable({ name: 'pn-EcAnagrafica', account: 'confinfo' })],
+    );
+
+    assert.deepEqual(
+      found.map((file) => `${file.account}/${file.name}`),
+      ['core/pn-EcAnagrafica'],
+    );
   });
 });

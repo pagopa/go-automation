@@ -77,7 +77,7 @@ export async function main(script: GOScript): Promise<void> {
         // Logical account names, which are the repository directory names; the
         // `accounts.*` settings are profile-name markers and may differ.
         ANAGRAFICA_ACCOUNTS,
-        [...declared.map((table) => table.name)],
+        declared,
       );
 
   const outcomes = [...compared, ...unconfiguredOutcomes(unconfigured)];

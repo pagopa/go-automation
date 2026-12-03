@@ -34,3 +34,4 @@ export * from './binary/GOBinaryFileExporterOptions.js';
 // File Exporter
 export * from './file/GOFileListExporter.js';
 export * from './file/GOFileListExporterOptions.js';
+export * from './file/GOFileLineFormatter.js';
