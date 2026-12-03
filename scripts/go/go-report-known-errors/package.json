@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -b",
     "start": "pnpm build && node dist/index.js",
-    "dev": "pnpm --filter=@pagopa/go-runbook build && tsx src/index.ts",
+    "dev": "pnpm --filter=@pagopa/go-runbook --filter=@go-automation/go-script build && tsx src/index.ts",
     "watch": "tsc --watch",
     "clean": "rm -rf dist *.tsbuildinfo",
     "test": "pnpm --filter=@pagopa/go-runbook build && node --import tsx/esm --test --experimental-test-isolation=none 'src/**/__tests__/**/*.test.ts'"
