@@ -250,9 +250,7 @@ export async function retrieveAttachmentsFromIun(
     }
   }
 
-  logger.info(
-    `Riepilogo estrazione: ${attachmentsExtractedCount} allegati (${validPdfAttachmentKeys.length} idonei per validazione PDF, ${skippedAttachmentsDeleteMarkerCount} scartati con delete marker) e ${aarsExtractedCount} AAR (${glacierEligibleAarKeys.length} eleggibili Glacier >1 anno, ${skippedAarActiveTierCount} in active tier <=1 anno).`,
-  );
+  logger.info(`Estrazione completata`);
 
   await attachmentsStream.close();
   await aarStream.close();

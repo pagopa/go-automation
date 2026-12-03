@@ -220,9 +220,7 @@ export async function getNotificationAttachments(
     }
   }
 
-  logger.info(
-    `Elaborazione Get Attachments completata: ${notificationsFound} notifiche trovate (${notificationsNotFound} non trovate), ${attachmentsFound} allegati trovati (${attachmentsNotFound} non trovate), ${deleteMarkersFound} con delete marker.`,
-  );
+  logger.info(`Elaborazione Get Attachments completata`);
 
   await csvStream.close();
   await notFoundNotificationsStream.close();

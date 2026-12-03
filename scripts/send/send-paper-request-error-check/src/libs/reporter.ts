@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'path';
 import type { GOScript } from '@go-automation/go-script';
 import { GOFileListExporter, GOJSONListExporter } from '@pagopa/go-common/exporters';
+import { extractIun, get } from '../utils/get.js';
 import type {
   CheckFeedbackResult,
   GetNotificationAttachmentsResult,
@@ -9,6 +10,7 @@ import type {
   PdfValidationResult,
   RetrieveAttachmentsResult,
   RetrieveGlacierResult,
+  VerifyPcRetryResult,
 } from '../types/index.js';
 import { resolveOutputPath } from '../utils/resolveOutputPath.js';
 
@@ -41,6 +43,7 @@ export class PaperRequestReporter {
   private retrieveAttachmentsResult: RetrieveAttachmentsResult | undefined;
   private glacierResult: RetrieveGlacierResult | undefined;
   private pdfValidationResult: PdfValidationResult | undefined;
+  private verifyPcRetryResult: VerifyPcRetryResult | undefined;
   private fetchTimelinesResult:
     | {
         totalIuns: number;
@@ -147,6 +150,15 @@ export class PaperRequestReporter {
   }
 
   /**
+   * Registra i risultati dello step finale di verifica PCRETRY su pn-EcRichiesteMetadati.
+   */
+  public recordVerifyPcRetry(result: VerifyPcRetryResult): void {
+    this.verifyPcRetryResult = result;
+    this.metrics.toResubmitCount += result.toResubmitCount;
+    this.metrics.errorsCount = (this.metrics.errorsCount ?? 0) + result.errorsCount;
+  }
+
+  /**
    * Genera i report finali (`summary_report.json` e `summary_report.csv`) e stampa la tabella riepilogativa su console.
    *
    * @param outputDir - Cartella di destinazione dei file di report
@@ -156,13 +168,47 @@ export class PaperRequestReporter {
     const timestamp = new Date().toISOString();
     const stepDetails: Record<string, unknown> = {};
 
+    let withFeedbackPath: string | undefined;
+    let withoutFeedbackPath: string | undefined;
+
     if (this.checkFeedbackResult) {
       const cf = this.checkFeedbackResult;
+
+      // 1. with_feedback.csv
+      withFeedbackPath = resolveOutputPath(script.paths, 'with_feedback.csv', outputDir);
+      const withFeedbackLines = [
+        'requestId,iun,feedbackType,timelineElementId,timestamp,details',
+        ...cf.foundRequestIds.map((item) => {
+          const iun = extractIun(item.requestId);
+          const category = get<string>(item.event, 'category', 'UNKNOWN');
+          const elementId = get<string>(item.event, 'timelineElementId', '');
+          const eventTimestamp = get<string>(item.event, 'timestamp', '');
+          const detailsObj = get<Record<string, unknown> | undefined>(item.event, 'details');
+          const detailsStr = detailsObj ? `"${JSON.stringify(detailsObj).replace(/"/g, '""')}"` : '';
+          return `"${item.requestId}","${iun}","${category}","${elementId}","${eventTimestamp}",${detailsStr}`;
+        }),
+      ];
+      const withFeedbackExporter = new GOFileListExporter({ outputPath: withFeedbackPath });
+      await withFeedbackExporter.export(withFeedbackLines);
+
+      // 2. without_feedback.csv
+      withoutFeedbackPath = resolveOutputPath(script.paths, 'without_feedback.csv', outputDir);
+      const withoutFeedbackLines = [
+        'requestId,iun',
+        ...cf.notFoundRequestIds.map((rid) => `"${rid}","${extractIun(rid)}"`),
+      ];
+      const withoutFeedbackExporter = new GOFileListExporter({ outputPath: withoutFeedbackPath });
+      await withoutFeedbackExporter.export(withoutFeedbackLines);
+
       stepDetails['checkFeedback'] = {
         totalChecked: cf.totalChecked,
         withFeedback: cf.foundCount,
         withoutFeedback: cf.notFoundCount,
         failed: cf.failedCount ?? cf.failedRequestIds?.length ?? 0,
+        files: {
+          withFeedback: withFeedbackPath,
+          withoutFeedback: withoutFeedbackPath,
+        },
       };
     }
 
@@ -223,6 +269,17 @@ export class PaperRequestReporter {
       };
     }
 
+    if (this.verifyPcRetryResult) {
+      const pr = this.verifyPcRetryResult;
+      stepDetails['verifyPcRetry'] = {
+        totalChecked: pr.totalChecked,
+        toResubmitCount: pr.toResubmitCount,
+        discardedCount: pr.discardedCount,
+        errorsCount: pr.errorsCount,
+        statusCounters: pr.statusCounters,
+      };
+    }
+
     const reportData = {
       timestamp,
       metrics: this.metrics,
@@ -273,6 +330,12 @@ export class PaperRequestReporter {
     script.logger.info(`📄 Report salvato in:`);
     script.logger.info(`   - JSON: ${jsonPath}`);
     script.logger.info(`   - CSV:  ${csvPath}`);
+    if (withFeedbackPath) {
+      script.logger.info(`   - With Feedback:    ${withFeedbackPath}`);
+    }
+    if (withoutFeedbackPath) {
+      script.logger.info(`   - Without Feedback: ${withoutFeedbackPath}`);
+    }
     script.logger.info('----------------------------------------------------');
     script.logger.info(`Total Initial RequestIDs / IUNs : ${this.metrics.totalInitialRequestIds}`);
     script.logger.info('----------------------------------------------------');
@@ -343,6 +406,16 @@ export class PaperRequestReporter {
       );
     }
 
+    // Dettaglio per step: Verify PCRETRY
+    if (this.verifyPcRetryResult) {
+      const pr = this.verifyPcRetryResult;
+      script.logger.info(
+        `[Verify PCRETRY]     Request IDs verificati: ${pr.totalChecked}` +
+          ` → da risottomettere: ${pr.toResubmitCount}, scartati (senza errori): ${pr.discardedCount}` +
+          `, errori: ${pr.errorsCount}`,
+      );
+    }
+
     script.logger.info('----------------------------------------------------');
     script.logger.info(`Total initial Requests         : ${this.metrics.totalInitialRequestIds}`);
     script.logger.info(`Requests with Feedback         : ${this.metrics.withFeedback}`);
@@ -352,6 +425,7 @@ export class PaperRequestReporter {
     script.logger.info(`Viewed Requests                : ${this.metrics.viewedCount}`);
     script.logger.info(`Canceled Requests              : ${this.metrics.canceledCount}`);
     script.logger.info(`Refined Requests               : ${this.metrics.refinedCount}`);
+    script.logger.info(`To Resubmit (PCRETRY)          : ${this.metrics.toResubmitCount}`);
     script.logger.info(`Invalid Attachments            : ${this.metrics.invalidAttachmentsCount}`);
     script.logger.info(`Glacier Restored Objects       : ${this.metrics.glacierRestoredCount}`);
     script.logger.info(`Valid PDFs Checked             : ${this.metrics.validPdfCount ?? 0}`);

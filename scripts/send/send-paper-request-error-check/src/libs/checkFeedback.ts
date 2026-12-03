@@ -136,10 +136,6 @@ export async function checkFeedbackFromRequestIds(
     throw new AggregateError(closeErrors, 'One or more feedback report streams failed to close');
   }
 
-  logger.info(
-    `Verifica feedback completata: ${foundRequestIds.length} trovati, ${notFoundRequestIds.length} non trovati, ${failedRequestIds.length} falliti su ${requestIds.length} totali.`,
-  );
-
   return {
     totalChecked: requestIds.length,
     foundCount: foundRequestIds.length,
