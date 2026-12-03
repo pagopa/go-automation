@@ -1,5 +1,13 @@
 # @pagopa/go-common
 
+## 1.0.0-next.3
+
+### Minor Changes
+
+- [#313](https://github.com/pagopa/go-automation/pull/313) [`1f43b6c`](https://github.com/pagopa/go-automation/commit/1f43b6ce4623a04ba88b65e6519aea0ebc7e586a) - Aggiunge `createListExporter`, che crea l'esportatore di liste adatto a un `GOExportFormat`. `GOFileListExporter` accetta elementi di qualsiasi tipo con l'opzione `formatLine`. `GOCSVListExporter`, `GOJSONListExporter` e `GOHTMLListExporter` creano la cartella di destinazione se manca.
+
+- [#313](https://github.com/pagopa/go-automation/pull/313) [`801ab79`](https://github.com/pagopa/go-automation/commit/801ab7987e5356973a4d89e703552877d9a6abc9) - Aggiunge `listFiles` a `@pagopa/go-common/files`: elenca i file di una cartella, filtrati per estensione, e con `optional` legge come vuota una cartella che non esiste.
+
 ## 1.0.0-next.2
 
 ### Minor Changes

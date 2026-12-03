@@ -7,6 +7,8 @@ export * from './GOListExporter.js';
 export * from './GOListExporterStreamWriter.js';
 export * from './GOOrderedListExporterStreamWriter.js';
 export * from './GOListExporterEvents.js';
+export * from './GOListExporterFactory.js';
+export * from './GOListExporterFactoryOptions.js';
 
 // CSV Exporter
 export * from './csv/GOCSVListExporter.js';
@@ -32,3 +34,4 @@ export * from './binary/GOBinaryFileExporterOptions.js';
 // File Exporter
 export * from './file/GOFileListExporter.js';
 export * from './file/GOFileListExporterOptions.js';
+export * from './file/GOFileLineFormatter.js';
