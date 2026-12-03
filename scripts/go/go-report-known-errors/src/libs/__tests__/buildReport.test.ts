@@ -110,6 +110,22 @@ describe('buildReport', () => {
     ]);
   });
 
+  it('finds the Watchtower resolution by its title regardless of spacing', () => {
+    const [send] = buildReport(
+      [descriptor('rb-a', ['alarm-a'], goError('SEND_LAMBDA_RA_ONE', 'Uno  errore'))],
+      [yamlRunbook('rb-a', [yamlError('SEND_LAMBDA_RA_ONE', { title: 'Uno errore' })])],
+      snapshot([
+        wtError('SEND_LAMBDA_RA_ONE', {
+          name: 'Uno errore',
+          resolutions: [{ title: ' Uno errore ', instructions: 'Nessuna azione' }],
+        }),
+      ]),
+      GENERATED_AT,
+    ).products;
+
+    assert.deepEqual(send?.differences, []);
+  });
+
   it('does not let a code filed under another product in Watchtower count for its own product', () => {
     const [interop, send] = buildReport(
       [descriptor('rb-a', ['alarm-a'], goError('SEND_LAMBDA_RA_ONE'))],

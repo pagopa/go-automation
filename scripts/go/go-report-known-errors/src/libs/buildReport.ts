@@ -98,8 +98,9 @@ function valuesOf(
     const title =
       catalog?.knownError.title ?? declarations.find(({ knownError }) => knownError.title)?.knownError.title;
     const { resolutions } = watchtower;
+    const wanted = normalized(title ?? watchtower.name);
     const resolution =
-      resolutions.find((candidate) => candidate.title === (title ?? watchtower.name)) ??
+      resolutions.find((candidate) => normalized(candidate.title) === wanted) ??
       (title === undefined && resolutions.length === 1 ? resolutions[0] : undefined);
     const texts: Readonly<Record<KnownErrorField, string | null | undefined>> = {
       title: watchtower.name,
