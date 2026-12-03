@@ -198,6 +198,17 @@ describe('renderOutcomes', () => {
     assert.deepEqual(logs.sections, ['confinfo (send-confinfo-test)', 'core (send-core-test)']);
   });
 
+  it('heads the files the map does not declare without an empty profile', () => {
+    const { script, logs } = fakeScript();
+
+    renderOutcomes(script, [
+      { ...outcome('aligned'), account: 'core', profile: 'send-core-test' },
+      ...unconfiguredOutcomes([{ account: 'core', source: '/repo/pn-Orphan.json', name: 'pn-Orphan' }]),
+    ]);
+
+    assert.deepEqual(logs.sections, ['core (send-core-test)', 'core: files the table map does not declare']);
+  });
+
   it('sends a blocking status to the error channel and drift to the warning one', () => {
     const { script, logs } = fakeScript();
 
@@ -266,5 +277,40 @@ describe('exportOutcomes', () => {
     await exportOutcomes(script, 'report.json', 'json', []);
 
     assert.ok(!logs.lines.some((line) => line.includes('Report written')));
+  });
+
+  it('writes the table formats one row per item, and one row for a table with none', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-sync-report-'));
+    const { script } = fakeScript(directory);
+    const drifted: TableOutcome = {
+      ...outcome('drifted'),
+      different: [{ key: 'a', live: { v: { S: '1' } }, repository: { v: { S: '2' } } }],
+      onlyLive: [{ key: 'b', live: { v: { S: '3' } } }],
+    };
+
+    await exportOutcomes(script, 'report.csv', 'csv', [drifted, { ...outcome('aligned'), table: 'pn-SmStates' }]);
+
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    const lines = (await fs.readFile(path.join(directory, 'report.csv'), 'utf8')).trim().split('\n');
+    assert.equal(lines[0], 'account,table,profile,status,detail,list,key,live,repository');
+    assert.equal(lines.length, 4);
+    assert.match(lines[1] ?? '', /,different,a,/);
+    assert.match(lines[2] ?? '', /,onlyLive,b,.*,$/);
+    assert.match(lines[3] ?? '', /^confinfo,pn-SmStates,send-confinfo-test,aligned,,,,,$/);
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+
+  it('keeps the item lists nested in json', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'send-sync-report-'));
+    const { script } = fakeScript(directory);
+
+    await exportOutcomes(script, 'report.json', 'json', [
+      { ...outcome('drifted'), onlyLive: [{ key: 'b', live: {} }] },
+    ]);
+
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dalla mkdtemp di questo test.
+    const written = JSON.parse(await fs.readFile(path.join(directory, 'report.json'), 'utf8')) as TableOutcome[];
+    assert.deepEqual(written[0]?.onlyLive, [{ key: 'b', live: {} }]);
+    await fs.rm(directory, { recursive: true, force: true });
   });
 });

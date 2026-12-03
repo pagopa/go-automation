@@ -16,7 +16,7 @@ import {
  */
 export const scriptMetadata: GOScriptMetadata = {
   name: 'Send Sync Anagrafica',
-  version: '2.0.0',
+  version: '1.0.0',
   description: 'Compares the anagrafica tables against pn-configuration and syncs the drift',
   authors: ['Team GO - Gestione Operativa'],
   keywords: ['send', 'anagrafica', 'dynamodb', 'drift', 'sync', 'configuration'],

@@ -19,6 +19,7 @@ import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { createListExporter } from '@pagopa/go-common/exporters';
 import { GOPathType } from '@pagopa/go-common/files';
+import { TABLE_FILE_EXTENSION } from './loadRepositoryItems.js';
 import type { TableSnapshot, TableSyncPlan } from '../types/index.js';
 
 /** Directory, inside the run's output directory, that holds the snapshots. */
@@ -47,7 +48,10 @@ export async function snapshotPlans(
     const items = overwrittenItems(plan);
     if (items.length === 0) continue;
 
-    const outputPath = script.paths.resolvePath(`${SNAPSHOT_DIRECTORY}/${plan.table}.json`, GOPathType.OUTPUT);
+    const outputPath = script.paths.resolvePath(
+      `${SNAPSHOT_DIRECTORY}/${plan.table}${TABLE_FILE_EXTENSION}`,
+      GOPathType.OUTPUT,
+    );
     try {
       const exporter = createListExporter({ outputPath, format: 'jsonl' });
       await exporter.export(items);

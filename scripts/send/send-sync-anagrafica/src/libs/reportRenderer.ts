@@ -17,7 +17,7 @@
 import type { GOScript } from '@go-automation/go-script';
 import { createListExporter, type GOExportFormat } from '@pagopa/go-common/exporters';
 import { GOPathType } from '@pagopa/go-common/files';
-import type { TableOutcome, TableStatus, UnconfiguredFile } from '../types/index.js';
+import type { TableComparison, TableOutcome, TableStatus, UnconfiguredFile } from '../types/index.js';
 
 /** Statuses that mean the run could not answer for a table. */
 const UNANSWERED: ReadonlyArray<TableStatus> = ['missing-file', 'unconfigured', 'failed'];
@@ -31,6 +31,18 @@ const STRICT_ONLY: ReadonlyArray<TableStatus> = ['missing-file', 'unconfigured']
 /** How many differing items are listed before the report file takes over. */
 const SAMPLE_SIZE = 5;
 
+/** Formats whose rows can carry the item lists nested as they are. */
+const NESTED_FORMATS: ReadonlySet<GOExportFormat> = new Set<GOExportFormat>(['json', 'jsonl']);
+
+/** The item lists of an outcome, named as the nested report names them. */
+const ITEM_LISTS: ReadonlyArray<keyof TableComparison> = [
+  'different',
+  'onlyLive',
+  'onlyRepository',
+  'protectedItems',
+  'protectedInFile',
+];
+
 /**
  * Prints one line per table, plus a sample of what differs.
  *
@@ -38,12 +50,17 @@ const SAMPLE_SIZE = 5;
  * @param outcomes - Every table outcome
  */
 export function renderOutcomes(script: GOScript, outcomes: ReadonlyArray<TableOutcome>): void {
-  let account = '';
+  let header = '';
 
   for (const outcome of outcomes) {
-    if (outcome.account !== account) {
-      account = outcome.account;
-      script.logger.section(`${account} (${outcome.profile})`);
+    // Only a file the map does not declare has no profile: nothing was read for it.
+    const current =
+      outcome.profile === ''
+        ? `${outcome.account}: files the table map does not declare`
+        : `${outcome.account} (${outcome.profile})`;
+    if (current !== header) {
+      header = current;
+      script.logger.section(header);
     }
 
     const line = `${outcome.table}: ${outcome.detail}`;
@@ -142,10 +159,46 @@ export async function exportOutcomes(
   const outputPath = script.paths.resolvePath(outputFile, GOPathType.OUTPUT);
   // The full items go in the report and nowhere else, so the rows carry them
   // whole rather than a rendered summary that would have to be read back.
-  const rows: ReadonlyArray<Record<string, unknown>> = outcomes.map((outcome) => ({ ...outcome }));
+  const rows: ReadonlyArray<Record<string, unknown>> = NESTED_FORMATS.has(format)
+    ? outcomes.map((outcome) => ({ ...outcome }))
+    : tableRows(outcomes);
   const exporter = createListExporter({ outputPath, format });
   await exporter.export(rows);
   script.logger.success(`Report written to: ${outputPath}`);
+}
+
+/**
+ * Flattens the outcomes into one row per item, for the formats that are a table.
+ *
+ * A nested list has no cell to go in, so every item gets its own row, carrying
+ * its table, the list it belongs to and both sides of it. A table with no item
+ * still gets one row, so every table appears in the report. Every row has the
+ * same columns, because the table formats take theirs from the first row.
+ *
+ * @param outcomes - Every table outcome
+ * @returns The rows of the report
+ */
+function tableRows(outcomes: ReadonlyArray<TableOutcome>): ReadonlyArray<Record<string, unknown>> {
+  return outcomes.flatMap((outcome): ReadonlyArray<Record<string, unknown>> => {
+    const table = {
+      account: outcome.account,
+      table: outcome.table,
+      profile: outcome.profile,
+      status: outcome.status,
+      detail: outcome.detail,
+    };
+    const items = ITEM_LISTS.flatMap((list) =>
+      outcome[list].map((item) => ({
+        ...table,
+        list,
+        key: item.key,
+        live: item.live ?? '',
+        repository: item.repository ?? '',
+      })),
+    );
+
+    return items.length > 0 ? items : [{ ...table, list: '', key: '', live: '', repository: '' }];
+  });
 }
 
 /**
