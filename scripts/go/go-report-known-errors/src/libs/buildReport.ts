@@ -245,43 +245,51 @@ export function buildReport(
         }
       }
     }
+    const productWatchtower = new Map<string, WatchtowerKnownError>();
+    for (const knownError of source.watchtower) {
+      if (!productWatchtower.has(knownError.code)) productWatchtower.set(knownError.code, knownError);
+    }
+    const runbooksOf = (code: string): ReadonlyArray<RunbookDescriptor> =>
+      (catalog.get(code)?.runbooks ?? []).filter((runbook) => runbook.product === product);
+    const declarationsOf = (code: string): ReadonlyArray<YamlDeclaration> =>
+      (yaml.get(code) ?? []).filter((declaration) => declaration.product === product);
     const differences: KnownErrorDifference[] = [];
     for (const code of new Set([...source.goCodes, ...source.yamlCodes])) {
-      const values = valuesOf(catalog.get(code), yaml.get(code) ?? [], watchtower.get(code));
+      const goRunbook = source.goCodes.has(code) ? catalog.get(code) : undefined;
+      const values = valuesOf(goRunbook, declarationsOf(code), productWatchtower.get(code));
       for (const field of FIELDS) {
         const texts = new Set(values[field].map(({ text }) => normalized(text)));
         if (texts.size > 1) differences.push({ code, field, values: values[field] });
       }
     }
     const goCodes = [...source.goCodes];
-    const firstRunbook = (code: string): string =>
-      catalog.get(code)?.runbooks[0]?.key ?? yaml.get(code)?.[0]?.runbook ?? '';
+    const firstRunbook = (code: string): string => runbooksOf(code)[0]?.key ?? declarationsOf(code)[0]?.runbook ?? '';
     return {
       product,
       totals: {
         goRunbook: goCodes.length,
         yaml: source.yamlCodes.size,
         watchtower: source.watchtower.length,
-        inAll: goCodes.filter((code) => yaml.has(code) && watchtower.has(code)).length,
+        inAll: goCodes.filter((code) => source.yamlCodes.has(code) && productWatchtower.has(code)).length,
       },
       missingInYaml,
       missingInWatchtower: goCodes
-        .filter((code) => !watchtower.has(code))
+        .filter((code) => !productWatchtower.has(code))
         .map((code) => ({ code, runbook: firstRunbook(code) })),
       runbooksWithoutYaml: source.descriptors.filter(({ key }) => !yamlOf.has(key)).map(({ key }) => key),
       yamlWithoutRunbook: source.unpairedYaml,
       extraInYaml: [...source.yamlCodes]
-        .filter((code) => !catalog.has(code))
+        .filter((code) => !source.goCodes.has(code))
         .map((code) => ({ code, runbook: firstRunbook(code) })),
       extraInWatchtower: source.watchtower
         .map(({ code }) => code)
-        .filter((code) => formErrorOf(code) === undefined && !catalog.has(code) && !yaml.has(code)),
+        .filter((code) => formErrorOf(code) === undefined && !source.goCodes.has(code) && !source.yamlCodes.has(code)),
       v1Count: source.watchtower.filter(({ code }) => code.startsWith(V1_PREFIX) && code !== UNCLASSIFIED_CODE).length,
       unclassifiedCount: source.watchtower.filter(({ code }) => code === UNCLASSIFIED_CODE).length,
       differences,
       linkIssues: source.watchtower
-        .filter(({ archived, code }) => !archived && catalog.has(code))
-        .map((knownError) => linkIssueOf(knownError, catalog.get(knownError.code)?.runbooks ?? [], snapshot))
+        .filter(({ archived, code }) => !archived && source.goCodes.has(code))
+        .map((knownError) => linkIssueOf(knownError, runbooksOf(knownError.code), snapshot))
         .filter((issue) => issue !== undefined),
       formIssues: source.formIssues,
     };

@@ -110,6 +110,24 @@ describe('buildReport', () => {
     ]);
   });
 
+  it('does not let a code filed under another product in Watchtower count for its own product', () => {
+    const [interop, send] = buildReport(
+      [descriptor('rb-a', ['alarm-a'], goError('SEND_LAMBDA_RA_ONE'))],
+      [yamlRunbook('rb-a', [yamlError('SEND_LAMBDA_RA_ONE')])],
+      snapshot([wtError('SEND_LAMBDA_RA_ONE', { product: 'INTEROP', name: 'Altro' })]),
+      GENERATED_AT,
+    ).products;
+
+    assert.equal(send?.product, 'SEND');
+    assert.deepEqual(send?.totals, { goRunbook: 1, yaml: 1, watchtower: 0, inAll: 0 });
+    assert.deepEqual(send?.missingInWatchtower, [{ code: 'SEND_LAMBDA_RA_ONE', runbook: 'rb-a' }]);
+    assert.deepEqual(send?.differences, []);
+    assert.equal(interop?.product, 'INTEROP');
+    assert.deepEqual(interop?.extraInWatchtower, ['SEND_LAMBDA_RA_ONE']);
+    assert.deepEqual(interop?.differences, []);
+    assert.deepEqual(interop?.linkIssues, []);
+  });
+
   it('compares every YAML runbook paired with the same runbook, each by its own alarm name', () => {
     const [send] = buildReport(
       [descriptor('rb-a', ['alarm-a', 'alarm-b'], goError('SEND_LAMBDA_RA_COMMON'), goError('SEND_LAMBDA_RA_ONE'))],
