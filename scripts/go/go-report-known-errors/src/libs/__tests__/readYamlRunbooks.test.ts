@@ -54,6 +54,25 @@ describe('parseYamlRunbook', () => {
     assert.equal(runbook?.isAlarm, false);
   });
 
+  it('replaces the variables of the alarm names, the block ones over those of the runbook', () => {
+    const runbook = parseYamlRunbook({
+      metadata: { id: 'templated' },
+      variables: { canonical_alarm: 'pn-canonical-Alarm', alarm_names: ['{{ canonical_alarm }}-2'] },
+      blocks: [
+        { block: 'common/header', vars: { alarm_name: '{{ canonical_alarm }}' } },
+        { block: 'common/header', vars: { canonical_alarm: 'pn-block-Alarm', alarm_name: '{{canonical_alarm}}' } },
+        { block: 'common/header', vars: { alarm_name: '{{ missing }}' } },
+      ],
+    });
+
+    assert.deepEqual(runbook?.alarmNames, [
+      'pn-canonical-Alarm-2',
+      'pn-canonical-Alarm',
+      'pn-block-Alarm',
+      '{{ missing }}',
+    ]);
+  });
+
   it('returns undefined for a document without metadata.id or blocks', () => {
     assert.equal(parseYamlRunbook({ metadata: { id: 'x' } }), undefined);
     assert.equal(parseYamlRunbook({ blocks: [] }), undefined);

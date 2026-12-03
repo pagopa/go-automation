@@ -37,8 +37,11 @@ function textOf(value: YAMLValue, scope: Readonly<Record<string, YAMLValue>>): s
   });
 }
 
-function alarmNamesOf(vars: Readonly<Record<string, YAMLValue>>): string[] {
-  return [...stringsOf(vars['alarm_name']), ...stringsOf(vars['alarm_names'])];
+/** The alarm names of the variables, with their `{{ name }}` variables replaced from the scope. */
+function alarmNamesOf(vars: Readonly<Record<string, YAMLValue>>, scope: Readonly<Record<string, YAMLValue>>): string[] {
+  return [...stringsOf(vars['alarm_name']), ...stringsOf(vars['alarm_names'])].map(
+    (name) => textOf(name, scope) ?? name,
+  );
 }
 
 function knownErrorsOf(list: YAMLValue, scope: Readonly<Record<string, YAMLValue>>): YamlKnownError[] {
@@ -76,16 +79,15 @@ export function parseYamlRunbook(
   const { metadata, variables, blocks } = document;
   if (!isYAMLObject(metadata) || typeof metadata['id'] !== 'string' || !Array.isArray(blocks)) return undefined;
   const runbookVars = isYAMLObject(variables) ? variables : {};
-  const alarmNames = new Set(alarmNamesOf(runbookVars));
+  const alarmNames = new Set(alarmNamesOf(runbookVars, runbookVars));
   const knownErrors: YamlKnownError[] = [];
   let hasSharedReferences = false;
   for (const entry of blocks.filter(isYAMLObject)) {
     const vars = isYAMLObject(entry['vars']) ? entry['vars'] : {};
-    for (const name of alarmNamesOf(vars)) alarmNames.add(name);
+    const scope = { ...runbookVars, ...vars };
+    for (const name of alarmNamesOf(vars, scope)) alarmNames.add(name);
     if (typeof entry['block'] !== 'string' || !KNOWN_ERROR_BLOCKS.has(entry['block'])) continue;
-    knownErrors.push(
-      ...knownErrorsOf(vars['known_errors'] ?? runbookVars['known_errors'], { ...runbookVars, ...vars }),
-    );
+    knownErrors.push(...knownErrorsOf(vars['known_errors'] ?? runbookVars['known_errors'], scope));
     hasSharedReferences ||= SHARED_REFERENCES.some((key) => vars[key] !== undefined || runbookVars[key] !== undefined);
   }
   return {
