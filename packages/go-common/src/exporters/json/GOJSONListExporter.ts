@@ -3,6 +3,7 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
 
 import { GOEventEmitterBase } from '../../events/GOEventEmitterBase.js';
 import { toError } from '../../errors/GOErrorUtils.js';
@@ -103,11 +104,11 @@ export class GOJSONListExporter<TItem = Record<string, unknown>>
   /**
    * Initialize streaming
    */
-  // eslint-disable-next-line @typescript-eslint/require-await
   private async initializeStream(): Promise<GOListExporterStreamWriter<TItem>> {
     // Create write stream
     const encoding = this.options.encoding ?? 'utf8';
     const destination = this.options.outputPath;
+    await fs.promises.mkdir(path.dirname(destination), { recursive: true });
     this.writeStream = fs.createWriteStream(destination, { encoding: encoding });
 
     // JSONL doesn't need opening bracket

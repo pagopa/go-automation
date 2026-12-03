@@ -17,8 +17,8 @@
 
 import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
+import { createListExporter } from '@pagopa/go-common/exporters';
 import { GOPathType } from '@pagopa/go-common/files';
-import { createRowListExporter } from './createRowListExporter.js';
 import type { TableSnapshot, TableSyncPlan } from '../types/index.js';
 
 /** Directory, inside the run's output directory, that holds the snapshots. */
@@ -49,7 +49,8 @@ export async function snapshotPlans(
 
     const outputPath = script.paths.resolvePath(`${SNAPSHOT_DIRECTORY}/${plan.table}.json`, GOPathType.OUTPUT);
     try {
-      await createRowListExporter(outputPath, 'jsonl').export(items);
+      const exporter = createListExporter({ outputPath, format: 'jsonl' });
+      await exporter.export(items);
     } catch (error: unknown) {
       throw new Error(
         `Could not save the pre-write snapshot of ${plan.table} to ${outputPath}: ${getErrorMessage(error)}. ` +

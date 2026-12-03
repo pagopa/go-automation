@@ -15,9 +15,8 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
-import type { GOExportFormat } from '@pagopa/go-common/exporters';
+import { createListExporter, type GOExportFormat } from '@pagopa/go-common/exporters';
 import { GOPathType } from '@pagopa/go-common/files';
-import { createRowListExporter } from './createRowListExporter.js';
 import type { TableOutcome, TableStatus, UnconfiguredFile } from '../types/index.js';
 
 /** Statuses that mean the run could not answer for a table. */
@@ -144,7 +143,8 @@ export async function exportOutcomes(
   // The full items go in the report and nowhere else, so the rows carry them
   // whole rather than a rendered summary that would have to be read back.
   const rows: ReadonlyArray<Record<string, unknown>> = outcomes.map((outcome) => ({ ...outcome }));
-  await createRowListExporter(outputPath, format).export(rows);
+  const exporter = createListExporter({ outputPath, format });
+  await exporter.export(rows);
   script.logger.success(`Report written to: ${outputPath}`);
 }
 

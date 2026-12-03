@@ -3,4 +3,4 @@
  */
 
 export { GOFileListExporter } from './GOFileListExporter.js';
-export type { GOFileListExporterOptions } from './GOFileListExporterOptions.js';
+export type { GOFileLineFormatter, GOFileListExporterOptions } from './GOFileListExporterOptions.js';

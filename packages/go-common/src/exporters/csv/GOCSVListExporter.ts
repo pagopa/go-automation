@@ -3,6 +3,7 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
 
 import { stringify, Stringifier } from 'csv-stringify';
 
@@ -127,7 +128,7 @@ export class GOCSVListExporter<TItem extends Record<string, unknown>>
       mode: 'batch',
     });
 
-    const writer = this.initializeStream();
+    const writer = await this.initializeStream();
 
     try {
       for (const item of items) {
@@ -173,13 +174,15 @@ export class GOCSVListExporter<TItem extends Record<string, unknown>>
       destination: this.options.outputPath,
       mode: 'stream',
     });
-    return Promise.resolve(this.initializeStream());
+    return this.initializeStream();
   }
 
   /**
    * Initialize streaming
    */
-  private initializeStream(): GOListExporterStreamWriter<TItem> {
+  private async initializeStream(): Promise<GOListExporterStreamWriter<TItem>> {
+    await fs.promises.mkdir(path.dirname(this.options.outputPath), { recursive: true });
+
     this.streamError = undefined;
     this.streamErrorForwarder = undefined;
     this.closePromise = undefined;

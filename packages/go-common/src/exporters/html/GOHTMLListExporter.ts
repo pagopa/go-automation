@@ -3,6 +3,7 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
 
 import { GOEventEmitterBase } from '../../events/GOEventEmitterBase.js';
 import { toError } from '../../errors/GOErrorUtils.js';
@@ -135,6 +136,7 @@ export class GOHTMLListExporter<TItem extends Record<string, unknown>>
       .replace('{{date}}', date);
 
     // Write to file
+    await fs.promises.mkdir(path.dirname(this.options.outputPath), { recursive: true });
     await fs.promises.writeFile(this.options.outputPath, html, {
       encoding: this.options.encoding ?? 'utf8',
     });
@@ -221,6 +223,7 @@ export class GOHTMLListExporter<TItem extends Record<string, unknown>>
       .replace('{{count}}', String(this.exportedCount))
       .replace('{{date}}', date);
 
+    await fs.promises.mkdir(path.dirname(this.options.outputPath), { recursive: true });
     await fs.promises.writeFile(this.options.outputPath, html, {
       encoding: this.options.encoding ?? 'utf8',
     });
