@@ -184,7 +184,8 @@ export function buildReport(
   }
 
   const pairs = pairsOf(descriptors, yamlRunbooks);
-  const yamlOf = new Map([...pairs].map(([runbook, descriptor]) => [descriptor.key, runbook]));
+  const yamlOf = new Map<string, YamlRunbook[]>();
+  for (const [runbook, descriptor] of pairs) pushTo(yamlOf, descriptor.key, runbook);
   const yaml = new Map<string, YamlDeclaration[]>();
   for (const runbook of yamlRunbooks) {
     const unpairedAlarm = !pairs.has(runbook) && runbook.isAlarm;
@@ -237,11 +238,11 @@ export function buildReport(
   const productReport = ([product, source]: readonly [string, ProductSources]): ProductReport => {
     const missingInYaml: CodeLocation[] = [];
     for (const descriptor of source.descriptors) {
-      const runbook = yamlOf.get(descriptor.key);
-      if (runbook === undefined) continue;
-      const codes = new Set(runbook.knownErrors.map(({ code }) => code));
-      for (const { code } of descriptor.knownErrors) {
-        if (!codes.has(code)) missingInYaml.push({ code, runbook: descriptor.key });
+      for (const runbook of yamlOf.get(descriptor.key) ?? []) {
+        const codes = new Set(runbook.knownErrors.map(({ code }) => code));
+        for (const { code } of descriptor.knownErrors) {
+          if (!codes.has(code)) missingInYaml.push({ code, runbook: runbook.id });
+        }
       }
     }
     const differences: KnownErrorDifference[] = [];

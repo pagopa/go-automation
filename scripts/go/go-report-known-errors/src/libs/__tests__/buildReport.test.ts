@@ -110,6 +110,22 @@ describe('buildReport', () => {
     ]);
   });
 
+  it('compares every YAML runbook paired with the same runbook, each by its own alarm name', () => {
+    const [send] = buildReport(
+      [descriptor('rb-a', ['alarm-a', 'alarm-b'], goError('SEND_LAMBDA_RA_COMMON'), goError('SEND_LAMBDA_RA_ONE'))],
+      [
+        yamlRunbook('yaml-a', [yamlError('SEND_LAMBDA_RA_ONE')], ['alarm-a']),
+        yamlRunbook('yaml-b', [yamlError('SEND_LAMBDA_RA_COMMON'), yamlError('SEND_LAMBDA_RA_ONE')], ['alarm-b']),
+      ],
+      snapshot([]),
+      GENERATED_AT,
+    ).products;
+
+    assert.deepEqual(send?.missingInYaml, [{ code: 'SEND_LAMBDA_RA_COMMON', runbook: 'yaml-a' }]);
+    assert.deepEqual(send?.runbooksWithoutYaml, []);
+    assert.deepEqual(send?.yamlWithoutRunbook, []);
+  });
+
   it('reports what is missing and what is more, pairing a YAML runbook by an alarm name', () => {
     const [send] = buildReport(
       [
@@ -133,7 +149,7 @@ describe('buildReport', () => {
       GENERATED_AT,
     ).products;
 
-    assert.deepEqual(send?.missingInYaml, [{ code: 'SEND_LAMBDA_RA_TWO', runbook: 'rb-a' }]);
+    assert.deepEqual(send?.missingInYaml, [{ code: 'SEND_LAMBDA_RA_TWO', runbook: 'yaml-a' }]);
     assert.deepEqual(send?.missingInWatchtower, [
       { code: 'SEND_LAMBDA_RA_TWO', runbook: 'rb-a' },
       { code: 'SEND_LAMBDA_RB_ONE', runbook: 'rb-b' },
