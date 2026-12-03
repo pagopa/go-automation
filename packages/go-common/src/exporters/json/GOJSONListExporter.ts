@@ -104,7 +104,12 @@ export class GOJSONListExporter<TItem = Record<string, unknown>>
     // emit export started event
     const destination = this.options.outputPath;
     this.emit('export:started', { itemCount: 0, destination: destination, mode: 'stream' });
-    return this.initializeStream();
+    try {
+      return await this.initializeStream();
+    } catch (error) {
+      this.emit('export:error', { error: toError(error) });
+      throw error;
+    }
   }
 
   /**

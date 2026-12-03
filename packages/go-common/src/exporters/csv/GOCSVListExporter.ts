@@ -180,7 +180,12 @@ export class GOCSVListExporter<TItem extends Record<string, unknown>>
       destination: this.options.outputPath,
       mode: 'stream',
     });
-    return this.initializeStream();
+    try {
+      return await this.initializeStream();
+    } catch (error) {
+      this.emit('export:error', { error: toError(error) });
+      throw error;
+    }
   }
 
   /**

@@ -65,18 +65,20 @@ describe('createListExporter', () => {
     assert.equal(await exportRows('json', options), JSON.stringify(ROWS));
   });
 
-  it('reports through export:error an output directory that cannot be created', async () => {
+  it('reports through export:error an output directory that cannot be created, in batch and stream mode', async () => {
     const occupied = await tmp.write('occupied', '');
 
     for (const format of ['csv', 'json', 'jsonl'] as const) {
-      const exporter = createListExporter({ outputPath: `${occupied}/rows.${format}`, format });
-      const errors: Error[] = [];
-      exporter.on('export:error', ({ error }) => {
-        errors.push(error);
-      });
+      for (const mode of ['batch', 'stream'] as const) {
+        const exporter = createListExporter({ outputPath: `${occupied}/rows.${format}`, format });
+        const errors: Error[] = [];
+        exporter.on('export:error', ({ error }) => {
+          errors.push(error);
+        });
 
-      await assert.rejects(exporter.export(ROWS));
-      assert.equal(errors.length, 1, format);
+        await assert.rejects(mode === 'batch' ? exporter.export(ROWS) : exporter.exportStream());
+        assert.equal(errors.length, 1, `${format} ${mode}`);
+      }
     }
   });
 });
