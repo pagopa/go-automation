@@ -12,6 +12,7 @@
  * otherwise be silently ignored.
  */
 
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOTextFileImporter } from '@pagopa/go-common/importers';
 import * as path from 'node:path';
 
@@ -39,13 +40,27 @@ export interface RepositoryLayout {
   readonly dynamodbDir: string;
 }
 
+/** Extension a table file carries. */
+export const TABLE_FILE_EXTENSION = '.json';
+
+/**
+ * The two directories an account's table files may live in: the environment's
+ * own, then the one shared by every environment.
+ *
+ * @param layout - Repository layout
+ * @param account - Account directory
+ * @returns The directories, most specific first
+ */
+export function tableDirectories(layout: RepositoryLayout, account: string): ReadonlyArray<string> {
+  return [
+    path.join(layout.configPath, layout.env, layout.confDir, account, layout.dynamodbDir),
+    path.join(layout.configPath, layout.confDir, account, layout.dynamodbDir),
+  ];
+}
+
 /** The two paths a table's file may live at, most specific first. */
 export function candidatePaths(layout: RepositoryLayout, account: string, table: string): ReadonlyArray<string> {
-  const file = `${table}.json`;
-  return [
-    path.join(layout.configPath, layout.env, layout.confDir, account, layout.dynamodbDir, file),
-    path.join(layout.configPath, layout.confDir, account, layout.dynamodbDir, file),
-  ];
+  return tableDirectories(layout, account).map((directory) => path.join(directory, `${table}${TABLE_FILE_EXTENSION}`));
 }
 
 /**
@@ -90,7 +105,7 @@ export function parseItems(text: string, source: string): ReadonlyArray<Record<s
     try {
       parsed = JSON.parse(trimmed);
     } catch (error: unknown) {
-      throw new Error(`${source}:${String(index + 1)} is not valid JSON: ${(error as Error).message}`, {
+      throw new Error(`${source}:${String(index + 1)} is not valid JSON: ${getErrorMessage(error)}`, {
         cause: error,
       });
     }

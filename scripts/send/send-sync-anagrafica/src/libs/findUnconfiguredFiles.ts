@@ -14,10 +14,9 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
+import { isEnoentError } from '@pagopa/go-common/utils';
+import { TABLE_FILE_EXTENSION, tableDirectories } from './loadRepositoryItems.js';
 import type { RepositoryLayout } from './loadRepositoryItems.js';
-
-/** Extension a table file carries. */
-const TABLE_FILE_EXTENSION = '.json';
 
 /** A file found on disk that the table map does not declare. */
 export interface UnconfiguredFile {
@@ -47,16 +46,14 @@ export async function findUnconfiguredFiles(
   const found: UnconfiguredFile[] = [];
 
   for (const account of accounts) {
-    // The two places `loadRepositoryItems` reads a table from: the environment's
-    // own directory and the one shared by every environment.
-    const directories = [
-      path.join(layout.configPath, layout.env, layout.confDir, account, layout.dynamodbDir),
-      path.join(layout.configPath, layout.confDir, account, layout.dynamodbDir),
-    ];
-
-    for (const directory of directories) {
+    for (const directory of tableDirectories(layout, account)) {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- percorso costruito dal checkout che l'operatore ha indicato con --config-path.
-      const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+      const entries = await fs.readdir(directory, { withFileTypes: true }).catch((error: unknown) => {
+        // Only a directory that is not there means "no file"; any other error
+        // would silently hide the files the run is looking for.
+        if (isEnoentError(error)) return [];
+        throw error;
+      });
 
       for (const entry of entries) {
         if (!entry.isFile() || !entry.name.endsWith(TABLE_FILE_EXTENSION)) continue;

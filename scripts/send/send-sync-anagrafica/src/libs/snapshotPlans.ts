@@ -16,6 +16,7 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOPathType } from '@pagopa/go-common/files';
 import { createRowListExporter } from './createRowListExporter.js';
 import type { TableSyncPlan } from './planSync.js';
@@ -63,7 +64,7 @@ export async function snapshotPlans(
       await createRowListExporter(outputPath, 'jsonl').export(items);
     } catch (error: unknown) {
       throw new Error(
-        `Could not save the pre-write snapshot of ${plan.table} to ${outputPath}: ${(error as Error).message}. ` +
+        `Could not save the pre-write snapshot of ${plan.table} to ${outputPath}: ${getErrorMessage(error)}. ` +
           'Nothing was written.',
         { cause: error },
       );

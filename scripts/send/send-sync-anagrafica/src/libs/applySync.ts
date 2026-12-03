@@ -9,6 +9,7 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { DynamoDBBatchWriteError } from '@pagopa/go-aws/dynamodb';
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { displayKey, itemKey } from './itemKey.js';
@@ -108,7 +109,7 @@ export async function applyPlan(
       table: plan.table,
       written: 0,
       failed: plan.writes.map((write) => write.key),
-      error: (error as Error).message,
+      error: getErrorMessage(error),
     };
   }
 }

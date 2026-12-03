@@ -7,6 +7,7 @@
  */
 
 import type { GOScript } from '@go-automation/go-script';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { parseAwsProfileEntries } from '@pagopa/go-aws';
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { profileForAccount } from './profileForAccount.js';
@@ -125,7 +126,7 @@ export async function compareOne(
       account: table.account,
       profile,
       status: 'failed',
-      detail: (error as Error).message,
+      detail: getErrorMessage(error),
       ...empty,
     };
   }

@@ -9,6 +9,7 @@
  */
 
 import { GOJSONFileImporter } from '@pagopa/go-common/importers';
+import { isPlainObject } from '@pagopa/go-common/utils';
 import type { AnagraficaTable, ProtectedKey, SyncMode } from '../types/index.js';
 
 /** Accounts a table may belong to. */
@@ -25,19 +26,11 @@ const SYNC_MODES: ReadonlyArray<string> = ['replace', 'merge'];
  */
 const DEFAULT_SYNC_MODE: SyncMode = 'replace';
 
-/** Reads a record, or nothing when the value is not one. */
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 /** Validates the optional protected-key block of one table. */
-function readProtectedKey(raw: unknown, label: string, errors: string[]): ProtectedKey | undefined {
-  if (raw === undefined) return undefined;
+function readProtectedKey(record: unknown, label: string, errors: string[]): ProtectedKey | undefined {
+  if (record === undefined) return undefined;
 
-  const record = asRecord(raw);
-  if (record === undefined) {
+  if (!isPlainObject(record)) {
     errors.push(`${label}.protectedKey must be an object`);
     return undefined;
   }
@@ -54,10 +47,9 @@ function readProtectedKey(raw: unknown, label: string, errors: string[]): Protec
 }
 
 /** Validates one table entry. */
-function readTable(name: string, raw: unknown, errors: string[]): AnagraficaTable | undefined {
+function readTable(name: string, record: unknown, errors: string[]): AnagraficaTable | undefined {
   const label = `tables['${name}']`;
-  const record = asRecord(raw);
-  if (record === undefined) {
+  if (!isPlainObject(record)) {
     errors.push(`${label} must be an object`);
     return undefined;
   }
@@ -124,8 +116,8 @@ export async function loadTableMap(inputPath: string): Promise<ReadonlyArray<Ana
   const raw = await new GOJSONFileImporter<Record<string, unknown>>({ inputPath, optional: true }).import();
   if (raw === undefined) throw new Error(`Table map ${inputPath} is missing`);
 
-  const tables = asRecord(raw['tables']);
-  if (tables === undefined) throw new Error(`${inputPath}: 'tables' must be an object keyed by table name`);
+  const tables = raw['tables'];
+  if (!isPlainObject(tables)) throw new Error(`${inputPath}: 'tables' must be an object keyed by table name`);
 
   const errors: string[] = [];
   const parsed = Object.entries(tables)

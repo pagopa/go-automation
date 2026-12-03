@@ -18,7 +18,8 @@
  * or not anybody is about to write it, so it is checked on every run here.
  */
 
-import { deepEqualWire } from './deepEqualWire.js';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import { canonicalizeJson } from '@pagopa/go-common/json';
 import { displayKey, itemKey } from './itemKey.js';
 import type { AnagraficaTable, ItemDifference } from '../types/index.js';
 
@@ -53,7 +54,7 @@ function index(
     try {
       key = itemKey(item, table.keys);
     } catch (error: unknown) {
-      throw new Error(`${table.name}: ${side} ${(error as Error).message}`, { cause: error });
+      throw new Error(`${table.name}: ${side} ${getErrorMessage(error)}`, { cause: error });
     }
 
     if (byKey.has(key)) {
@@ -92,9 +93,13 @@ function sameForSync(
   liveItem: Record<string, unknown>,
   repositoryItem: Record<string, unknown>,
 ): boolean {
-  if (table.syncMode !== 'merge') return deepEqualWire(liveItem, repositoryItem);
+  // Canonical form, because DynamoDB returns attributes in its own order and
+  // not in the order the file lists them.
+  if (table.syncMode !== 'merge') return canonicalizeJson(liveItem) === canonicalizeJson(repositoryItem);
 
-  return Object.entries(repositoryItem).every(([name, value]) => deepEqualWire(liveItem[name], value));
+  return Object.entries(repositoryItem).every(
+    ([name, value]) => canonicalizeJson(liveItem[name]) === canonicalizeJson(value),
+  );
 }
 
 /**
