@@ -38,6 +38,11 @@ function code(text: string): string {
   return `\`${text.replace(/`/gu, "'")}\``;
 }
 
+/** A code as a code span in a table cell: GitHub splits the cells before reading the spans, so a pipe is escaped. */
+function cellCode(text: string): string {
+  return code(text).replace(/\|/gu, '\\|');
+}
+
 /** Names of a source, literal, separated by commas. */
 function names(values: ReadonlyArray<string>): string {
   return values.map(literal).join(', ');
@@ -89,7 +94,7 @@ function productSection(report: ProductReport): string[] {
         ({ source, runbook, text }) =>
           `**${SOURCE_LABELS[source]}${runbook === undefined ? '' : ` (${literal(runbook)})`}:** ${text === '' ? '—' : cell(text)}`,
       );
-      return `| ${code(difference.code)} | ${FIELD_LABELS[difference.field]} | ${texts.join('<br>')} |`;
+      return `| ${cellCode(difference.code)} | ${FIELD_LABELS[difference.field]} | ${texts.join('<br>')} |`;
     }),
     '### I legami',
     '',

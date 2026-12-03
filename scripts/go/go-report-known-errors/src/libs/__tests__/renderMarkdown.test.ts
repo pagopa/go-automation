@@ -36,6 +36,32 @@ describe('renderMarkdown', () => {
     assert.doesNotMatch(markdown, /####/u);
   });
 
+  it('escapes a pipe of a code in the differences table, and only there', () => {
+    const markdown = renderMarkdown({
+      schemaVersion: 1,
+      generatedAt: 'ora',
+      products: [
+        {
+          ...EMPTY,
+          differences: [
+            {
+              code: 'bad|code',
+              field: 'title',
+              values: [
+                { source: 'yaml', runbook: 'rb-a', text: 'Uno' },
+                { source: 'watchtower', runbook: undefined, text: 'Due' },
+              ],
+            },
+          ],
+          formIssues: [{ source: 'yaml', code: 'bad|code', runbook: 'rb-a', reason: 'non è nella forma' }],
+        },
+      ],
+    });
+
+    assert.match(markdown, /\n\| `bad\\\|code` \| Titolo \| /u);
+    assert.match(markdown, /\n- YAML `bad\|code` \(rb-a\)/u);
+  });
+
   it('lists what is missing, more, different, the links and the form errors', () => {
     const markdown = renderMarkdown({
       schemaVersion: 1,
