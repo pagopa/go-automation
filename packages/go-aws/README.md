@@ -59,10 +59,10 @@ const logs = aws.services.cloudWatchLogs;
 
 ## Documentazione
 
-- Guida d'uso: [docs/GOCOMMON.md](../../docs/GOCOMMON.md).
-- Account AWS logici e rubrica: [docs/AWS_LOGICAL_ACCOUNTS.md](../../docs/AWS_LOGICAL_ACCOUNTS.md).
+- Guida d'uso: [docs/guides/GOCOMMON.md](../../docs/guides/GOCOMMON.md).
+- Account AWS logici e rubrica: [docs/guides/AWS_LOGICAL_ACCOUNTS.md](../../docs/guides/AWS_LOGICAL_ACCOUNTS.md).
 - Superficie pubblica di ogni sottopercorso: cartella [`api/`](api/).
-- Controlli prima della pubblicazione (report API, smoke test, budget di import): [docs/PUBLISHED_PACKAGES_CHECKS.md](../../docs/PUBLISHED_PACKAGES_CHECKS.md).
+- Controlli prima della pubblicazione (report API, smoke test, budget di import): [docs/guides/PUBLISHED_PACKAGES_CHECKS.md](../../docs/guides/PUBLISHED_PACKAGES_CHECKS.md).
 - Modifiche tra le versioni: `CHANGELOG.md`, creato al primo rilascio.
 
 ## Test e build

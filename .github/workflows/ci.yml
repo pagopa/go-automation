@@ -168,7 +168,7 @@ jobs:
   # The archives are packed once, on the toolchain Node, and every smoke cell installs those same
   # archives. `pnpm pack` runs each package's prepack (clean + build). The cells come from the declared
   # engines: each scenario runs on the minimum Node of the packages it installs and on 24, split into
-  # three shards per Node version. See docs/PUBLISHED_PACKAGES_CHECKS.md.
+  # three shards per Node version. See docs/guides/PUBLISHED_PACKAGES_CHECKS.md.
   published-pack:
     name: Published Packages (pack)
     runs-on: ubuntu-latest

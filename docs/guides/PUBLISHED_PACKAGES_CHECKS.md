@@ -1,5 +1,7 @@
 # Controlli dei package pubblicati
 
+[← Torna al README](../../README.md)
+
 > Guida ai comandi che controllano i package pubblicati: cosa fa ogni comando, quando usarlo e come.
 >
 > Data: 2026-11-16.

@@ -1,5 +1,7 @@
 # Coding Guidelines
 
+[← Torna al README](../../README.md)
+
 > Standard di codifica e best practices per il progetto GO Automation.
 > Basato su [Google TypeScript Style Guide](https://ts.dev/style/).
 

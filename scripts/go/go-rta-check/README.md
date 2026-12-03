@@ -48,7 +48,7 @@ Per ogni occorrenza esegue **due verifiche**:
 > Quando il runbook trova più casi, ciascuno viene confrontato con l'analisi e decide quello che concorda meglio.
 
 appunto di design locale, non versionato per convenzione (vedi
-[`../../../docs/GUIDE_LINES.md`](../../../docs/GUIDE_LINES.md#documentazione-jsdoc)).
+[`../../../docs/guides/GUIDE_LINES.md`](../../../docs/guides/GUIDE_LINES.md#documentazione-jsdoc)).
 
 ## Modalità
 

@@ -1,5 +1,7 @@
 # Testing Strategy
 
+[← Torna al README](../../README.md)
+
 Questo documento descrive come il monorepo esegue i test oggi: runner, convenzioni
 di coverage, cosa gira in CI e lo stile di mocking in uso. Non è un obiettivo da
 raggiungere — è lo stato reale, incluso dove la copertura è più stretta di quanto
@@ -102,7 +104,7 @@ file in tutto il repo) dove un fake scritto a mano sarebbe più verboso di uno
 spy.
 
 `go-runbook` ha un helper DI dedicato,
-[`createTestServiceRegistry`](../packages/go-runbook/src/toolkits/common/testing/createTestServiceRegistry.ts),
+[`createTestServiceRegistry`](../../packages/go-runbook/src/toolkits/common/testing/createTestServiceRegistry.ts),
 esportato da `@pagopa/go-runbook/toolkits/common`, che costruisce un
 `ServiceRegistry` completo con override selettivi:
 

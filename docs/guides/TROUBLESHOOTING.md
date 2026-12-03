@@ -1,5 +1,7 @@
 # Troubleshooting Guide
 
+[← Torna al README](../../README.md)
+
 Questa guida raccoglie soluzioni ai problemi comuni riscontrati lavorando sul monorepo `go-automation`.
 
 ## Problemi di Build e pnpm

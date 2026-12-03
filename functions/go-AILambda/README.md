@@ -28,7 +28,7 @@ Richiede il permesso IAM `bedrock:InvokeModel` sul model ARN configurato.
 
 ## Documentazione
 
-`RUN_MODE` e deploy standalone/Docker: `docs/DEPLOY.md`. Pattern Lambda
+`RUN_MODE` e deploy standalone/Docker: `docs/guides/DEPLOY.md`. Pattern Lambda
 del repo (wrapper vs handler scritti a mano) e packaging esbuild:
 `CLAUDE.md`, sezione `functions/`. Modulo invocato: `packages/go-ai/README.md`.
 

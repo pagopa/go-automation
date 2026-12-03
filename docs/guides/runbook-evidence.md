@@ -1,5 +1,7 @@
 # Output delle diagnostiche dei runbook
 
+[← Torna al README](../../README.md)
+
 Stato: adottato.
 
 ## Decisione
