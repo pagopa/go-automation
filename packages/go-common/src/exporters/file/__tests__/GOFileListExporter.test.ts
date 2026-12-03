@@ -95,4 +95,22 @@ describe('GOFileListExporter', () => {
     await assert.rejects(writer.append('alpha'), /write failed/);
     assert.deepStrictEqual(errors, ['write failed']);
   });
+
+  it('writes any other item through formatLine, or through valueToString when none is given', async () => {
+    const items = [
+      { id: 1, name: 'alpha' },
+      { id: 2, name: 'beta' },
+    ];
+
+    const formattedPath = tmp.file('formatted.txt');
+    await new GOFileListExporter({
+      outputPath: formattedPath,
+      formatLine: (item: { id: number; name: string }) => `${String(item.id)}:${item.name}`,
+    }).export(items);
+    assert.strictEqual(await fs.readFile(formattedPath, 'utf-8'), '1:alpha\n2:beta\n');
+
+    const defaultPath = tmp.file('default.txt');
+    await new GOFileListExporter<{ id: number; name: string }>({ outputPath: defaultPath }).export(items);
+    assert.strictEqual(await fs.readFile(defaultPath, 'utf-8'), '{"id":1,"name":"alpha"}\n{"id":2,"name":"beta"}\n');
+  });
 });

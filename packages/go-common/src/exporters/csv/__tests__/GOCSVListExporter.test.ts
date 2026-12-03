@@ -2,7 +2,7 @@
  * Regression tests for GOCSVListExporter stream error-capture and idempotent close.
  *
  * The CSV exporter pipes a csv-stringify Stringifier into fs.WriteStream. A fault
- * on either (e.g. ENOENT on fd open for a path with a missing parent directory)
+ * on either (e.g. EISDIR on fd open for a path that is a directory)
  * surfaces asynchronously AFTER createWriteStream returns. Without the permanent
  * capture listener installed in initializeStream(), that error would escape as
  * an uncaughtException. And because export()'s catch path calls writer.close() a
@@ -22,9 +22,9 @@ describe('GOCSVListExporter — stream error handling', () => {
 
   it('emits export:error exactly once, without an uncaughtException, when fd open fails late', async () => {
     // fs.createWriteStream returns synchronously but open(2) fails a tick later
-    // for a missing parent directory: the canonical "late error". export() also
+    // for a path that is a directory: the canonical "late error". export() also
     // closes the writer a second time from its catch path.
-    const exporter = new GOCSVListExporter<{ a: number }>({ outputPath: tmp.file('does', 'not', 'exist', 'out.csv') });
+    const exporter = new GOCSVListExporter<{ a: number }>({ outputPath: tmp.path });
 
     const errors: Error[] = [];
     exporter.on('export:error', ({ error }) => {
@@ -38,7 +38,7 @@ describe('GOCSVListExporter — stream error handling', () => {
     process.on('uncaughtException', uncaughtHandler);
 
     try {
-      await assert.rejects(exporter.export([{ a: 1 }, { a: 2 }]), { code: 'ENOENT' });
+      await assert.rejects(exporter.export([{ a: 1 }, { a: 2 }]), { code: 'EISDIR' });
       // Drain a couple of I/O ticks so any stray duplicate emission / late
       // rejection would have time to fire before we assert counts.
       await new Promise((resolve) => setImmediate(resolve));
@@ -48,7 +48,7 @@ describe('GOCSVListExporter — stream error handling', () => {
     }
 
     assert.strictEqual(errors.length, 1, `expected exactly one export:error, got ${String(errors.length)}`);
-    assert.strictEqual((errors[0] as NodeJS.ErrnoException).code, 'ENOENT');
+    assert.strictEqual((errors[0] as NodeJS.ErrnoException).code, 'EISDIR');
     assert.strictEqual(uncaught.length, 0, `expected no uncaughtException, got ${String(uncaught.length)}`);
   });
 

@@ -29,6 +29,7 @@ import { validateAndInformParameters } from './params.js';
 import { HistoryManager } from './history.js';
 import { Scaffolder } from './scaffold.js';
 import { PresetManager } from './presets.js';
+import { stripCliOnlyArgs } from './stripCliOnlyArgs.js';
 import { PreFlightChecker } from './checker.js';
 import { getCategoryMenuLabel } from './categories.js';
 
@@ -165,7 +166,7 @@ async function main(): Promise<void> {
 
         // Save preset if requested
         if (saveName) {
-          await presets.savePreset(script.id, saveName, finalArgs);
+          await presets.savePreset(script.id, saveName, stripCliOnlyArgs(script.parameters ?? [], finalArgs));
           logger.success(`Arguments saved as preset '${saveName}'.`);
         }
 
@@ -705,7 +706,11 @@ async function runInteractive(scripts: DiscoveredScript[]): Promise<void> {
         }
 
         if (name) {
-          await presets.savePreset(state.script.id, name, state.finalArgs);
+          await presets.savePreset(
+            state.script.id,
+            name,
+            stripCliOnlyArgs(state.script.parameters ?? [], state.finalArgs),
+          );
           logger.success(`Preset '${name}' saved.`);
         }
         historyStack.push('EXECUTION');

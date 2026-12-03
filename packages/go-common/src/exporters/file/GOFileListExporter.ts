@@ -8,6 +8,7 @@ import * as path from 'path';
 
 import { GOEventEmitterBase } from '../../events/GOEventEmitterBase.js';
 import { toError } from '../../errors/GOErrorUtils.js';
+import { valueToString } from '../../utils/GOValueToString.js';
 import type { GOListExporter } from '../GOListExporter.js';
 import type { GOListExporterEventMap } from '../GOListExporterEvents.js';
 import type { GOListExporterStreamWriter } from '../GOListExporterStreamWriter.js';
@@ -15,23 +16,32 @@ import type { GOFileListExporterOptions } from './GOFileListExporterOptions.js';
 
 /**
  * Generic file list exporter
- * Exports text items (strings) to a file, one per line
+ * Exports items to a file, one line per item
+ *
+ * Every item is written through the `formatLine` option when one is given.
+ * Without it, strings are written as they are and any other item through
+ * `valueToString`.
+ *
+ * @template TItem - The type of items to export; plain strings by default
  */
-export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMap> implements GOListExporter<string> {
+export class GOFileListExporter<TItem = string>
+  extends GOEventEmitterBase<GOListExporterEventMap>
+  implements GOListExporter<TItem>
+{
   private writeStream?: fs.WriteStream;
   private exportedCount: number = 0;
   private failedCount: number = 0;
   private startTime: number = 0;
   private totalItems?: number | undefined;
 
-  constructor(private readonly options: GOFileListExporterOptions) {
+  constructor(private readonly options: GOFileListExporterOptions<TItem>) {
     super();
   }
 
   /**
    * Export items in batch mode
    */
-  async export(items: ReadonlyArray<string>): Promise<void> {
+  async export(items: ReadonlyArray<TItem>): Promise<void> {
     this.startTime = Date.now();
     this.exportedCount = 0;
     this.failedCount = 0;
@@ -69,7 +79,7 @@ export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMa
   /**
    * Initialize streaming export mode
    */
-  async exportStream(): Promise<GOListExporterStreamWriter<string>> {
+  async exportStream(): Promise<GOListExporterStreamWriter<TItem>> {
     // Reset state
     this.startTime = Date.now();
     this.exportedCount = 0;
@@ -90,7 +100,7 @@ export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMa
   /**
    * Initialize streaming
    */
-  private initializeStream(): GOListExporterStreamWriter<string> {
+  private initializeStream(): GOListExporterStreamWriter<TItem> {
     // Ensure directory exists
     const dir = path.dirname(this.options.outputPath);
     if (!fs.existsSync(dir)) {
@@ -104,7 +114,7 @@ export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMa
 
     // Return stream writer
     return {
-      append: async (item: string) => {
+      append: async (item: TItem) => {
         await Promise.resolve(this.appendItem(item));
       },
       close: async () => {
@@ -162,7 +172,7 @@ export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMa
   /**
    * Append a single item in streaming mode
    */
-  private async appendItem(item: string): Promise<void> {
+  private async appendItem(item: TItem): Promise<void> {
     if (!this.writeStream) {
       throw new Error('Export stream not initialized. Call exportStream() first.');
     }
@@ -171,7 +181,7 @@ export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMa
 
     try {
       const lineSeparator = this.options.lineSeparator ?? '\n';
-      const canWrite = this.writeStream.write(item + lineSeparator);
+      const canWrite = this.writeStream.write(this.formatLine(item) + lineSeparator);
 
       // If the write buffer is full, wait for drain
       if (!canWrite) {
@@ -204,5 +214,13 @@ export class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMa
         throw error;
       }
     }
+  }
+
+  /**
+   * Renders one item as the text of its line
+   */
+  private formatLine(item: TItem): string {
+    if (this.options.formatLine !== undefined) return this.options.formatLine(item);
+    return typeof item === 'string' ? item : valueToString(item);
   }
 }

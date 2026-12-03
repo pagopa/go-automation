@@ -14,6 +14,12 @@ export type ColumnConflictStrategy = 'keep-generated' | 'keep-original' | 'prefi
 export type ColumnMapper = (columnName: string) => string;
 ```
 
+### `createListExporter` (value)
+
+```ts
+export declare function createListExporter<TItem extends Record<string, unknown> = Record<string, unknown>>(options: GOListExporterFactoryOptions<TItem>): GOListExporter<TItem>;
+```
+
 ### `GO_EXPORT_FORMAT_EXTENSIONS` (value)
 
 ```ts
@@ -122,33 +128,41 @@ export interface GOFileExporter<TData> {
 }
 ```
 
+### `GOFileLineFormatter` (type)
+
+```ts
+export type GOFileLineFormatter<TItem> = (item: TItem) => string;
+```
+
 ### `GOFileListExporter` (value)
 
 ```ts
-export declare class GOFileListExporter extends GOEventEmitterBase<GOListExporterEventMap> implements GOListExporter<string> {
+export declare class GOFileListExporter<TItem = string> extends GOEventEmitterBase<GOListExporterEventMap> implements GOListExporter<TItem> {
     private readonly options;
     private writeStream?;
     private exportedCount;
     private failedCount;
     private startTime;
     private totalItems?;
-    constructor(options: GOFileListExporterOptions);
-    export(items: ReadonlyArray<string>): Promise<void>;
-    exportStream(): Promise<GOListExporterStreamWriter<string>>;
+    constructor(options: GOFileListExporterOptions<TItem>);
+    export(items: ReadonlyArray<TItem>): Promise<void>;
+    exportStream(): Promise<GOListExporterStreamWriter<TItem>>;
     private initializeStream;
     private closeStream;
     private appendItem;
+    private formatLine;
 }
 ```
 
 ### `GOFileListExporterOptions` (type)
 
 ```ts
-export interface GOFileListExporterOptions {
+export interface GOFileListExporterOptions<TItem = string> {
     readonly outputPath: string;
     readonly encoding?: BufferEncoding;
     readonly skipInvalidItems?: boolean;
     readonly lineSeparator?: string;
+    readonly formatLine?: GOFileLineFormatter<TItem>;
 }
 ```
 
@@ -318,6 +332,19 @@ export interface GOListExporterEventMap {
     'export:item': GOListExporterItemExportedEvent;
     'export:completed': GOListExporterCompletedEvent;
     'export:error': GOListExporterErrorEvent;
+}
+```
+
+### `GOListExporterFactoryOptions` (type)
+
+```ts
+export interface GOListExporterFactoryOptions<TItem extends Record<string, unknown> = Record<string, unknown>> {
+    readonly outputPath: string;
+    readonly format: GOExportFormat;
+    readonly csv?: Omit<GOCSVListExporterOptions<TItem>, 'outputPath'>;
+    readonly json?: Omit<GOJSONListExporterOptions<TItem>, 'outputPath' | 'jsonl'>;
+    readonly html?: Omit<GOHTMLListExporterOptions<TItem>, 'outputPath'>;
+    readonly txt?: Omit<GOFileListExporterOptions<TItem>, 'outputPath'> & Required<Pick<GOFileListExporterOptions<TItem>, 'formatLine'>>;
 }
 ```
 
