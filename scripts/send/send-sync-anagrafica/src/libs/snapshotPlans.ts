@@ -19,22 +19,10 @@ import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOPathType } from '@pagopa/go-common/files';
 import { createRowListExporter } from './createRowListExporter.js';
-import type { TableSyncPlan } from './planSync.js';
+import type { TableSnapshot, TableSyncPlan } from '../types/index.js';
 
 /** Directory, inside the run's output directory, that holds the snapshots. */
 const SNAPSHOT_DIRECTORY = 'pre-sync';
-
-/** One table's snapshot file. */
-export interface TableSnapshot {
-  /** Table name. */
-  readonly table: string;
-
-  /** Absolute path of the file. */
-  readonly path: string;
-
-  /** Items saved in it. */
-  readonly items: number;
-}
 
 /** The live items a plan would overwrite. */
 function overwrittenItems(plan: TableSyncPlan): ReadonlyArray<Record<string, unknown>> {

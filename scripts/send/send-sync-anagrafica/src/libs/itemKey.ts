@@ -13,6 +13,8 @@
  * string `"1"` and a number `1` cannot collide.
  */
 
+import type { SplitItem } from '../types/index.js';
+
 /** Scalar attribute types a key may use; DynamoDB allows no others. */
 const SCALAR_TYPES: ReadonlyArray<string> = ['S', 'N', 'B'];
 
@@ -66,4 +68,29 @@ export function displayKey(key: string): string {
     .split(KEY_SEPARATOR)
     .map((part) => part.slice(part.indexOf(':') + 1))
     .join(' / ');
+}
+
+/**
+ * Splits a wire-form item into its key and the attributes a merge would set.
+ *
+ * @param item - The item, in wire form
+ * @param keys - Key attribute names
+ * @returns The key and the rest
+ * @throws Error when the item does not carry every key attribute
+ */
+export function splitKey(item: Record<string, unknown>, keys: ReadonlyArray<string>): SplitItem {
+  // Keying it first rejects a missing or non-scalar key attribute with the
+  // message the comparison already uses, instead of building an UpdateItem
+  // whose Key is quietly short one attribute.
+  itemKey(item, keys);
+
+  const key: Record<string, unknown> = {};
+  const attributes: Record<string, unknown> = {};
+
+  for (const [name, value] of Object.entries(item)) {
+    if (keys.includes(name)) key[name] = value;
+    else attributes[name] = value;
+  }
+
+  return { key, attributes };
 }

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { applyPlan } from '../libs/applySync.js';
-import type { TableSyncPlan } from '../libs/planSync.js';
+import type { TableSyncPlan } from '../types/index.js';
 
 import { fakeScript, s } from './fixtures.js';
 
@@ -27,7 +27,7 @@ function plan(overrides: Partial<TableSyncPlan> = {}): TableSyncPlan {
     profile: 'send-confinfo-test',
     keys: ['cxId'],
     syncMode: 'replace',
-    writes: [{ key: 'a', item: { cxId: s('a') }, reason: 'overwrite', live: undefined, droppedAttributes: [] }],
+    writes: [{ key: 'a', item: { cxId: s('a') }, reason: 'overwrite', droppedAttributes: [] }],
     untouched: 0,
     ...overrides,
   };
@@ -94,8 +94,8 @@ describe('applyPlan in replace mode', () => {
       service,
       plan({
         writes: [
-          { key: 'a', item: { cxId: s('a') }, reason: 'overwrite', live: undefined, droppedAttributes: [] },
-          { key: 'b', item: { cxId: s('b') }, reason: 'create', live: undefined, droppedAttributes: [] },
+          { key: 'a', item: { cxId: s('a') }, reason: 'overwrite', droppedAttributes: [] },
+          { key: 'b', item: { cxId: s('b') }, reason: 'create', droppedAttributes: [] },
         ],
       }),
     );
@@ -131,7 +131,6 @@ describe('applyPlan in merge mode', () => {
             key: 'a',
             item: { cxId: s('a'), url: s('x') },
             reason: 'overwrite',
-            live: undefined,
             droppedAttributes: [],
           },
         ],
@@ -155,21 +154,18 @@ describe('applyPlan in merge mode', () => {
             key: 'a',
             item: { cxId: s('a'), url: s('x') },
             reason: 'overwrite',
-            live: undefined,
             droppedAttributes: [],
           },
           {
             key: 'b',
             item: { cxId: s('b'), url: s('y') },
             reason: 'overwrite',
-            live: undefined,
             droppedAttributes: [],
           },
           {
             key: 'c',
             item: { cxId: s('c'), url: s('z') },
             reason: 'overwrite',
-            live: undefined,
             droppedAttributes: [],
           },
         ],

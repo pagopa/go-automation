@@ -13,8 +13,14 @@ import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { profileForAccount } from './profileForAccount.js';
 import { compareTable } from './compareTable.js';
 import { loadRepositoryItems } from './loadRepositoryItems.js';
-import type { RepositoryLayout } from './loadRepositoryItems.js';
-import type { AnagraficaTable, SendSyncAnagraficaConfig, TableOutcome } from '../types/index.js';
+import { ANAGRAFICA_ACCOUNTS } from './loadTableMap.js';
+import type {
+  AnagraficaTable,
+  RepositoryLayout,
+  SendSyncAnagraficaConfig,
+  TableComparison,
+  TableOutcome,
+} from '../types/index.js';
 
 /** Builds the repository layout the loader needs from the configuration. */
 export function layoutOf(config: SendSyncAnagraficaConfig): RepositoryLayout {
@@ -27,12 +33,7 @@ export function layoutOf(config: SendSyncAnagraficaConfig): RepositoryLayout {
 }
 
 /** The verdict for a table whose comparison produced these four categories. */
-function verdict(
-  table: AnagraficaTable,
-  profile: string,
-  source: string,
-  comparison: ReturnType<typeof compareTable>,
-): TableOutcome {
+function verdict(table: AnagraficaTable, profile: string, source: string, comparison: TableComparison): TableOutcome {
   const drift = comparison.different.length + comparison.onlyLive.length + comparison.onlyRepository.length;
   const protectedNote =
     comparison.protectedItems.length > 0 ? `, ${String(comparison.protectedItems.length)} protected` : '';
@@ -156,7 +157,7 @@ export async function runComparison(
   const profiles = parseAwsProfileEntries(config.awsProfiles).profileNames;
   const outcomes: TableOutcome[] = [];
 
-  for (const account of ['core', 'confinfo']) {
+  for (const account of ANAGRAFICA_ACCOUNTS) {
     const wanted = tables.filter((table) => table.account === account);
     if (wanted.length === 0) continue;
 

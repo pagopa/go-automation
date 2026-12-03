@@ -21,25 +21,7 @@
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { canonicalizeJson } from '@pagopa/go-common/json';
 import { displayKey, itemKey } from './itemKey.js';
-import type { AnagraficaTable, ItemDifference } from '../types/index.js';
-
-/** What the comparison of one table found. */
-export interface TableComparison {
-  /** Items on both sides that are not equal. */
-  readonly different: ReadonlyArray<ItemDifference>;
-
-  /** Items only the table holds, which no protected key explains. */
-  readonly onlyLive: ReadonlyArray<ItemDifference>;
-
-  /** Items only the repository declares. */
-  readonly onlyRepository: ReadonlyArray<ItemDifference>;
-
-  /** Live-only items a protected key accounts for. */
-  readonly protectedItems: ReadonlyArray<ItemDifference>;
-
-  /** Items the file declares that the protected key forbids it to. */
-  readonly protectedInFile: ReadonlyArray<ItemDifference>;
-}
+import type { AnagraficaTable, ItemDifference, TableComparison } from '../types/index.js';
 
 /** Indexes items by their key, reporting a file that declares one twice. */
 function index(
@@ -130,14 +112,19 @@ export function compareTable(
   // depend on whether that item happens to match what is live.
   for (const [key, repositoryItem] of repository) {
     if (isProtected(repositoryItem, table)) {
-      protectedInFile.push({ key: displayKey(key), live: live.get(key), repository: repositoryItem });
+      const liveItem = live.get(key);
+      protectedInFile.push({
+        key: displayKey(key),
+        repository: repositoryItem,
+        ...(liveItem !== undefined && { live: liveItem }),
+      });
     }
   }
 
   for (const [key, liveItem] of live) {
     const repositoryItem = repository.get(key);
     if (repositoryItem === undefined) {
-      const entry = { key: displayKey(key), live: liveItem, repository: undefined };
+      const entry = { key: displayKey(key), live: liveItem };
       (isProtected(liveItem, table) ? protectedItems : onlyLive).push(entry);
       continue;
     }
@@ -148,7 +135,7 @@ export function compareTable(
 
   for (const [key, repositoryItem] of repository) {
     if (!live.has(key)) {
-      onlyRepository.push({ key: displayKey(key), live: undefined, repository: repositoryItem });
+      onlyRepository.push({ key: displayKey(key), repository: repositoryItem });
     }
   }
 

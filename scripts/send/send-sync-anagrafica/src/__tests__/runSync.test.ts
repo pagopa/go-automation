@@ -14,7 +14,7 @@ import { describe, it } from 'node:test';
 
 import { hasFailedWrites, runSync } from '../libs/runSync.js';
 import { main } from '../main.js';
-import type { TableSyncPlan } from '../libs/planSync.js';
+import type { TableSyncPlan } from '../types/index.js';
 
 import { TABLES_PATH, fakeScript, makeConfig, s } from './fixtures.js';
 
@@ -26,9 +26,7 @@ function plan(overrides: Partial<TableSyncPlan> = {}): TableSyncPlan {
     profile: 'send-confinfo-test',
     keys: ['cxId'],
     syncMode: 'replace',
-    writes: [
-      { key: 'pn-test', item: { cxId: s('pn-test') }, reason: 'overwrite', live: undefined, droppedAttributes: [] },
-    ],
+    writes: [{ key: 'pn-test', item: { cxId: s('pn-test') }, reason: 'overwrite', droppedAttributes: [] }],
     untouched: 0,
     ...overrides,
   };
@@ -105,7 +103,6 @@ describe('runSync reporting of dropped attributes', () => {
             key: 'pn-test',
             item: { cxId: s('pn-test') },
             reason: 'overwrite',
-            live: undefined,
             droppedAttributes: ['sesEventsList'],
           },
         ],
@@ -167,7 +164,7 @@ describe('runSync with tables the comparison could not answer for', () => {
 
 describe('hasFailedWrites', () => {
   it('is false when every table wrote everything', () => {
-    assert.equal(hasFailedWrites([{ table: 't', written: 3, failed: [], error: undefined }]), false);
+    assert.equal(hasFailedWrites([{ table: 't', written: 3, failed: [] }]), false);
   });
 
   it('is true when a table was refused outright', () => {
@@ -175,7 +172,7 @@ describe('hasFailedWrites', () => {
   });
 
   it('is true when some items were never accepted', () => {
-    assert.equal(hasFailedWrites([{ table: 't', written: 2, failed: ['a'], error: undefined }]), true);
+    assert.equal(hasFailedWrites([{ table: 't', written: 2, failed: ['a'] }]), true);
   });
 });
 

@@ -25,7 +25,7 @@ import {
   assertResourcesConfigured,
 } from './libs/assertInputs.js';
 import { findUnconfiguredFiles } from './libs/findUnconfiguredFiles.js';
-import { loadTableMap } from './libs/loadTableMap.js';
+import { ANAGRAFICA_ACCOUNTS, loadTableMap } from './libs/loadTableMap.js';
 import {
   exportOutcomes,
   hasBlocking,
@@ -76,7 +76,7 @@ export async function main(script: GOScript): Promise<void> {
         layoutOf(config),
         // Logical account names, which are the repository directory names; the
         // `accounts.*` settings are profile-name markers and may differ.
-        ['core', 'confinfo'],
+        ANAGRAFICA_ACCOUNTS,
         [...declared.map((table) => table.name)],
       );
 

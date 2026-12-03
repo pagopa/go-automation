@@ -10,11 +10,9 @@
 import { type GOScript, confirmWriteWithProduction } from '@go-automation/go-script';
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { applyPlan } from './applySync.js';
-import type { TableSyncResult } from './applySync.js';
-import type { TableSyncPlan } from './planSync.js';
 import { resolveProductionTargets } from './productionTargets.js';
 import { snapshotPlans } from './snapshotPlans.js';
-import type { SendSyncAnagraficaConfig } from '../types/index.js';
+import type { SendSyncAnagraficaConfig, TableSyncPlan, TableSyncResult } from '../types/index.js';
 
 /** How many writes are listed per table before the count takes over. */
 const SAMPLE_SIZE = 5;

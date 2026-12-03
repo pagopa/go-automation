@@ -15,10 +15,12 @@ import {
 } from '@aws-sdk/client-dynamodb';
 import type { AttributeValue, BatchWriteItemCommandOutput, WriteRequest } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOBackoff, GODefaultSleeper } from '@pagopa/go-common/polling';
 
-import { DynamoDBBatchWriteError } from './models/DynamoDBBatchWriteResult.js';
-import type { DynamoDBBatchWriteOptions, DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult.js';
+import { DynamoDBBatchWriteError } from './models/DynamoDBBatchWriteError.js';
+import type { DynamoDBBatchWriteOptions } from './models/DynamoDBBatchWriteOptions.js';
+import type { DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult.js';
 
 /** Default maximum number of items returned by a query to prevent unbounded memory growth. */
 const DEFAULT_MAX_ITEMS = 10_000;
@@ -244,12 +246,12 @@ export class AWSDynamoDBService {
     const expressionAttributeValues: Record<string, AttributeValue> = {};
     const assignments: string[] = [];
 
-    names.forEach((name, position) => {
+    for (const [position, name] of names.entries()) {
       const placeholder = `a${String(position)}`;
       expressionAttributeNames[`#${placeholder}`] = name;
       expressionAttributeValues[`:${placeholder}`] = attributes[name] as AttributeValue;
       assignments.push(`#${placeholder} = :${placeholder}`);
-    });
+    }
 
     await this.client.send(
       new UpdateItemCommand({
@@ -367,7 +369,7 @@ export class AWSDynamoDBService {
       // or `unprocessed`. Everything from `start` on is unknown, because the
       // failing request may or may not have been applied.
       throw new DynamoDBBatchWriteError(
-        `Batch write on '${tableName}' failed after ${String(written)} item(s) were written: ${(error as Error).message}`,
+        `Batch write on '${tableName}' failed after ${String(written)} item(s) were written: ${getErrorMessage(error)}`,
         { written, unprocessed, unconfirmed: items.slice(start) },
         error,
       );

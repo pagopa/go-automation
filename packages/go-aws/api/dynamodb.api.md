@@ -198,11 +198,7 @@ export declare class DynamoDBBatchWriteError extends Error {
     readonly written: number;
     readonly unprocessed: ReadonlyArray<Record<string, unknown>>;
     readonly unconfirmed: ReadonlyArray<Record<string, unknown>>;
-    constructor(message: string, partial: {
-        readonly written: number;
-        readonly unprocessed: ReadonlyArray<Record<string, unknown>>;
-        readonly unconfirmed: ReadonlyArray<Record<string, unknown>>;
-    }, cause: unknown);
+    constructor(message: string, partial: Pick<DynamoDBBatchWriteError, 'written' | 'unprocessed' | 'unconfirmed'>, cause: unknown);
 }
 ```
 

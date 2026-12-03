@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import type { SyncWrite, TableSyncPlan } from '../libs/planSync.js';
+import type { SyncWrite, TableSyncPlan } from '../types/index.js';
 import { snapshotPlans } from '../libs/snapshotPlans.js';
 
 import { fakeScript, s } from './fixtures.js';
@@ -62,9 +62,7 @@ describe('snapshotPlans', () => {
     const { script } = fakeScript();
 
     const snapshots = await snapshotPlans(script, [
-      plan('pn-EcAnagrafica', [
-        { key: 'a', item: { cxId: s('a') }, reason: 'create', live: undefined, droppedAttributes: [] },
-      ]),
+      plan('pn-EcAnagrafica', [{ key: 'a', item: { cxId: s('a') }, reason: 'create', droppedAttributes: [] }]),
     ]);
 
     assert.deepEqual(snapshots, []);
@@ -82,7 +80,7 @@ describe('snapshotPlans', () => {
 
     const snapshots = await snapshotPlans(script, [
       plan('pn-A', [overwrite('1'), overwrite('2')]),
-      plan('pn-B', [{ key: 'c', item: { cxId: s('c') }, reason: 'create', live: undefined, droppedAttributes: [] }]),
+      plan('pn-B', [{ key: 'c', item: { cxId: s('c') }, reason: 'create', droppedAttributes: [] }]),
       plan('pn-C', [overwrite('3')]),
     ]);
 

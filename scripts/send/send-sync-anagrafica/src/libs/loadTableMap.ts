@@ -13,7 +13,7 @@ import { isPlainObject } from '@pagopa/go-common/utils';
 import type { AnagraficaTable, ProtectedKey, SyncMode } from '../types/index.js';
 
 /** Accounts a table may belong to. */
-const ACCOUNTS: ReadonlyArray<string> = ['core', 'confinfo'];
+export const ANAGRAFICA_ACCOUNTS: ReadonlyArray<string> = ['core', 'confinfo'];
 
 /** Write modes a table may declare. */
 const SYNC_MODES: ReadonlyArray<string> = ['replace', 'merge'];
@@ -55,8 +55,8 @@ function readTable(name: string, record: unknown, errors: string[]): AnagraficaT
   }
 
   const account = record['account'];
-  if (typeof account !== 'string' || !ACCOUNTS.includes(account)) {
-    errors.push(`${label}.account must be one of ${ACCOUNTS.join(', ')}`);
+  if (typeof account !== 'string' || !ANAGRAFICA_ACCOUNTS.includes(account)) {
+    errors.push(`${label}.account must be one of ${ANAGRAFICA_ACCOUNTS.join(', ')}`);
   }
 
   const keys = record['keys'];
@@ -98,8 +98,8 @@ function readTable(name: string, record: unknown, errors: string[]): AnagraficaT
         name,
         account,
         keys,
-        protectedKey,
-        environments: definedIn,
+        ...(protectedKey !== undefined && { protectedKey }),
+        ...(definedIn !== undefined && { environments: definedIn }),
         syncMode: (syncMode as SyncMode | undefined) ?? DEFAULT_SYNC_MODE,
       }
     : undefined;

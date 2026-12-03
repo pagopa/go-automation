@@ -17,50 +17,14 @@
  * makes it visible before the write rather than after.
  */
 
-import { itemKey } from './itemKey.js';
-import type { AnagraficaTable, ItemDifference, SyncMode, TableOutcome } from '../types/index.js';
-
-/** One item a sync would write. */
-export interface SyncWrite {
-  /** The item's key, joined in key-schema order. */
-  readonly key: string;
-
-  /** The item as the repository declares it, which is what gets written. */
-  readonly item: Record<string, unknown>;
-
-  /** Whether the table has no such item yet, or already has a different one. */
-  readonly reason: 'create' | 'overwrite';
-
-  /** The item as the table holds it now, which an overwrite replaces; undefined for a create. */
-  readonly live: Record<string, unknown> | undefined;
-
-  /** Attributes the live item carries that this write would delete. */
-  readonly droppedAttributes: ReadonlyArray<string>;
-}
-
-/** What a sync would do to one table. */
-export interface TableSyncPlan {
-  /** Table name. */
-  readonly table: string;
-
-  /** Account owning it. */
-  readonly account: string;
-
-  /** Profile it would be written with. */
-  readonly profile: string;
-
-  /** Key schema, needed to address an item in merge mode. */
-  readonly keys: ReadonlyArray<string>;
-
-  /** How this table's items are written. */
-  readonly syncMode: SyncMode;
-
-  /** The writes, in comparison order. */
-  readonly writes: ReadonlyArray<SyncWrite>;
-
-  /** Items only the table holds, which no sync removes. */
-  readonly untouched: number;
-}
+import type {
+  AnagraficaTable,
+  ItemDifference,
+  SyncMode,
+  SyncWrite,
+  TableOutcome,
+  TableSyncPlan,
+} from '../types/index.js';
 
 /**
  * The attributes a write would delete from the live item.
@@ -92,7 +56,7 @@ function writesOf(outcome: TableOutcome, table: AnagraficaTable): ReadonlyArray<
       key: difference.key,
       item: difference.repository,
       reason: 'overwrite',
-      live: difference.live,
+      ...(difference.live !== undefined && { live: difference.live }),
       droppedAttributes: droppedAttributes(difference, table.syncMode),
     });
   }
@@ -103,7 +67,6 @@ function writesOf(outcome: TableOutcome, table: AnagraficaTable): ReadonlyArray<
       key: difference.key,
       item: difference.repository,
       reason: 'create',
-      live: undefined,
       droppedAttributes: [],
     });
   }
@@ -148,32 +111,4 @@ export function planSync(
   }
 
   return plans;
-}
-
-/**
- * Splits a wire-form item into its key and the attributes a merge would set.
- *
- * @param item - The item, in wire form
- * @param keys - Key attribute names
- * @returns The key and the rest
- * @throws Error when the item does not carry every key attribute
- */
-export function splitKey(
-  item: Record<string, unknown>,
-  keys: ReadonlyArray<string>,
-): { key: Record<string, unknown>; attributes: Record<string, unknown> } {
-  // Keying it first rejects a missing or non-scalar key attribute with the
-  // message the comparison already uses, instead of building an UpdateItem
-  // whose Key is quietly short one attribute.
-  itemKey(item, keys);
-
-  const key: Record<string, unknown> = {};
-  const attributes: Record<string, unknown> = {};
-
-  for (const [name, value] of Object.entries(item)) {
-    if (keys.includes(name)) key[name] = value;
-    else attributes[name] = value;
-  }
-
-  return { key, attributes };
 }

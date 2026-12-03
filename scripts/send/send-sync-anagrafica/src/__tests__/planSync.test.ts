@@ -12,7 +12,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { droppedAttributes, planSync, splitKey } from '../libs/planSync.js';
+import { splitKey } from '../libs/itemKey.js';
+import { droppedAttributes, planSync } from '../libs/planSync.js';
 import type { TableOutcome } from '../types/index.js';
 
 import { makeTable, s } from './fixtures.js';
@@ -56,7 +57,7 @@ describe('droppedAttributes', () => {
   });
 
   it('names nothing when the table has no such item to lose attributes from', () => {
-    const difference = { key: 'new', live: undefined, repository: { cxId: s('new') } };
+    const difference = { key: 'new', repository: { cxId: s('new') } };
 
     assert.deepEqual([...droppedAttributes(difference, 'replace')], []);
   });
@@ -80,7 +81,7 @@ describe('planSync', () => {
       [
         outcome({
           different: [{ key: 'a', live: { cxId: s('a') }, repository: { cxId: s('a'), x: s('1') } }],
-          onlyRepository: [{ key: 'b', live: undefined, repository: { cxId: s('b') } }],
+          onlyRepository: [{ key: 'b', repository: { cxId: s('b') } }],
         }),
       ],
       [table],
@@ -127,10 +128,7 @@ describe('planSync', () => {
   it('never plans a write for an item only the table holds', () => {
     // Every request is a put, so a live-only item is not removed and must not
     // be counted as something the sync deals with.
-    const plans = planSync(
-      [outcome({ onlyLive: [{ key: 'ghost', live: { cxId: s('ghost') }, repository: undefined }] })],
-      [table],
-    );
+    const plans = planSync([outcome({ onlyLive: [{ key: 'ghost', live: { cxId: s('ghost') } }] })], [table]);
 
     assert.deepEqual([...(plans[0]?.writes ?? [])], []);
     assert.equal(plans[0]?.untouched, 1);

@@ -12,24 +12,8 @@ import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { DynamoDBBatchWriteError } from '@pagopa/go-aws/dynamodb';
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
-import { displayKey, itemKey } from './itemKey.js';
-import { splitKey } from './planSync.js';
-import type { TableSyncPlan } from './planSync.js';
-
-/** What writing one table actually did. */
-export interface TableSyncResult {
-  /** Table name. */
-  readonly table: string;
-
-  /** Items the table accepted. */
-  readonly written: number;
-
-  /** Keys of the items that were not written. */
-  readonly failed: ReadonlyArray<string>;
-
-  /** Why the whole table failed, when it did. */
-  readonly error: string | undefined;
-}
+import { displayKey, itemKey, splitKey } from './itemKey.js';
+import type { TableSyncPlan, TableSyncResult } from '../types/index.js';
 
 /** Writes a replace-mode table in batches, reporting the rejected items. */
 async function applyReplace(
@@ -47,7 +31,7 @@ async function applyReplace(
   try {
     const result = await service.batchWriteItemRaw(plan.table, items, { onRetry });
 
-    return { table: plan.table, written: result.written, failed: result.unprocessed.map(keyOf), error: undefined };
+    return { table: plan.table, written: result.written, failed: result.unprocessed.map(keyOf) };
   } catch (error: unknown) {
     if (!(error instanceof DynamoDBBatchWriteError)) throw error;
 
@@ -80,7 +64,7 @@ async function applyMerge(service: AWSDynamoDBService, plan: TableSyncPlan): Pro
     }
   }
 
-  return { table: plan.table, written, failed, error: undefined };
+  return { table: plan.table, written, failed };
 }
 
 /**
@@ -97,7 +81,7 @@ export async function applyPlan(
   plan: TableSyncPlan,
 ): Promise<TableSyncResult> {
   if (plan.writes.length === 0) {
-    return { table: plan.table, written: 0, failed: [], error: undefined };
+    return { table: plan.table, written: 0, failed: [] };
   }
 
   try {

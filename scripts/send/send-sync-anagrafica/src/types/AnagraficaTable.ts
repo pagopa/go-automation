@@ -1,23 +1,5 @@
-/**
- * How a table's items are written back.
- *
- * `replace` sends a `PutRequest`, which substitutes the whole item: an
- * attribute the file omits is deleted. `merge` sends an `UpdateItem` that sets
- * only the attributes the file names and leaves the rest alone. The reference
- * calls the second one `SyncMode: "UPDATE"` and gives it to exactly one table;
- * reading it as a detail and putting every table through a replace would
- * silently strip attributes off that one.
- */
-export type SyncMode = 'replace' | 'merge';
-
-/** Items a table keeps live on purpose, which no configuration file declares. */
-export interface ProtectedKey {
-  /** Key attribute carrying the protected value. */
-  readonly name: string;
-
-  /** Values that are expected to exist live and nowhere else. */
-  readonly values: ReadonlyArray<string>;
-}
+import type { ProtectedKey } from './ProtectedKey.js';
+import type { SyncMode } from './SyncMode.js';
 
 /** One anagrafica table, as configs/tables.json declares it. */
 export interface AnagraficaTable {
@@ -31,7 +13,7 @@ export interface AnagraficaTable {
   readonly keys: ReadonlyArray<string>;
 
   /** Items deliberately absent from the repository, when the table has any. */
-  readonly protectedKey: ProtectedKey | undefined;
+  readonly protectedKey?: ProtectedKey;
 
   /**
    * Environments in which the table is defined, or undefined when it is defined in all of them.
@@ -41,7 +23,7 @@ export interface AnagraficaTable {
    * list the table is reported as `not-defined` and neither read nor compared.
    * An empty list means no environment defines it yet.
    */
-  readonly environments: ReadonlyArray<string> | undefined;
+  readonly environments?: ReadonlyArray<string>;
 
   /** How a sync writes this table's items. */
   readonly syncMode: SyncMode;

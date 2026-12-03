@@ -33,7 +33,7 @@ export interface SendSyncAnagraficaConfig {
   readonly yes: boolean;
 
   /** Report file name. */
-  readonly outputFile: string | undefined;
+  readonly outputFile?: string;
 
   /** Report format. */
   readonly outputFormat: GOExportFormat;

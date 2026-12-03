@@ -16,29 +16,7 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOTextFileImporter } from '@pagopa/go-common/importers';
 import * as path from 'node:path';
 
-/** Where a table's declared items came from, and what they are. */
-export interface RepositoryTable {
-  /** Path the items were read from. */
-  readonly source: string;
-
-  /** One item per non-empty line, in wire form. */
-  readonly items: ReadonlyArray<Record<string, unknown>>;
-}
-
-/** Options naming the layout of the configuration repository. */
-export interface RepositoryLayout {
-  /** Local checkout of pn-configuration. */
-  readonly configPath: string;
-
-  /** Environment directory. */
-  readonly env: string;
-
-  /** Per-account configuration directory inside an environment. */
-  readonly confDir: string;
-
-  /** Table-file directory inside an account. */
-  readonly dynamodbDir: string;
-}
+import type { RepositoryLayout, RepositoryTable } from '../types/index.js';
 
 /** Extension a table file carries. */
 export const TABLE_FILE_EXTENSION = '.json';
@@ -97,9 +75,9 @@ export async function loadRepositoryItems(
 export function parseItems(text: string, source: string): ReadonlyArray<Record<string, unknown>> {
   const items: Record<string, unknown>[] = [];
 
-  text.split('\n').forEach((line, index) => {
+  for (const [index, line] of text.split('\n').entries()) {
     const trimmed = line.trim();
-    if (trimmed === '') return;
+    if (trimmed === '') continue;
 
     let parsed: unknown;
     try {
@@ -114,7 +92,7 @@ export function parseItems(text: string, source: string): ReadonlyArray<Record<s
       throw new Error(`${source}:${String(index + 1)} is not a JSON object`);
     }
     items.push(parsed as Record<string, unknown>);
-  });
+  }
 
   return items;
 }

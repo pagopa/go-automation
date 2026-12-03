@@ -18,8 +18,7 @@ import type { GOScript } from '@go-automation/go-script';
 import type { GOExportFormat } from '@pagopa/go-common/exporters';
 import { GOPathType } from '@pagopa/go-common/files';
 import { createRowListExporter } from './createRowListExporter.js';
-import type { TableOutcome, TableStatus } from '../types/index.js';
-import type { UnconfiguredFile } from './findUnconfiguredFiles.js';
+import type { TableOutcome, TableStatus, UnconfiguredFile } from '../types/index.js';
 
 /** Statuses that mean the run could not answer for a table. */
 const UNANSWERED: ReadonlyArray<TableStatus> = ['missing-file', 'unconfigured', 'failed'];

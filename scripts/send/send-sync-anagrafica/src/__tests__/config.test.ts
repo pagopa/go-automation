@@ -106,7 +106,8 @@ describe('scriptParameters', () => {
     // Derived mechanically from the declarations, so renaming a field without
     // renaming the parameter fails here instead of silently reading undefined.
     const derived = scriptParameters.map((candidate) => derivedName(candidate.name)).sort();
-    const fields = Object.keys(makeConfig()).sort();
+    // The optional fields are set, otherwise the fixture carries no key for them.
+    const fields = Object.keys(makeConfig({ outputFile: 'report.json' })).sort();
 
     assert.deepEqual(derived, fields);
   });

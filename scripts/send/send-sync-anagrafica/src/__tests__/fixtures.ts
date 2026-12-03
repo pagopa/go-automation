@@ -50,7 +50,6 @@ export function makeConfig(overrides: Partial<SendSyncAnagraficaConfig> = {}): S
     dryRun: false,
     strictConfiguration: false,
     yes: false,
-    outputFile: undefined,
     outputFormat: 'json',
     accountsCore: SHIPPED.accounts.core,
     accountsConfinfo: SHIPPED.accounts.confinfo,
@@ -69,8 +68,6 @@ export function makeTable(overrides: Partial<AnagraficaTable> = {}): AnagraficaT
     name: 'pn-EcAnagrafica',
     account: 'confinfo',
     keys: ['cxId'],
-    protectedKey: undefined,
-    environments: undefined,
     syncMode: 'replace',
     ...overrides,
   };

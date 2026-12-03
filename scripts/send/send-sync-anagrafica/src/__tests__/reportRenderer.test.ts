@@ -212,7 +212,6 @@ describe('renderOutcomes', () => {
     const many = Array.from({ length: 8 }, (_, index) => ({
       key: `k${String(index)}`,
       live: {},
-      repository: undefined,
     }));
 
     renderOutcomes(script, [{ ...outcome('drifted'), onlyLive: many }]);
@@ -228,8 +227,8 @@ describe('renderSummary', () => {
 
     renderSummary(script, [
       outcome('aligned'),
-      { ...outcome('drifted'), onlyLive: [{ key: 'a', live: {}, repository: undefined }] },
-      { ...outcome('aligned'), protectedItems: [{ key: 'pn-cons-000', live: {}, repository: undefined }] },
+      { ...outcome('drifted'), onlyLive: [{ key: 'a', live: {} }] },
+      { ...outcome('aligned'), protectedItems: [{ key: 'pn-cons-000', live: {} }] },
     ]);
 
     const text = logs.lines.join(' ');

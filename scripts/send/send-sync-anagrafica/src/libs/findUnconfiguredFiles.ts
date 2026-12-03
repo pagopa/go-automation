@@ -16,19 +16,7 @@ import * as path from 'node:path';
 
 import { isEnoentError } from '@pagopa/go-common/utils';
 import { TABLE_FILE_EXTENSION, tableDirectories } from './loadRepositoryItems.js';
-import type { RepositoryLayout } from './loadRepositoryItems.js';
-
-/** A file found on disk that the table map does not declare. */
-export interface UnconfiguredFile {
-  /** Account directory it was found in. */
-  readonly account: string;
-
-  /** Full path. */
-  readonly source: string;
-
-  /** File name without its extension, which is what a table would be called. */
-  readonly name: string;
-}
+import type { RepositoryLayout, UnconfiguredFile } from '../types/index.js';
 
 /**
  * Lists the table files of the given accounts that the map does not declare.

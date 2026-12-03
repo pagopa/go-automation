@@ -13,7 +13,7 @@ import {
 import type { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 
 import { AWSDynamoDBService } from '../AWSDynamoDBService.js';
-import { DynamoDBBatchWriteError } from '../models/DynamoDBBatchWriteResult.js';
+import { DynamoDBBatchWriteError } from '../models/DynamoDBBatchWriteError.js';
 
 type DynamoDBCommand =
   | QueryCommand
