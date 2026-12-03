@@ -3,6 +3,7 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
 
 import { GOEventEmitterBase } from '../../events/GOEventEmitterBase.js';
 import { toError } from '../../errors/GOErrorUtils.js';
@@ -61,7 +62,13 @@ export class GOJSONListExporter<TItem = Record<string, unknown>>
       mode: 'batch',
     });
 
-    const writer = await this.initializeStream();
+    let writer: GOListExporterStreamWriter<TItem>;
+    try {
+      writer = await this.initializeStream();
+    } catch (error) {
+      this.emit('export:error', { error: toError(error) });
+      throw error;
+    }
 
     try {
       for (const item of items) {
@@ -97,17 +104,22 @@ export class GOJSONListExporter<TItem = Record<string, unknown>>
     // emit export started event
     const destination = this.options.outputPath;
     this.emit('export:started', { itemCount: 0, destination: destination, mode: 'stream' });
-    return this.initializeStream();
+    try {
+      return await this.initializeStream();
+    } catch (error) {
+      this.emit('export:error', { error: toError(error) });
+      throw error;
+    }
   }
 
   /**
    * Initialize streaming
    */
-  // eslint-disable-next-line @typescript-eslint/require-await
   private async initializeStream(): Promise<GOListExporterStreamWriter<TItem>> {
     // Create write stream
     const encoding = this.options.encoding ?? 'utf8';
     const destination = this.options.outputPath;
+    await fs.promises.mkdir(path.dirname(destination), { recursive: true });
     this.writeStream = fs.createWriteStream(destination, { encoding: encoding });
 
     // JSONL doesn't need opening bracket

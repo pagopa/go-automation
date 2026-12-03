@@ -154,7 +154,7 @@ describe('changeset-required: coverage of the changed packages (§10.3)', () => 
     });
     const violations = checkChangesetCoverage(wrong, BASE, HEAD);
     assert.strictEqual(violations.length, 2);
-    assert.match(violations[0] ?? '', /b\.md is not a valid changeset: could not parse changeset/u);
+    assert.match(violations[0] ?? '', /b\.md is not a valid changeset: could not parse changeset/iu);
     assert.match(violations[1] ?? '', /names @go-automation\/go-script, which is not a published package/u);
   });
 

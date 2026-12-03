@@ -1,0 +1,16 @@
+export type { AnagraficaTable } from './AnagraficaTable.js';
+export type { ItemDifference } from './ItemDifference.js';
+export type { ProtectedKey } from './ProtectedKey.js';
+export type { RepositoryLayout } from './RepositoryLayout.js';
+export type { RepositoryTable } from './RepositoryTable.js';
+export type { SendSyncAnagraficaConfig } from './SendSyncAnagraficaConfig.js';
+export type { SplitItem } from './SplitItem.js';
+export type { SyncMode } from './SyncMode.js';
+export type { SyncWrite } from './SyncWrite.js';
+export type { TableComparison } from './TableComparison.js';
+export type { TableOutcome } from './TableOutcome.js';
+export type { TableSnapshot } from './TableSnapshot.js';
+export type { TableStatus } from './TableStatus.js';
+export type { TableSyncPlan } from './TableSyncPlan.js';
+export type { TableSyncResult } from './TableSyncResult.js';
+export type { UnconfiguredFile } from './UnconfiguredFile.js';
