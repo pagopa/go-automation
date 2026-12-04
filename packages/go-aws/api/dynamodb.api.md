@@ -179,6 +179,8 @@ export declare class AWSDynamoDBService {
     getItem(tableName: string, key: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown> | undefined>;
     updateItem(tableName: string, key: Record<string, unknown>, updateExpression: string, expressionAttributeValues: Record<string, unknown>, expressionAttributeNames?: Record<string, string>, signal?: AbortSignal): Promise<void>;
     updateItemIfUnchanged(tableName: string, key: Record<string, unknown>, attribute: string, expectedValue: unknown, newValue: unknown, signal?: AbortSignal): Promise<boolean>;
+    updateItemIfExists(tableName: string, key: Record<string, unknown>, attribute: string, newValue: unknown, signal?: AbortSignal): Promise<boolean>;
+    private updateIfConditionHolds;
     putItem(tableName: string, item: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
     scanRaw(tableName: string, signal?: AbortSignal): Promise<ReadonlyArray<Record<string, unknown>>>;
     updateItemRaw(tableName: string, key: Record<string, unknown>, attributes: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
