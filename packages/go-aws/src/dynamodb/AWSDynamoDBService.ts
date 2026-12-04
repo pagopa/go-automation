@@ -25,6 +25,9 @@ import type { DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult
 /** Default maximum number of items returned by a query to prevent unbounded memory growth. */
 const DEFAULT_MAX_ITEMS = 10_000;
 
+/** Error name DynamoDB uses when a condition expression did not hold. */
+const CONDITION_FAILED = 'ConditionalCheckFailedException';
+
 /** Hard ceiling DynamoDB places on a single `BatchWriteItem` request. */
 const BATCH_WRITE_MAX_ITEMS = 25;
 
@@ -152,6 +155,107 @@ export class AWSDynamoDBService {
       }),
       ...(signal !== undefined ? [{ abortSignal: signal }] : []),
     );
+  }
+
+  /**
+   * Sets one attribute, but only while it still holds the value that was read.
+   *
+   * A compare-and-set, and the reason it exists is that a blind `SET` on a
+   * value derived from the same attribute is **not idempotent**: extending a
+   * TTL by a year means writing `read + 365d`, so running it twice writes
+   * `read + 730d` and nothing anywhere says so. Conditioning the write on the
+   * value that was read turns a double run, and a concurrent change, into a
+   * refusal that the caller can report instead of silent compounding.
+   *
+   * A failed condition comes back as `false`, not as a thrown error: it is an
+   * ordinary outcome of asking, and the item that moved is usually one row of
+   * many. Every other failure still throws.
+   *
+   * The condition also rejects an item that does not carry the attribute at
+   * all, since `#a = :expected` cannot hold when `#a` is absent.
+   *
+   * @param tableName - Table name
+   * @param key - Full item key as a plain object
+   * @param attribute - Attribute to compare and then set
+   * @param expectedValue - Value the attribute must still have
+   * @param newValue - Value to write
+   * @param signal - Optional abort signal to cancel the request
+   * @returns True when the write happened, false when the value had moved
+   */
+  async updateItemIfUnchanged(
+    tableName: string,
+    key: Record<string, unknown>,
+    attribute: string,
+    expectedValue: unknown,
+    newValue: unknown,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    return await this.updateIfConditionHolds(
+      new UpdateItemCommand({
+        TableName: tableName,
+        Key: marshall(key),
+        UpdateExpression: 'SET #a = :updated',
+        ConditionExpression: '#a = :expected',
+        ExpressionAttributeNames: { '#a': attribute },
+        ExpressionAttributeValues: marshall({ ':updated': newValue, ':expected': expectedValue }),
+      }),
+      signal,
+    );
+  }
+
+  /**
+   * Sets one attribute, but only on an item that still exists.
+   *
+   * A plain `UpdateItem` on a missing key **creates** the item, carrying the
+   * key and the attribute alone. That is never what a caller updating a row it
+   * read meant: the row may have been deleted in between, by a TTL for one.
+   * The condition is on the first key attribute, which every stored item has.
+   *
+   * A missing item comes back as `false`, not as a thrown error. Every other
+   * failure still throws.
+   *
+   * @param tableName - Table name
+   * @param key - Full item key as a plain object
+   * @param attribute - Attribute to set
+   * @param newValue - Value to write
+   * @param signal - Optional abort signal to cancel the request
+   * @returns True when the write happened, false when the item did not exist
+   * @throws Error when the key has no attribute
+   */
+  async updateItemIfExists(
+    tableName: string,
+    key: Record<string, unknown>,
+    attribute: string,
+    newValue: unknown,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const [keyAttribute] = Object.keys(key);
+    if (keyAttribute === undefined) throw new Error('updateItemIfExists needs a key with at least one attribute');
+
+    return await this.updateIfConditionHolds(
+      new UpdateItemCommand({
+        TableName: tableName,
+        Key: marshall(key),
+        UpdateExpression: 'SET #a = :updated',
+        ConditionExpression: 'attribute_exists(#k)',
+        ExpressionAttributeNames: { '#a': attribute, '#k': keyAttribute },
+        ExpressionAttributeValues: marshall({ ':updated': newValue }),
+      }),
+      signal,
+    );
+  }
+
+  /** Sends a conditional update: false when the condition did not hold, throws on anything else. */
+  private async updateIfConditionHolds(command: UpdateItemCommand, signal?: AbortSignal): Promise<boolean> {
+    try {
+      await this.client.send(command, ...(signal !== undefined ? [{ abortSignal: signal }] : []));
+      return true;
+    } catch (error: unknown) {
+      // Decided on the error's name, never on an HTTP status: a failed
+      // condition and a denied write are both 400s from this API.
+      if (error instanceof Error && error.name === CONDITION_FAILED) return false;
+      throw error;
+    }
   }
 
   /**

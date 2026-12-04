@@ -1,0 +1,11 @@
+{
+  "accounts": {
+    "core": "core"
+  },
+  "table": {
+    "name": "pn-PaperAddress",
+    "partitionKey": "requestId",
+    "sortKey": "addressType",
+    "ttlAttribute": "ttl"
+  }
+}

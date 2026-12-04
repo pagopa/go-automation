@@ -1,5 +1,10 @@
-import { type GOConfigParameterOptions, GOConfigParameterType, type GOScriptMetadata } from '@go-automation/go-script';
-import { GO_EXPORT_FORMATS, isGOExportFormat } from '@pagopa/go-common/exporters';
+import {
+  type GOConfigParameterOptions,
+  GOConfigParameterType,
+  type GOScriptMetadata,
+  oneOfValidator,
+} from '@go-automation/go-script';
+import { GO_EXPORT_FORMATS } from '@pagopa/go-common/exporters';
 
 export const scriptMetadata: GOScriptMetadata = {
   name: 'GO Parse JSON',
@@ -37,8 +42,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['ff'],
     defaultValue: 'txt',
-    validator: (value) =>
-      isGOExportFormat(String(value)) ?? `Invalid format "${String(value)}". Valid: ${GO_EXPORT_FORMATS.join(', ')}`,
+    validator: oneOfValidator('--output-format', GO_EXPORT_FORMATS),
   },
   {
     name: 'filter',

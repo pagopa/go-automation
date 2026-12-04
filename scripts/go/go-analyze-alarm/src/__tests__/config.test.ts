@@ -15,6 +15,9 @@ describe('go-analyze-alarm config', () => {
     assert.ok(parameter !== undefined);
     assert.strictEqual(parameter.defaultValue, 'single');
     for (const mode of ['single', 'range', 'stats']) assert.strictEqual(parameter.validator?.(mode), true);
-    assert.match(String(parameter.validator?.('batch')), /Expected single, range or stats/);
+    assert.match(
+      String(parameter.validator?.('batch')),
+      /Invalid --analysis-mode: "batch". Valid: single, range, stats/,
+    );
   });
 });

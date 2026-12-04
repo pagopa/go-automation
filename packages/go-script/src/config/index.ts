@@ -18,6 +18,8 @@ export * from './GOSecretsSpecifier.js';
 export * from './GOConfigParameter.js';
 export * from './GOConfigParameterType.js';
 export * from './yesParameter.js';
+export * from './parameterValidators.js';
+export type { GOIntegerValidatorOptions } from './GOIntegerValidatorOptions.js';
 export * from './GOConfigSchema.js';
 export * from './GOConfigHelpGenerator.js';
 
