@@ -12,6 +12,7 @@
  */
 
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import type { GOScript } from '@go-automation/go-script';
 
 import { extendedTtl } from './expiryWindow.js';
@@ -97,7 +98,7 @@ export async function extendTtls(
         status: 'failed',
         from: write.row.ttl,
         to: write.to,
-        detail: (error as Error).message,
+        detail: getErrorMessage(error),
       });
     }
 

@@ -7,10 +7,9 @@
  * `send-apply-system-params`.
  */
 
-import { type GOScript, confirmWriteWithProduction } from '@go-automation/go-script';
+import { type GOScript, confirmWriteWithProduction, resolveAwsProductionTargets } from '@go-automation/go-script';
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { applyPlan } from './applySync.js';
-import { resolveProductionTargets } from './productionTargets.js';
 import { snapshotPlans } from './snapshotPlans.js';
 import type { SendSyncAnagraficaConfig, TableSyncPlan, TableSyncResult } from '../types/index.js';
 
@@ -107,7 +106,7 @@ async function confirm(
 
   return await confirmWriteWithProduction(script.prompt, script.logger, {
     question,
-    targets: await resolveProductionTargets(script.aws.clients, written, config.guardProdProfileMarkers),
+    targets: await resolveAwsProductionTargets(script.aws.clients, written, config.guardProdProfileMarkers),
     assumeYes: config.yes,
     isDryRun: config.dryRun,
     canPromptUser: script.environment.canPromptUser,

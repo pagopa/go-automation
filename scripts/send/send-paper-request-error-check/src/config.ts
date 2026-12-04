@@ -7,8 +7,8 @@
 import {
   type GOConfigParameterOptions,
   GOConfigParameterType,
-  type GOConfigParameterValue,
   type GOScriptMetadata,
+  oneOfValidator,
 } from '@go-automation/go-script';
 
 /**
@@ -34,19 +34,15 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['m'],
     defaultValue: 'all',
-    validator: (val: GOConfigParameterValue) =>
-      typeof val === 'string' &&
-      [
-        'all',
-        'check-feedback',
-        'get-attachments',
-        'retrieve-attachments',
-        'retrieve-glacier',
-        'validate-pdf',
-        'fetch-timelines',
-      ].includes(val)
-        ? true
-        : 'Mode deve essere uno tra: all, check-feedback, get-attachments, retrieve-attachments, retrieve-glacier, validate-pdf, fetch-timelines',
+    validator: oneOfValidator('--mode', [
+      'all',
+      'check-feedback',
+      'get-attachments',
+      'retrieve-attachments',
+      'retrieve-glacier',
+      'validate-pdf',
+      'fetch-timelines',
+    ]),
   },
   {
     name: 'envName',

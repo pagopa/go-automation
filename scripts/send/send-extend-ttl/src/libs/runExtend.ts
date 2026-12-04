@@ -11,9 +11,8 @@
  */
 
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
-import { type GOScript, confirmWriteWithProduction } from '@go-automation/go-script';
+import { type GOScript, confirmWriteWithProduction, resolveAwsProductionTargets } from '@go-automation/go-script';
 
-import { resolveProductionTargets } from './productionTargets.js';
 import { extendTtls, planWrites } from './extendTtl.js';
 import { ttlAsIso } from './expiryWindow.js';
 import type { TableShape } from './checkExpiry.js';
@@ -50,7 +49,7 @@ function renderPlan(script: GOScript, writes: ReadonlyArray<PlannedWrite>, confi
 async function confirm(script: GOScript, config: SendExtendTtlConfig, question: string): Promise<boolean> {
   const approved = await confirmWriteWithProduction(script.prompt, script.logger, {
     question,
-    targets: await resolveProductionTargets(script.aws.clients, [config.awsProfile]),
+    targets: await resolveAwsProductionTargets(script.aws.clients, [config.awsProfile]),
     assumeYes: config.yes,
     isDryRun: config.dryRun,
     canPromptUser: script.environment.canPromptUser,

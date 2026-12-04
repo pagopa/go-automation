@@ -8,6 +8,8 @@
  * the case a name-only check would wave through.
  */
 
+import type { AWSProfileSet } from '@pagopa/go-aws';
+
 /**
  * Tokens that name a production environment in an AWS profile or an alarm name.
  *
@@ -106,6 +108,53 @@ export function isProductionTarget(target: GOProductionTarget): boolean {
   if (target.profile !== undefined && isProductionIdentifier(target.profile)) return true;
 
   return target.url !== undefined && isProductionIdentifier(hostOf(target.url));
+}
+
+/**
+ * Describes each AWS profile a write goes through by its name and its account.
+ *
+ * A profile name is only half of what the gate checks: `~/.aws/config` lets an
+ * operator name a production profile anything at all, so each profile is also
+ * resolved to the account its credentials belong to.
+ *
+ * A profile whose identity cannot be resolved is treated as production, so the
+ * operator types it back: a profile the gate cannot classify fails closed
+ * rather than slipping through on a name that happens to carry no marker.
+ *
+ * Configured markers can only add to the built-in signals (name tokens and
+ * account ids, applied by {@link isProductionTarget}): a marker list read from
+ * config must not be able to switch the gate off.
+ *
+ * @param profileSet - The run's profiles, typically `script.aws.clients`
+ * @param profiles - The profiles the write actually goes through
+ * @param extraMarkers - Configured profile-name fragments, matched case-insensitively as substrings
+ * @returns One target per profile, labelled with the profile name, in the given order
+ *
+ * @example
+ * ```typescript
+ * const targets = await resolveAwsProductionTargets(script.aws.clients, [config.awsProfile]);
+ * await confirmWriteWithProduction(script.prompt, script.logger, { question, targets, ... });
+ * ```
+ */
+export async function resolveAwsProductionTargets(
+  profileSet: AWSProfileSet,
+  profiles: ReadonlyArray<string>,
+  extraMarkers: ReadonlyArray<string> = [],
+): Promise<GOProductionTarget[]> {
+  const markers = extraMarkers.map((marker) => marker.toLowerCase()).filter((marker) => marker !== '');
+
+  return await Promise.all(
+    profiles.map(async (profile): Promise<GOProductionTarget> => {
+      const marked = markers.some((marker) => profile.toLowerCase().includes(marker));
+
+      try {
+        const accountId = await profileSet.getClientProvider(profile).resolveAccountId();
+        return { label: profile, profile, accountId, ...(marked && { isProduction: true }) };
+      } catch {
+        return { label: profile, profile, isProduction: true, unresolved: true };
+      }
+    }),
+  );
 }
 
 /** The host of a URL, or the raw string when it does not parse as one. */

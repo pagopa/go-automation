@@ -17,5 +17,10 @@ export {
   GO_PROD_WRITE_NEEDS_OPERATOR,
 } from './confirmProductionWrite.js';
 export type { GOProductionWriteRequest, GOWriteWithProductionRequest } from './confirmProductionWrite.js';
-export { GO_PRODUCTION_ACCOUNT_IDS, isProductionIdentifier, isProductionTarget } from './productionTarget.js';
+export {
+  GO_PRODUCTION_ACCOUNT_IDS,
+  isProductionIdentifier,
+  isProductionTarget,
+  resolveAwsProductionTargets,
+} from './productionTarget.js';
 export type { GOProductionTarget } from './productionTarget.js';

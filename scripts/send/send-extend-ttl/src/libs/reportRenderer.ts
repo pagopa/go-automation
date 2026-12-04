@@ -7,11 +7,11 @@
  * that did not get written.
  */
 
+import { createListExporter } from '@pagopa/go-common/exporters';
 import { GOPathType } from '@pagopa/go-common/files';
 import { omitUndefined } from '@pagopa/go-common/utils';
 import type { GOScript } from '@go-automation/go-script';
 
-import { createRowListExporter } from './createRowListExporter.js';
 import { ttlAsIso } from './expiryWindow.js';
 import type { ExtendOutcome, ShipmentTtl, TtlStatus } from '../types/index.js';
 
@@ -168,7 +168,7 @@ export async function exportReport(
       .map((outcome) => toReportRow(outcome, written));
     const outputPath = script.paths.resolvePath(`${prefix}-${status}.json`, GOPathType.OUTPUT);
 
-    await createRowListExporter(outputPath, 'json').export(rows);
+    await createListExporter({ outputPath, format: 'json' }).export(rows);
     script.logger.success(`${status}: ${String(rows.length)} → ${outputPath}`);
     paths.push(outputPath);
   }

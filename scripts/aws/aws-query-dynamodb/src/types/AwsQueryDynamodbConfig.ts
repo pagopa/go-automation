@@ -15,10 +15,6 @@ export const FAILURE_MODES = ['abort', 'report', 'ignore'] as const;
 
 type FailureMode = (typeof FAILURE_MODES)[number];
 
-export function isFailureMode(value: string): value is FailureMode {
-  return (FAILURE_MODES as ReadonlyArray<string>).includes(value);
-}
-
 /**
  * Script configuration interface
  * Represents all validated configuration parameters

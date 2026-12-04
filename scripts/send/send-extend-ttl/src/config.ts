@@ -8,10 +8,9 @@ import {
   type GOConfigParameterOptions,
   GOConfigParameterType,
   type GOScriptMetadata,
+  integerValidator,
   yesParameter,
 } from '@go-automation/go-script';
-
-import { positiveIntegerValidator } from './libs/positiveIntegerValidator.js';
 
 /**
  * Script metadata
@@ -67,7 +66,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
       'Selection window in days. Computed from today when omitted: days left this month + days next month + 3',
     required: false,
     aliases: ['exd'],
-    validator: positiveIntegerValidator('--expires-days'),
+    validator: integerValidator('--expires-days', { min: 1 }),
   },
   {
     name: 'extend',
@@ -84,7 +83,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['exnd'],
     defaultValue: 365,
-    validator: positiveIntegerValidator('--extension-days'),
+    validator: integerValidator('--extension-days', { min: 1 }),
   },
   {
     name: 'strict.not.found',
