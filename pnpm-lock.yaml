@@ -1071,6 +1071,22 @@ importers:
         specifier: 'catalog:'
         version: 24.19.4
 
+  scripts/go/go-report-known-errors:
+    dependencies:
+      '@go-automation/go-script':
+        specifier: workspace:*
+        version: link:../../../packages/go-script
+      '@pagopa/go-common':
+        specifier: workspace:*
+        version: link:../../../packages/go-common
+      '@pagopa/go-runbook':
+        specifier: workspace:*
+        version: link:../../../packages/go-runbook
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+
   scripts/go/go-rta-check:
     dependencies:
       '@go-automation/go-ai':

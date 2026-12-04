@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { useTempDir } from '../../__tests__/helpers/createTempDir.js';
@@ -22,6 +23,18 @@ describe('listFiles', () => {
     await tmp.write('notes.txt', '');
 
     assert.deepEqual(await listFiles(tmp.path, { extension: '.json' }), ['a.json']);
+  });
+
+  it('with recursive, lists the files of the subdirectories too, as paths relative to the directory', async () => {
+    await tmp.write('b.yaml', '');
+    await tmp.write('send/alarms/a.yaml', '');
+    await tmp.write('send/notes.txt', '');
+    await tmp.write('empty/.keep', '');
+
+    assert.deepEqual(await listFiles(tmp.path, { extension: '.yaml', recursive: true }), [
+      'b.yaml',
+      path.join('send', 'alarms', 'a.yaml'),
+    ]);
   });
 
   it('reads a missing directory as empty only when it is optional', async () => {

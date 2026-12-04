@@ -1,0 +1,25 @@
+metadata:
+  id: pn-paired-Alarm
+  title: 'Paired'
+
+variables:
+  alarm_name: pn-paired-Alarm
+  none_reso: 'Nessuna azione'
+
+blocks:
+  - block: common/header
+  - block: common/known-errors
+    vars:
+      known_errors:
+        - code: SEND_LAMBDA_PPA_ONE
+          title: 'Uno'
+          description: 'Primo errore'
+          resolution: '{{ none_reso }}'
+        - code: SEND_LAMBDA_PPA_DOC
+          automated: false
+          description: 'Solo documentato {{ unknown_var }}'
+          resolution: 'Avvisare il prodotto'
+  - block: common/alarm-analysis
+    vars:
+      alarm_names: [pn-paired-Alarm-2]
+      known_errors_groups: [shared]

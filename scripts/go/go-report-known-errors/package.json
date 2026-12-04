@@ -1,0 +1,37 @@
+{
+  "name": "go-report-known-errors",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Confronta gli errori noti di go-runbook, dei runbook YAML di go-runbooks e di Watchtower e scrive un resoconto di ciò che manca, è in più o differisce.",
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "start": "pnpm build && node dist/index.js",
+    "dev": "pnpm --filter=@pagopa/go-runbook --filter=@go-automation/go-script build && tsx src/index.ts",
+    "watch": "tsc --watch",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test": "pnpm --filter=@pagopa/go-runbook build && node --import tsx/esm --test --experimental-test-isolation=none 'src/**/__tests__/**/*.test.ts'"
+  },
+  "keywords": [
+    "go",
+    "known-errors",
+    "runbook",
+    "watchtower",
+    "go-automation"
+  ],
+  "author": "Team GO - Gestione Operativa",
+  "license": "EUPL-1.2",
+  "dependencies": {
+    "@go-automation/go-script": "workspace:*",
+    "@pagopa/go-common": "workspace:*",
+    "@pagopa/go-runbook": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}
