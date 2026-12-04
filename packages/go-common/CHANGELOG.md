@@ -1,5 +1,11 @@
 # @pagopa/go-common
 
+## 1.0.0-next.6
+
+### Minor Changes
+
+- [#311](https://github.com/pagopa/go-automation/pull/311) [`dbc4fb3`](https://github.com/pagopa/go-automation/commit/dbc4fb3d285d042435fec6159e2e07332ede1314) - `listFiles` accetta l'opzione `recursive`: elenca anche i file delle sottocartelle, come percorsi relativi alla cartella.
+
 ## 1.0.0-next.5
 
 ### Patch Changes
