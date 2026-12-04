@@ -4,8 +4,13 @@
  * Contains script metadata, parameters definition, and configuration re-export.
  */
 
-import { type GOConfigParameterOptions, GOConfigParameterType, type GOScriptMetadata } from '@go-automation/go-script';
-import { FAILURE_MODES, isFailureMode } from './types/index.js';
+import {
+  type GOConfigParameterOptions,
+  GOConfigParameterType,
+  type GOScriptMetadata,
+  oneOfValidator,
+} from '@go-automation/go-script';
+import { FAILURE_MODES } from './types/index.js';
 /**
  * Script metadata
  */
@@ -149,7 +154,6 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     defaultValue: 'report',
     aliases: ['fm'],
-    validator: (value) =>
-      isFailureMode(String(value)) ?? `Invalid failure mode "${String(value)}". Valid: ${FAILURE_MODES.join(', ')}`,
+    validator: oneOfValidator('--failure-mode', FAILURE_MODES),
   },
 ] as const;

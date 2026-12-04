@@ -1,6 +1,11 @@
-import { type GOConfigParameterOptions, GOConfigParameterType, type GOScriptMetadata } from '@go-automation/go-script';
+import {
+  type GOConfigParameterOptions,
+  GOConfigParameterType,
+  type GOScriptMetadata,
+  integerValidator,
+} from '@go-automation/go-script';
 
-import { MAX_BATCH_SIZE, MAX_VISIBILITY_TIMEOUT_SECONDS, positiveIntegerValidator } from './libs/validators.js';
+import { MAX_BATCH_SIZE, MAX_VISIBILITY_TIMEOUT_SECONDS } from './libs/validators.js';
 
 export const scriptMetadata: GOScriptMetadata = {
   name: 'AWS Redrive SQS',
@@ -37,7 +42,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: 'Max messages to move',
     required: false,
     aliases: ['lm'],
-    validator: positiveIntegerValidator('--limit'),
+    validator: integerValidator('--limit', { min: 1 }),
   },
   {
     name: 'dry.run',
@@ -52,10 +57,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: `Visibility timeout for received messages (0-${String(MAX_VISIBILITY_TIMEOUT_SECONDS)} seconds)`,
     defaultValue: 60,
     aliases: ['vt'],
-    validator: (value) =>
-      typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_VISIBILITY_TIMEOUT_SECONDS
-        ? true
-        : `Invalid --visibility-timeout: ${String(value)}. Must be an integer 0-${String(MAX_VISIBILITY_TIMEOUT_SECONDS)} seconds (SQS hard limit).`,
+    validator: integerValidator('--visibility-timeout', { min: 0, max: MAX_VISIBILITY_TIMEOUT_SECONDS }),
   },
   {
     name: 'batch.size',
@@ -63,10 +65,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: `Batch size for SQS operations (1-${String(MAX_BATCH_SIZE)})`,
     defaultValue: 10,
     aliases: ['bs'],
-    validator: (value) =>
-      typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_BATCH_SIZE
-        ? true
-        : `Invalid --batch-size: ${String(value)}. Must be an integer 1-${String(MAX_BATCH_SIZE)} (SQS hard limit).`,
+    validator: integerValidator('--batch-size', { min: 1, max: MAX_BATCH_SIZE }),
   },
   {
     name: 'max.empty.receives',
@@ -74,7 +73,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: 'Stop after this many consecutive empty polls (with 20s long-poll, total wind-down ≈ value × 20s)',
     defaultValue: 3,
     aliases: ['mer'],
-    validator: positiveIntegerValidator('--max-empty-receives'),
+    validator: integerValidator('--max-empty-receives', { min: 1 }),
   },
   {
     name: 'concurrency',
@@ -83,6 +82,6 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
       'Number of parallel receive→send→delete worker pipelines (default 1, sequential). Note: with >1, --limit becomes approximate.',
     defaultValue: 1,
     aliases: ['cc'],
-    validator: positiveIntegerValidator('--concurrency'),
+    validator: integerValidator('--concurrency', { min: 1 }),
   },
 ] as const;

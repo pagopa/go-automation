@@ -138,6 +138,16 @@ export interface GOFileCopyResult {
 export type GOFileCopySkipReason = 'user_declined' | 'size_exceeded' | 'already_exists' | 'source_not_found' | 'destination_not_writable';
 ```
 
+### `GOListFilesOptions` (type)
+
+```ts
+export interface GOListFilesOptions {
+    readonly extension?: string;
+    readonly optional?: boolean;
+    readonly recursive?: boolean;
+}
+```
+
 ### `GOPathType` (value)
 
 ```ts
@@ -153,6 +163,12 @@ const GOPathType: {
 
 ```ts
 export type GOPathTypeValue = (typeof GOPathType)[keyof typeof GOPathType];
+```
+
+### `listFiles` (value)
+
+```ts
+export declare function listFiles(directory: string, options?: GOListFilesOptions): Promise<ReadonlyArray<string>>;
 ```
 
 ## Referenced but not exported

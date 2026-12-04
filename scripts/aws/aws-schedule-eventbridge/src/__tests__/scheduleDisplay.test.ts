@@ -109,9 +109,9 @@ describe('parameter validators', () => {
     { name: 'aws.profiles', value: [], expected: /At least one AWS profile is required/ },
     { name: 'aws.profiles', value: ['sso_dev', 'sso_prod'], expected: true },
     { name: 'action', value: 'disable', expected: true },
-    { name: 'action', value: 'delete', expected: /Invalid action "delete"/ },
+    { name: 'action', value: 'delete', expected: /Invalid --action: "delete"/ },
     { name: 'state', value: 'DISABLED', expected: true },
-    { name: 'state', value: 'enabled', expected: /Invalid state "enabled"/ },
+    { name: 'state', value: 'enabled', expected: /Invalid --state: "enabled"/ },
   ];
 
   for (const { name, value, expected } of cases) {

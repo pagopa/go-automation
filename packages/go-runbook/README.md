@@ -99,11 +99,11 @@ configurati.
 ## Documentazione
 
 - Reference del motore (step, condizioni, trace, builder, servizi):
-  [docs/RUNBOOKENGINE.md](../../docs/RUNBOOKENGINE.md).
+  [docs/guides/RUNBOOKENGINE.md](../../docs/guides/RUNBOOKENGINE.md).
 - Account AWS logici (rubrica, ambienti, modi di accesso):
-  [docs/AWS_LOGICAL_ACCOUNTS.md](../../docs/AWS_LOGICAL_ACCOUNTS.md).
+  [docs/guides/AWS_LOGICAL_ACCOUNTS.md](../../docs/guides/AWS_LOGICAL_ACCOUNTS.md).
 - Superficie pubblica di ogni entrypoint: cartella [`api/`](api/).
-- Controlli prima della pubblicazione (report API, smoke test, budget di import): [docs/PUBLISHED_PACKAGES_CHECKS.md](../../docs/PUBLISHED_PACKAGES_CHECKS.md).
+- Controlli prima della pubblicazione (report API, smoke test, budget di import): [docs/guides/PUBLISHED_PACKAGES_CHECKS.md](../../docs/guides/PUBLISHED_PACKAGES_CHECKS.md).
 - Modifiche tra le versioni: `CHANGELOG.md`, creato al primo rilascio.
 
 ## Consumatori

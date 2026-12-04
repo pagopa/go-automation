@@ -178,7 +178,13 @@ export declare class AWSDynamoDBService {
     query(tableName: string, keyConditionExpression: string, expressionAttributeValues: Record<string, AttributeValue>, expressionAttributeNames?: Record<string, string>, maxItems?: number, signal?: AbortSignal): Promise<ReadonlyArray<Record<string, unknown>>>;
     getItem(tableName: string, key: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown> | undefined>;
     updateItem(tableName: string, key: Record<string, unknown>, updateExpression: string, expressionAttributeValues: Record<string, unknown>, expressionAttributeNames?: Record<string, string>, signal?: AbortSignal): Promise<void>;
+    updateItemIfUnchanged(tableName: string, key: Record<string, unknown>, attribute: string, expectedValue: unknown, newValue: unknown, signal?: AbortSignal): Promise<boolean>;
+    updateItemIfExists(tableName: string, key: Record<string, unknown>, attribute: string, newValue: unknown, signal?: AbortSignal): Promise<boolean>;
+    private updateIfConditionHolds;
     putItem(tableName: string, item: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
+    scanRaw(tableName: string, signal?: AbortSignal): Promise<ReadonlyArray<Record<string, unknown>>>;
+    updateItemRaw(tableName: string, key: Record<string, unknown>, attributes: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
+    batchWriteItemRaw(tableName: string, items: ReadonlyArray<Record<string, unknown>>, options?: DynamoDBBatchWriteOptions): Promise<DynamoDBBatchWriteResult>;
 }
 ```
 
@@ -186,6 +192,43 @@ export declare class AWSDynamoDBService {
 
 ```ts
 const DYNAMODB_CLIENT: AWSClientFactory<DynamoDBClient>;
+```
+
+### `DynamoDBBatchWriteError` (value)
+
+```ts
+export declare class DynamoDBBatchWriteError extends Error {
+    readonly written: number;
+    readonly unprocessed: ReadonlyArray<Record<string, unknown>>;
+    readonly unconfirmed: ReadonlyArray<Record<string, unknown>>;
+    constructor(message: string, partial: Pick<DynamoDBBatchWriteError, 'written' | 'unprocessed' | 'unconfirmed'>, cause: unknown);
+}
+```
+
+### `DynamoDBBatchWriteOptions` (type)
+
+```ts
+export interface DynamoDBBatchWriteOptions {
+    readonly batchSize?: number;
+    readonly maxRetries?: number;
+    readonly onRetry?: DynamoDBBatchWriteRetryHandler;
+    readonly signal?: AbortSignal;
+}
+```
+
+### `DynamoDBBatchWriteResult` (type)
+
+```ts
+export interface DynamoDBBatchWriteResult {
+    readonly written: number;
+    readonly unprocessed: ReadonlyArray<Record<string, unknown>>;
+}
+```
+
+### `DynamoDBBatchWriteRetryHandler` (type)
+
+```ts
+export type DynamoDBBatchWriteRetryHandler = (remaining: number, attempt: number) => void;
 ```
 
 ### `DynamoDBClient` (type)

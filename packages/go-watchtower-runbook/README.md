@@ -33,7 +33,7 @@ const report = await checkRunbookCoverage({/* runbook catalog + product census *
 
 ## Documentazione
 
-Motore runbook sottostante: `docs/RUNBOOKENGINE.md`. Comando CLI che la
+Motore runbook sottostante: `docs/guides/RUNBOOKENGINE.md`. Comando CLI che la
 usa: `docs/ANALYSIS-CLI.md`.
 
 ## Test e build
