@@ -19,13 +19,24 @@ const FIELD_LABELS: Readonly<Record<KnownErrorField, string>> = {
   resolution: 'Risoluzione',
 };
 
-/** A text of a source as literal text: HTML and the Markdown syntax escaped, so a link or an image stays text. */
+const BRACKET_ENTITIES: Readonly<Record<string, string>> = {
+  '[': '&#91;',
+  ']': '&#93;',
+  '(': '&#40;',
+  ')': '&#41;',
+};
+
+/**
+ * A text of a source as literal text: HTML and the Markdown syntax escaped, so a link or an image stays text. Brackets
+ * and parentheses become entities, not `\[` and `\(`, which a viewer with math reads as the delimiters of a formula.
+ */
 function literal(text: string): string {
   return text
     .replace(/&/gu, '&amp;')
     .replace(/</gu, '&lt;')
     .replace(/>/gu, '&gt;')
-    .replace(/[\\`*_[\]()!#|~]/gu, '\\$&');
+    .replace(/[\\`*_!#|~$]/gu, '\\$&')
+    .replace(/[[\]()]/gu, (bracket) => BRACKET_ENTITIES[bracket] ?? bracket);
 }
 
 /** A text of a source in a table cell: literal, with its line breaks as `<br>`. */

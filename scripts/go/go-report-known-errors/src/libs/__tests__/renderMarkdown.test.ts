@@ -80,7 +80,7 @@ describe('renderMarkdown', () => {
               code: 'SEND_A_B_C',
               field: 'resolution',
               values: [
-                { source: 'goRunbook', runbook: undefined, text: 'a | b <uuid> & c ![x](http://e)' },
+                { source: 'goRunbook', runbook: undefined, text: 'a | b <uuid> & c ![x](http://e) $5' },
                 { source: 'yaml', runbook: 'rb-a', text: 'riga 1\nriga 2' },
                 { source: 'watchtower', runbook: undefined, text: '' },
               ],
@@ -109,7 +109,7 @@ describe('renderMarkdown', () => {
     assert.match(markdown, /- `SEND_A_B_OLD`/u);
     assert.ok(
       markdown.includes(
-        '| `SEND_A_B_C` | Risoluzione | **go-runbook:** a \\| b &lt;uuid&gt; &amp; c \\!\\[x\\]\\(http://e\\)<br>' +
+        '| `SEND_A_B_C` | Risoluzione | **go-runbook:** a \\| b &lt;uuid&gt; &amp; c \\!&#91;x&#93;&#40;http://e&#41; \\$5<br>' +
           '**YAML (rb-a):** riga 1<br>riga 2<br>**Watchtower:** — |',
       ),
     );
