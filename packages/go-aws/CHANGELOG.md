@@ -1,5 +1,13 @@
 # @pagopa/go-aws
 
+## 1.0.0-next.7
+
+### Minor Changes
+
+- [#323](https://github.com/pagopa/go-automation/pull/323) [`4aff30a`](https://github.com/pagopa/go-automation/commit/4aff30ae780e5a792cbd4cdff1712243f37af80e) - Aggiunge `updateItemIfUnchanged` ad `AWSDynamoDBService`: un compare-and-set su un singolo attributo che restituisce `false` se il valore letto è cambiato.
+
+  Aggiunge `updateItemIfExists`: aggiorna un attributo solo se l'elemento esiste ancora e restituisce `false` invece di crearlo.
+
 ## 1.0.0-next.6
 
 ### Patch Changes
