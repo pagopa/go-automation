@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import type { GOScript } from '@go-automation/go-script';
 
-import type { SendExtendTtlConfig, ShipmentRow } from '../types/index.js';
+import type { SelectionWindow, SendExtendTtlConfig, ShipmentRow } from '../types/index.js';
 
 /** Path del file di configurazione spedito con lo script. */
 const CONFIG_PATH: string = path.join(import.meta.dirname, '..', '..', 'configs', 'config.json');
@@ -64,6 +64,14 @@ export function makeShape(): {
     sortKey: SHIPPED.table.sortKey,
     ttlAttribute: SHIPPED.table.ttlAttribute,
   };
+}
+
+/** Una finestra di 30 giorni da un istante fisso. */
+export const WINDOW: SelectionWindow = { days: 30, now: new Date('2026-01-01T00:00:00Z') };
+
+/** Un TTL a `days` giorni da {@link WINDOW}, in secondi epoch. */
+export function ttlInDays(days: number): number {
+  return WINDOW.now.getTime() / 1000 + days * 86_400;
 }
 
 /** Una riga della tabella. */

@@ -269,18 +269,15 @@ describe('exportReport', () => {
 });
 
 describe('reportPrefix', () => {
-  it('stamps the run time by default', () => {
-    assert.equal(
-      reportPrefix(undefined, new Date('2026-10-22T08:09:10.123Z')),
-      'send-extend-ttl-2026-10-22T08-09-10-123Z',
-    );
+  it('uses the script name by default: the run directory carries the timestamp', () => {
+    assert.equal(reportPrefix(), 'send-extend-ttl');
   });
 
   it('keeps a given prefix', () => {
-    assert.equal(reportPrefix('ttl-check', new Date()), 'ttl-check');
+    assert.equal(reportPrefix('ttl-check'), 'ttl-check');
   });
 
   it('strips a trailing .json', () => {
-    assert.equal(reportPrefix('ttl-check.json', new Date()), 'ttl-check');
+    assert.equal(reportPrefix('ttl-check.json'), 'ttl-check');
   });
 });

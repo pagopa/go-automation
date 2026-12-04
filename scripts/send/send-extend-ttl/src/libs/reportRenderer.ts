@@ -24,9 +24,18 @@ const ABSENT: ReadonlyArray<TtlStatus> = ['not-found'];
 /** How many request ids are listed before the report file takes over. */
 const SAMPLE_SIZE = 10;
 
-/** Counts the outcomes carrying a given status. */
-function count(outcomes: ReadonlyArray<ShipmentTtl>, status: TtlStatus): number {
-  return outcomes.filter((outcome) => outcome.status === status).length;
+/** No outcome carries this status. */
+const NONE: ReadonlyArray<ShipmentTtl> = [];
+
+/** The outcomes by status, in one pass and in input order. */
+function groupByStatus(outcomes: ReadonlyArray<ShipmentTtl>): ReadonlyMap<TtlStatus, ReadonlyArray<ShipmentTtl>> {
+  const groups = new Map<TtlStatus, ShipmentTtl[]>();
+  for (const outcome of outcomes) {
+    const group = groups.get(outcome.status);
+    if (group === undefined) groups.set(outcome.status, [outcome]);
+    else group.push(outcome);
+  }
+  return groups;
 }
 
 /**
@@ -37,9 +46,10 @@ function count(outcomes: ReadonlyArray<ShipmentTtl>, status: TtlStatus): number 
  */
 export function renderCheck(script: GOScript, outcomes: ReadonlyArray<ShipmentTtl>): void {
   script.logger.section('TTL check');
+  const groups = groupByStatus(outcomes);
 
   for (const status of ['failed', 'not-found', 'expired', 'to-extend', 'not-due'] as const) {
-    const matching = outcomes.filter((outcome) => outcome.status === status);
+    const matching = groups.get(status) ?? NONE;
     if (matching.length === 0) continue;
 
     const line = `${status}: ${String(matching.length)} request id(s)`;
@@ -71,11 +81,14 @@ export function renderSummary(
   duplicates: number,
 ): void {
   script.logger.section('Summary');
+  const groups = groupByStatus(outcomes);
+  const count = (status: TtlStatus): number => groups.get(status)?.length ?? 0;
+
   script.logger.info(
     `${String(outcomes.length)} request id(s) against a ${String(windowDays)}-day window: ` +
-      `${String(count(outcomes, 'to-extend'))} to extend, ${String(count(outcomes, 'not-due'))} not due, ` +
-      `${String(count(outcomes, 'expired'))} already expired, ` +
-      `${String(count(outcomes, 'not-found') + count(outcomes, 'failed'))} needing attention`,
+      `${String(count('to-extend'))} to extend, ${String(count('not-due'))} not due, ` +
+      `${String(count('expired'))} already expired, ` +
+      `${String(count('not-found') + count('failed'))} needing attention`,
   );
 
   if (duplicates > 0) {
@@ -94,10 +107,13 @@ export function renderSummary(
 export function renderWrites(script: GOScript, outcomes: ReadonlyArray<ExtendOutcome>): void {
   script.logger.section('Write results');
 
-  const extended = outcomes.filter((outcome) => outcome.status === 'extended');
-  script.logger.success(`${String(extended.length)} row(s) extended`);
+  const notExtended: ExtendOutcome[] = [];
+  for (const outcome of outcomes) {
+    if (outcome.status !== 'extended') notExtended.push(outcome);
+  }
+  script.logger.success(`${String(outcomes.length - notExtended.length)} row(s) extended`);
 
-  for (const outcome of outcomes.filter((entry) => entry.status !== 'extended')) {
+  for (const outcome of notExtended) {
     const line = `${outcome.requestId} / ${outcome.addressType}: ${outcome.status} — ${outcome.detail ?? 'no detail'}`;
     if (outcome.status === 'moved') {
       script.logger.warning(line);
@@ -110,18 +126,17 @@ export function renderWrites(script: GOScript, outcomes: ReadonlyArray<ExtendOut
 /** Verdicts, one report file each: every request id lands in exactly one. */
 const REPORT_STATUSES: ReadonlyArray<TtlStatus> = ['to-extend', 'not-due', 'not-found', 'expired', 'failed'];
 
+/** Prefix of the report files when none is given: the run's output directory already carries the timestamp. */
+const DEFAULT_REPORT_PREFIX = 'send-extend-ttl';
+
 /**
- * Names the report files: the given prefix, or one stamped with the run time.
+ * Names the report files: the given prefix, or the default one.
  *
  * @param outputFile - Prefix given on the command line, if any
- * @param now - The run time
  * @returns The prefix the five report files share
  */
-export function reportPrefix(outputFile: string | undefined, now: Date): string {
-  if (outputFile !== undefined) return outputFile.replace(/\.json$/, '');
-
-  const timestamp = now.toISOString().replaceAll(':', '-').replaceAll('.', '-');
-  return `send-extend-ttl-${timestamp}`;
+export function reportPrefix(outputFile?: string): string {
+  return outputFile === undefined ? DEFAULT_REPORT_PREFIX : outputFile.replace(/\.json$/, '');
 }
 
 /** Maps one outcome to its report row, with what was written to each of its rows. */
@@ -159,13 +174,12 @@ export async function exportReport(
   writes: ReadonlyArray<ExtendOutcome>,
 ): Promise<ReadonlyArray<string>> {
   const written = new Map(writes.map((write) => [`${write.requestId}\u0000${write.addressType}`, write]));
+  const groups = groupByStatus(outcomes);
   const paths: string[] = [];
 
   script.logger.section('Report');
   for (const status of REPORT_STATUSES) {
-    const rows = outcomes
-      .filter((outcome) => outcome.status === status)
-      .map((outcome) => toReportRow(outcome, written));
+    const rows = (groups.get(status) ?? NONE).map((outcome) => toReportRow(outcome, written));
     const outputPath = script.paths.resolvePath(`${prefix}-${status}.json`, GOPathType.OUTPUT);
 
     await createListExporter({ outputPath, format: 'json' }).export(rows);

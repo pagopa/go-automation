@@ -190,18 +190,65 @@ export class AWSDynamoDBService {
     newValue: unknown,
     signal?: AbortSignal,
   ): Promise<boolean> {
+    return await this.updateIfConditionHolds(
+      new UpdateItemCommand({
+        TableName: tableName,
+        Key: marshall(key),
+        UpdateExpression: 'SET #a = :updated',
+        ConditionExpression: '#a = :expected',
+        ExpressionAttributeNames: { '#a': attribute },
+        ExpressionAttributeValues: marshall({ ':updated': newValue, ':expected': expectedValue }),
+      }),
+      signal,
+    );
+  }
+
+  /**
+   * Sets one attribute, but only on an item that still exists.
+   *
+   * A plain `UpdateItem` on a missing key **creates** the item, carrying the
+   * key and the attribute alone. That is never what a caller updating a row it
+   * read meant: the row may have been deleted in between, by a TTL for one.
+   * The condition is on the first key attribute, which every stored item has.
+   *
+   * A missing item comes back as `false`, not as a thrown error. Every other
+   * failure still throws.
+   *
+   * @param tableName - Table name
+   * @param key - Full item key as a plain object
+   * @param attribute - Attribute to set
+   * @param newValue - Value to write
+   * @param signal - Optional abort signal to cancel the request
+   * @returns True when the write happened, false when the item did not exist
+   * @throws Error when the key has no attribute
+   */
+  async updateItemIfExists(
+    tableName: string,
+    key: Record<string, unknown>,
+    attribute: string,
+    newValue: unknown,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const [keyAttribute] = Object.keys(key);
+    if (keyAttribute === undefined) throw new Error('updateItemIfExists needs a key with at least one attribute');
+
+    return await this.updateIfConditionHolds(
+      new UpdateItemCommand({
+        TableName: tableName,
+        Key: marshall(key),
+        UpdateExpression: 'SET #a = :updated',
+        ConditionExpression: 'attribute_exists(#k)',
+        ExpressionAttributeNames: { '#a': attribute, '#k': keyAttribute },
+        ExpressionAttributeValues: marshall({ ':updated': newValue }),
+      }),
+      signal,
+    );
+  }
+
+  /** Sends a conditional update: false when the condition did not hold, throws on anything else. */
+  private async updateIfConditionHolds(command: UpdateItemCommand, signal?: AbortSignal): Promise<boolean> {
     try {
-      await this.client.send(
-        new UpdateItemCommand({
-          TableName: tableName,
-          Key: marshall(key),
-          UpdateExpression: 'SET #a = :updated',
-          ConditionExpression: '#a = :expected',
-          ExpressionAttributeNames: { '#a': attribute },
-          ExpressionAttributeValues: marshall({ ':updated': newValue, ':expected': expectedValue }),
-        }),
-        ...(signal !== undefined ? [{ abortSignal: signal }] : []),
-      );
+      await this.client.send(command, ...(signal !== undefined ? [{ abortSignal: signal }] : []));
       return true;
     } catch (error: unknown) {
       // Decided on the error's name, never on an HTTP status: a failed

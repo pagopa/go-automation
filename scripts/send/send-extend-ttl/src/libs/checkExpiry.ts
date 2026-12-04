@@ -6,9 +6,7 @@
  * DynamoDB will act on first.
  *
  * Only the key attributes and the TTL are read back. The rest of the row is
- * KMS-encrypted recipient address data that this job has no use for, and the
- * reference pulls all of it into memory and then writes it to a file it never
- * reads again.
+ * KMS-encrypted recipient address data that this job has no use for.
  */
 
 import type { DynamoDBQueryService } from '@pagopa/go-aws/dynamodb';
@@ -22,8 +20,7 @@ function toRow(item: Record<string, unknown>, shape: TableShape): ShipmentRow | 
   const addressType = item[shape.sortKey];
   const ttl = item[shape.ttlAttribute];
 
-  // A row with no TTL cannot be extended: the reference multiplies the missing
-  // value by 1000 and writes NaN into the table.
+  // A row with no readable TTL cannot be extended: the new value would be NaN.
   if (typeof requestId !== 'string' || typeof addressType !== 'string') return undefined;
   if (typeof ttl !== 'number' || !Number.isFinite(ttl)) return undefined;
 

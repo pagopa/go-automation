@@ -13,9 +13,7 @@ export interface ShipmentTtl {
    * The earliest TTL across the shipment's rows, in epoch seconds.
    *
    * Earliest and not first: a shipment is three rows, one per address type,
-   * and the one that expires soonest is the one that decides. The reference
-   * means to take the minimum but compares a marshalled `{"N": "…"}` against a
-   * number, which is never true, so it keeps whichever row came back first.
+   * and the one that expires soonest is the one that decides.
    */
   readonly earliestTtl?: number;
 

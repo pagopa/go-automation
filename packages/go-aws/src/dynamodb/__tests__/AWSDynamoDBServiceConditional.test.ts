@@ -106,3 +106,73 @@ describe('AWSDynamoDBService.updateItemIfUnchanged', () => {
     assert.deepEqual(client.sendOptions[0], { abortSignal: controller.signal });
   });
 });
+
+describe('AWSDynamoDBService.updateItemIfExists', () => {
+  it('conditions the write on the item existing, by its first key attribute', async () => {
+    const client = new FakeAwsClient([{}]);
+
+    const written = await new AWSDynamoDBService(client.as<DynamoDBClient>()).updateItemIfExists(
+      'pn-PaperAddress',
+      KEY,
+      'ttl',
+      1824231542,
+    );
+
+    assert.equal(written, true);
+    const input = client.inputs(UpdateItemCommand)[0];
+    assert.equal(input?.['UpdateExpression'], 'SET #a = :updated');
+    assert.equal(input?.['ConditionExpression'], 'attribute_exists(#k)');
+    assert.deepEqual(input?.['ExpressionAttributeNames'], { '#a': 'ttl', '#k': 'requestId' });
+    assert.deepEqual(input?.['ExpressionAttributeValues'], { ':updated': { N: '1824231542' } });
+    assert.deepEqual(input?.['Key'], { requestId: { S: 'r' }, addressType: { S: 'AR_ADDRESS' } });
+  });
+
+  it('reports a missing item as false instead of creating it', async () => {
+    const client = new FakeAwsClient([namedError('ConditionalCheckFailedException')]);
+
+    const written = await new AWSDynamoDBService(client.as<DynamoDBClient>()).updateItemIfExists(
+      'pn-PaperAddress',
+      KEY,
+      'ttl',
+      1,
+    );
+
+    assert.equal(written, false);
+  });
+
+  it('still throws on any other failure', async () => {
+    const client = new FakeAwsClient([namedError('AccessDeniedException')]);
+
+    await assert.rejects(
+      async () =>
+        await new AWSDynamoDBService(client.as<DynamoDBClient>()).updateItemIfExists('pn-PaperAddress', KEY, 'ttl', 1),
+      /rejected/,
+    );
+  });
+
+  it('refuses a key with no attribute before calling DynamoDB', async () => {
+    const client = new FakeAwsClient([]);
+
+    await assert.rejects(
+      async () =>
+        await new AWSDynamoDBService(client.as<DynamoDBClient>()).updateItemIfExists('pn-PaperAddress', {}, 'ttl', 1),
+      /at least one attribute/,
+    );
+    assert.deepEqual(client.inputs(UpdateItemCommand), []);
+  });
+
+  it('forwards the abort signal to the SDK', async () => {
+    const client = new FakeAwsClient([{}]);
+    const controller = new AbortController();
+
+    await new AWSDynamoDBService(client.as<DynamoDBClient>()).updateItemIfExists(
+      'pn-PaperAddress',
+      KEY,
+      'ttl',
+      1,
+      controller.signal,
+    );
+
+    assert.deepEqual(client.sendOptions[0], { abortSignal: controller.signal });
+  });
+});

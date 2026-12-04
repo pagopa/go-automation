@@ -18,7 +18,7 @@ import type { SendExtendTtlConfig } from '../types/index.js';
  *
  * `pn-PaperAddress` lives on core. Pointed at confinfo the run would not
  * answer differently, it would fail on every single request id with a table
- * that is not there, which reads like 835.000 missing shipments. A second
+ * that is not there, which reads like every shipment in the file is missing. A second
  * profile is refused too: nothing here reads another account, so it could
  * only be a mistake about which one the writes go to.
  *

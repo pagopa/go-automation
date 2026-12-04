@@ -43,15 +43,21 @@ run corretta. Oggi l'unica difesa e' il `sort -u` di una pipeline che l'operator
 deve ricordarsi di scrivere.
 
 Qui ogni riga viene scritta con una condizione sul `ttl` con cui era stata letta
-(`AWSDynamoDBService.updateItemIfUnchanged`). Un secondo giro, o una modifica
-concorrente, viene **rifiutato** e riportato come `moved`.
+(`AWSDynamoDBService.updateItemIfUnchanged`): una modifica concorrente tra il
+check e la scrittura viene **rifiutata** e riportata come `moved`.
+
+Un secondo giro, invece, non arriva nemmeno alla scrittura: una riga gia' estesa
+ha la TTL un anno avanti, fuori dalla finestra, e non viene pianificata. Vale
+anche dopo una run interrotta a meta' (rete, Ctrl+C, sessione SSO scaduta):
+rilanciandola si estendono solo le righe rimaste indietro.
 
 ### Una spedizione sono piu' righe, e decide la piu' vicina
 
 La chiave di `pn-PaperAddress` e' `requestId` + `addressType`, quindi un
 `requestId` sono tipicamente tre righe (`AR_ADDRESS`, `RECEIVER_ADDRESS`,
 `SENDER_ADDRES` — il refuso e' nei dati veri). A decidere e' la TTL **piu'
-vicina**, ed estese vengono **tutte** le righe della spedizione.
+vicina**. Di una spedizione da estendere si scrivono le righe la cui TTL cade
+nella finestra: di norma tutte, tranne quelle gia' estese da una run precedente.
 
 ### Si legge solo quel che serve
 
@@ -78,20 +84,20 @@ non rilegge mai.
 
 ### Parametri CLI
 
-| Parametro               | Alias    | Obbl. | Default                       | Descrizione                                                                                                                                                                                |
-| ----------------------- | -------- | :---: | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--input-file`          | `--if`   |  si   | —                             | File dei requestId, uno per riga o prima colonna di un CSV                                                                                                                                 |
-| `--aws-profiles`        | `--aps`  |  si   | —                             | Profilo SSO dell'account **core**: esattamente uno                                                                                                                                         |
-| `--aws-region`          | `--ar`   |  no   | `eu-south-1`                  | Regione della tabella                                                                                                                                                                      |
-| `--expires-days`        | `--exd`  |  no   | calcolato                     | Finestra di selezione in giorni                                                                                                                                                            |
-| `--extend`              | `--ext`  |  no   | `false`                       | Scrive le nuove TTL. **L'unica azione che cambia qualcosa**                                                                                                                                |
-| `--extension-days`      | `--exnd` |  no   | `365`                         | Giorni che ogni estensione somma alla TTL presente                                                                                                                                         |
-| `--strict-not-found`    | `--snf`  |  no   | `false`                       | Fa fallire la run su un requestId che la tabella non ha. Spento di default: il CSV della procedura porta un header, che risponde `not-found` a ogni run                                    |
-| `--include-expired`     | `--ie`   |  no   | `false`                       | Estende anche le spedizioni la cui TTL e' gia' scaduta. Spento di default: estendere una spedizione che nessuno segue e' una decisione che la procedura non prende al posto dell'operatore |
-| `--force-unconditional` | `--fu`   |  no   | `false`                       | Scrive la nuova TTL senza condizionarla su quella letta. Toglie l'unica protezione contro una seconda run che somma un secondo anno                                                        |
-| `--dry-run`             | `--dr`   |  no   | `false`                       | Chiede la conferma e mostra cosa verrebbe scritto, ma non invia nessun `UpdateItem`                                                                                                        |
-| `--yes`                 | —        |  no   | `false`                       | Salta la conferma che copre tutte le scritture                                                                                                                                             |
-| `--output-file`         | `--of`   |  no   | `send-extend-ttl-<timestamp>` | Prefisso dei cinque file del report (`<prefisso>-<status>.json`)                                                                                                                           |
+| Parametro               | Alias    | Obbl. | Default           | Descrizione                                                                                                                                                                                |
+| ----------------------- | -------- | :---: | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--input-file`          | `--if`   |  si   | —                 | File dei requestId, uno per riga o prima colonna di un CSV                                                                                                                                 |
+| `--aws-profiles`        | `--aps`  |  si   | —                 | Profilo SSO dell'account **core**: esattamente uno                                                                                                                                         |
+| `--aws-region`          | `--ar`   |  no   | `eu-south-1`      | Regione della tabella                                                                                                                                                                      |
+| `--expires-days`        | `--exd`  |  no   | calcolato         | Finestra di selezione in giorni                                                                                                                                                            |
+| `--extend`              | `--ext`  |  no   | `false`           | Scrive le nuove TTL. **L'unica azione che cambia qualcosa**                                                                                                                                |
+| `--extension-days`      | `--exnd` |  no   | `365`             | Giorni che ogni estensione somma alla TTL presente                                                                                                                                         |
+| `--strict-not-found`    | `--snf`  |  no   | `false`           | Fa fallire la run su un requestId che la tabella non ha. Spento di default: il CSV della procedura porta un header, che risponde `not-found` a ogni run                                    |
+| `--include-expired`     | `--ie`   |  no   | `false`           | Estende anche le spedizioni la cui TTL e' gia' scaduta. Spento di default: estendere una spedizione che nessuno segue e' una decisione che la procedura non prende al posto dell'operatore |
+| `--force-unconditional` | `--fu`   |  no   | `false`           | Scrive la nuova TTL senza condizionarla su quella letta, purche' la riga esista ancora. Una TTL cambiata da altri dopo il check viene sovrascritta                                         |
+| `--dry-run`             | `--dr`   |  no   | `false`           | Chiede la conferma e mostra cosa verrebbe scritto, ma non invia nessun `UpdateItem`                                                                                                        |
+| `--yes`                 | —        |  no   | `false`           | Salta la conferma che copre tutte le scritture                                                                                                                                             |
+| `--output-file`         | `--of`   |  no   | `send-extend-ttl` | Prefisso dei cinque file del report (`<prefisso>-<status>.json`)                                                                                                                           |
 
 ### Parametri del gruppo `Resources`
 
@@ -108,13 +114,13 @@ sono sovrascrivibili da riga di comando.
 
 ## Report
 
-A ogni run vengono scritti **sempre** cinque file JSON in `data/send-extend-ttl/outputs/`, uno per esito: `<prefisso>-to-extend.json`, `-not-due`, `-not-found`, `-expired`, `-failed`. Ogni requestId sta in uno solo; un esito senza richieste produce `[]`. Il prefisso di default è `send-extend-ttl-<timestamp>`, sovrascrivibile con `--output-file`.
+A ogni run vengono scritti **sempre** cinque file JSON nella cartella della run, `data/send-extend-ttl/outputs/send-extend-ttl_<timestamp>/`, uno per esito: `<prefisso>-to-extend.json`, `-not-due`, `-not-found`, `-expired`, `-failed`. Ogni requestId sta in uno solo; un esito senza richieste produce `[]`. Il prefisso di default è `send-extend-ttl`, sovrascrivibile con `--output-file`.
 
 ## Prerequisiti
 
 - Login SSO sull'account **core** dell'ambiente. La tabella vive solo li', e un
   profilo che non lo e' viene rifiutato prima di costruire qualunque client:
-  puntata su confinfo, la run riporterebbe 835.000 spedizioni inesistenti.
+  puntata su confinfo, la run riporterebbe come inesistenti tutte le spedizioni del file.
 - Il file dei `requestId` fornito dal gruppo di lavoro richiedente.
 
 ## Utilizzo
@@ -161,7 +167,7 @@ go-cli  send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --exte
 
 **5. L'estensione vera, e poi la verifica**
 
-La scrittura e' **condizionale** sulla TTL letta: una seconda run alla cieca viene rifiutata (`moved`) invece di sommare un secondo anno. La verifica finale e' lo stesso check, che ora deve dare 0 `to-extend`.
+Una seconda run non somma un secondo anno: le righe gia' estese escono dalla finestra e non vengono pianificate, e la scrittura resta **condizionale** sulla TTL letta. La verifica finale e' lo stesso check, che ora deve dare 0 `to-extend`.
 
 ```bash
 pnpm go send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend

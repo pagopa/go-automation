@@ -2,6 +2,7 @@ export type { ExtendOutcome } from './ExtendOutcome.js';
 export type { ExtendStatus } from './ExtendStatus.js';
 export type { PlannedWrite } from './PlannedWrite.js';
 export type { RequestIdInput } from './RequestIdInput.js';
+export type { SelectionWindow } from './SelectionWindow.js';
 export type { SendExtendTtlConfig } from './SendExtendTtlConfig.js';
 export type { ShipmentRow } from './ShipmentRow.js';
 export type { ShipmentTtl } from './ShipmentTtl.js';

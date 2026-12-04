@@ -51,10 +51,8 @@ export function expiryWindowDays(now: Date): number {
 /**
  * Whole days from now until a TTL, **signed**.
  *
- * The reference takes `Math.abs` of the difference, so a TTL that passed ten
- * days ago is reported as ten days *remaining*, on a line that also prints the
- * expiry date in the past. Here an expired TTL is a negative number and gets
- * said so.
+ * An expired TTL is a negative number, so it can be told apart from one still
+ * ahead by the same number of days.
  *
  * @param ttlSeconds - The TTL, in epoch seconds
  * @param now - The moment the run is happening
@@ -68,7 +66,7 @@ export function daysUntil(ttlSeconds: number, now: Date): number {
  * The TTL an extension would write.
  *
  * Counted from the TTL the item already carries, not from today, which is what
- * the reference does and what "extend by a year" means in the procedure. It is
+ * "extend by a year" means in the procedure. It is
  * also why the write has to be conditional: applied twice it compounds.
  *
  * @param ttlSeconds - The TTL the item carries, in epoch seconds

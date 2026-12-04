@@ -124,7 +124,6 @@ describe('rows that cannot be used', () => {
   });
 
   it('ignores a row with no TTL instead of deriving NaN from it', async () => {
-    // The reference multiplies the missing value by 1000 and writes NaN.
     const outcome = await check([{ requestId: 'REQ_1', addressType: 'AR_ADDRESS' }]);
 
     assert.equal(outcome.status, 'not-found');

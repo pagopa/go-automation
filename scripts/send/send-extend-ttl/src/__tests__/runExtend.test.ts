@@ -17,7 +17,7 @@ import { runExtend } from '../libs/runExtend.js';
 import { main } from '../main.js';
 import type { ShipmentTtl, TtlStatus } from '../types/index.js';
 
-import { fakeScript, makeConfig, makeRow, makeShape } from './fixtures.js';
+import { WINDOW, fakeScript, makeConfig, makeRow, makeShape } from './fixtures.js';
 
 /** Un esito di check. */
 function outcome(status: TtlStatus): ShipmentTtl {
@@ -35,7 +35,7 @@ describe('runExtend with nothing in the window', () => {
   it('says so and never asks', async () => {
     const { script, questions, logs } = fakeScript(undefined, { confirm: true });
 
-    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('not-due')]);
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), WINDOW, [outcome('not-due')]);
 
     assert.deepEqual([...(written ?? [])], []);
     assert.deepEqual(questions, []);
@@ -47,7 +47,7 @@ describe('runExtend confirmation', () => {
   it('writes nothing when the operator says no', async () => {
     const { script, questions } = fakeScript(undefined, { confirm: false });
 
-    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+    const written = await runExtend(script, makeConfig({ extend: true }), makeShape(), WINDOW, [outcome('to-extend')]);
 
     assert.equal(written, undefined);
     assert.equal(questions.length, 1);
@@ -56,13 +56,16 @@ describe('runExtend confirmation', () => {
   it('treats a cancelled prompt as a refusal, not as a yes', async () => {
     const { script } = fakeScript(undefined, { confirm: undefined });
 
-    assert.equal(await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]), undefined);
+    assert.equal(
+      await runExtend(script, makeConfig({ extend: true }), makeShape(), WINDOW, [outcome('to-extend')]),
+      undefined,
+    );
   });
 
   it('names the table, the row count and the profile being written to', async () => {
     const { script, questions } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, awsProfiles: ['send-core-prod'] }), makeShape(), [
+    await runExtend(script, makeConfig({ extend: true, awsProfiles: ['send-core-prod'] }), makeShape(), WINDOW, [
       outcome('to-extend'),
     ]);
 
@@ -72,7 +75,9 @@ describe('runExtend confirmation', () => {
   it('does not ask when --yes was given', async () => {
     const { script, questions } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, dryRun: true, yes: true }), makeShape(), [outcome('to-extend')]);
+    await runExtend(script, makeConfig({ extend: true, dryRun: true, yes: true }), makeShape(), WINDOW, [
+      outcome('to-extend'),
+    ]);
 
     assert.deepEqual(questions, []);
   });
@@ -82,7 +87,7 @@ describe('runExtend under --dry-run', () => {
   it('asks before withholding the write, with wording that says nothing happens', async () => {
     const { script, questions, logs } = fakeScript(undefined, { confirm: true });
 
-    const written = await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), [
+    const written = await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), WINDOW, [
       outcome('to-extend'),
     ]);
 
@@ -98,7 +103,7 @@ describe('runExtend in a dry run with no terminal', () => {
     // step, CI — and that was read as a refusal, so the preview never ran.
     const { script, logs } = fakeScript(undefined, { confirm: undefined, canPromptUser: false });
 
-    const written = await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), [
+    const written = await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), WINDOW, [
       outcome('to-extend'),
     ]);
 
@@ -111,7 +116,7 @@ describe('runExtend in a dry run with no terminal', () => {
 
     // A throw, not a quiet refusal: whatever ran this has to see that nothing was written.
     await assert.rejects(
-      async () => await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]),
+      async () => await runExtend(script, makeConfig({ extend: true }), makeShape(), WINDOW, [outcome('to-extend')]),
       /no terminal/,
     );
   });
@@ -119,7 +124,7 @@ describe('runExtend in a dry run with no terminal', () => {
   it('asks for a production account to be typed back, even under --yes', async () => {
     const { script, typed } = fakeScript(undefined, { typed: undefined, accountId: '350578575906' });
 
-    const written = await runExtend(script, makeConfig({ extend: true, yes: true }), makeShape(), [
+    const written = await runExtend(script, makeConfig({ extend: true, yes: true }), makeShape(), WINDOW, [
       outcome('to-extend'),
     ]);
 
@@ -132,21 +137,21 @@ describe('runExtend under --force-unconditional', () => {
   it('warns that a second run would compound, and says so in the question', async () => {
     const { script, questions, logs } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, dryRun: true, forceUnconditional: true }), makeShape(), [
+    await runExtend(script, makeConfig({ extend: true, dryRun: true, forceUnconditional: true }), makeShape(), WINDOW, [
       outcome('to-extend'),
     ]);
 
     assert.match(questions[0] ?? '', /unconditionally/);
-    assert.ok(logs.warnings.some((line) => line.includes('adds the extension again')));
+    assert.ok(logs.warnings.some((line) => line.includes('is overwritten')));
   });
 
   it('says nothing about it when the compare-and-set is in place', async () => {
     const { script, questions, logs } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), [outcome('to-extend')]);
+    await runExtend(script, makeConfig({ extend: true, dryRun: true }), makeShape(), WINDOW, [outcome('to-extend')]);
 
     assert.doesNotMatch(questions[0] ?? '', /unconditionally/);
-    assert.ok(!logs.warnings.some((line) => line.includes('adds the extension again')));
+    assert.ok(!logs.warnings.some((line) => line.includes('is overwritten')));
   });
 });
 
@@ -154,7 +159,7 @@ describe('runExtend plan rendering', () => {
   it('shows each row moving from one instant to another', async () => {
     const { script, logs } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true }), makeShape(), [outcome('to-extend')]);
+    await runExtend(script, makeConfig({ extend: true }), makeShape(), WINDOW, [outcome('to-extend')]);
 
     assert.ok(logs.lines.some((line) => line.includes('AR_ADDRESS') && line.includes('→')));
     assert.ok(logs.warnings.some((line) => line.includes('2 row(s) across 1 shipment(s)')));

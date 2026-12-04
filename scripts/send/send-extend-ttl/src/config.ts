@@ -107,7 +107,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     name: 'force.unconditional',
     type: GOConfigParameterType.BOOL,
     description:
-      'Write the new TTL without conditioning it on the one that was read. Removes the only protection against running the extension twice on the same shipment',
+      'Write the new TTL without conditioning it on the one that was read, as long as the row still exists. A TTL changed by someone else since the check is overwritten',
     required: false,
     defaultValue: false,
     aliases: ['fu'],
@@ -124,7 +124,8 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
   {
     name: 'output.file',
     type: GOConfigParameterType.STRING,
-    description: 'Prefix of the five report files (<prefix>-<status>.json). Default: send-extend-ttl-<timestamp>',
+    description:
+      'Prefix of the five report files (<prefix>-<status>.json), written in the timestamped output directory of the run. Default: send-extend-ttl',
     required: false,
     aliases: ['of'],
   },
@@ -163,4 +164,4 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: true,
     group: 'Resources',
   },
-] as const;
+];

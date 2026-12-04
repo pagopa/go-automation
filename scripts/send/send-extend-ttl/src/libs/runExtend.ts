@@ -16,7 +16,14 @@ import { type GOScript, confirmWriteWithProduction, resolveAwsProductionTargets 
 import { resolveCoreProfile } from './assertInputs.js';
 import { extendTtls, planWrites } from './extendTtl.js';
 import { ttlAsIso } from './expiryWindow.js';
-import type { ExtendOutcome, PlannedWrite, SendExtendTtlConfig, ShipmentTtl, TableShape } from '../types/index.js';
+import type {
+  ExtendOutcome,
+  PlannedWrite,
+  SelectionWindow,
+  SendExtendTtlConfig,
+  ShipmentTtl,
+  TableShape,
+} from '../types/index.js';
 
 /** How many rows are shown before the count takes over. */
 const SAMPLE_SIZE = 5;
@@ -69,6 +76,7 @@ async function confirm(
  * @param script - The GOScript instance, for prompts and clients
  * @param config - Validated configuration
  * @param shape - Table and attribute names
+ * @param window - The window the check selected on
  * @param outcomes - What the check concluded
  * @returns What the writes did, or undefined when the operator refused
  */
@@ -76,10 +84,11 @@ export async function runExtend(
   script: GOScript,
   config: SendExtendTtlConfig,
   shape: TableShape,
+  window: SelectionWindow,
   outcomes: ReadonlyArray<ShipmentTtl>,
 ): Promise<ReadonlyArray<ExtendOutcome> | undefined> {
   const profile = resolveCoreProfile(config);
-  const writes = planWrites(outcomes, config.extensionDays, config.includeExpired);
+  const writes = planWrites(outcomes, config.extensionDays, window, config.includeExpired);
 
   if (writes.length === 0) {
     script.logger.success('Nothing to extend: no shipment falls inside the window.');
@@ -90,8 +99,8 @@ export async function runExtend(
 
   if (config.forceUnconditional) {
     script.logger.warning(
-      'force-unconditional: the write is not conditioned on the TTL that was read, so a second run on the ' +
-        'same shipment adds the extension again and nothing afterwards can tell.',
+      'force-unconditional: the write is not conditioned on the TTL that was read, so a TTL changed since ' +
+        'the check is overwritten and nothing afterwards can tell.',
     );
   }
 

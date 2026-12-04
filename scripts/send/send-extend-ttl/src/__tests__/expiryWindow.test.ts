@@ -61,8 +61,6 @@ describe('daysUntil', () => {
   });
 
   it('is negative once the TTL has passed, instead of positive', () => {
-    // The reference takes Math.abs here, so this same input is reported as
-    // nine days *remaining* on a line that prints a date in the past.
     const now = at('2026-10-06T12:00:00Z');
 
     assert.equal(daysUntil(ttlAt('2026-09-26T12:00:00Z'), now), -10);
