@@ -194,7 +194,8 @@ describe('buildReport', () => {
       { code: 'SEND_LAMBDA_RA_DOC', runbook: 'yaml-a' },
       { code: 'SEND_LAMBDA_YO_DOC', runbook: 'yaml-only' },
     ]);
-    assert.deepEqual(send?.extraInWatchtower, ['SEND_LAMBDA_RA_OLD']);
+    // A code still in a YAML counts too: a code rewritten in go-runbook can stay in the YAML and in Watchtower.
+    assert.deepEqual(send?.extraInWatchtower, ['SEND_LAMBDA_RA_OLD', 'SEND_LAMBDA_RA_DOC']);
     assert.equal(send?.v1Count, 2);
     assert.equal(send?.unclassifiedCount, 1);
   });

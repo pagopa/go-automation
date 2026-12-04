@@ -1,6 +1,6 @@
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
+import { listFiles } from '@pagopa/go-common/files';
 import { GOTextFileImporter } from '@pagopa/go-common/importers';
 import { GOYAMLParser, isYAMLObject, type YAMLValue } from '@pagopa/go-common/parsers';
 
@@ -123,15 +123,14 @@ export function parseYamlRunbook(
  * @returns The runbooks; files that are not runbooks are left out
  */
 export async function readYamlRunbooks(runbooksDir: string): Promise<ReadonlyArray<YamlRunbook>> {
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folder is the one the operator passed.
-  const entries = await fs.readdir(runbooksDir, { recursive: true, withFileTypes: true });
-  const files = entries
-    .filter((entry) => entry.isFile() && YAML_FILE.test(entry.name) && !DEFAULTS_FILE.test(entry.name))
-    .map((entry) => path.join(entry.parentPath, entry.name))
-    .sort();
+  const files = (await listFiles(runbooksDir, { recursive: true })).filter((relative) => {
+    const name = path.basename(relative);
+    return YAML_FILE.test(name) && !DEFAULTS_FILE.test(name);
+  });
   const runbooks = await Promise.all(
-    files.map(async (file) => {
-      const folders = path.dirname(path.relative(runbooksDir, file)).split(path.sep);
+    files.map(async (relative) => {
+      const file = path.join(runbooksDir, relative);
+      const folders = path.dirname(relative).split(path.sep);
       const folderProduct = folders[0] === '.' ? undefined : folders[0]?.toUpperCase();
       // Not optional, so the importer throws instead of answering undefined.
       const content = (await new GOTextFileImporter({ inputPath: file }).import()) ?? '';

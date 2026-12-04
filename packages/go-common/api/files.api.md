@@ -144,6 +144,7 @@ export type GOFileCopySkipReason = 'user_declined' | 'size_exceeded' | 'already_
 export interface GOListFilesOptions {
     readonly extension?: string;
     readonly optional?: boolean;
+    readonly recursive?: boolean;
 }
 ```
 

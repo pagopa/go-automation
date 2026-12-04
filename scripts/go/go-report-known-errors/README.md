@@ -26,9 +26,9 @@ Per ogni prodotto (`SEND`, `INTEROP`…):
 - **che cosa manca**: i codici di go-runbook che mancano nel YAML del loro runbook, tra i runbook che hanno un YAML;
   quelli che mancano in Watchtower; i runbook di go-runbook senza YAML;
 - **che cosa c'è in più**: i codici dei YAML che go-runbook non ha, cioè gli errori noti solo documentati; i YAML senza
-  un runbook in go-runbook; i codici di Watchtower nella forma di go-runbook che né go-runbook né i YAML hanno, cioè i
-  probabili codici riscritti; quanti errori noti di Watchtower hanno un codice `V1-` e quanti contenitori «Da
-  classificare» ci sono;
+  un runbook in go-runbook; i codici di Watchtower nella forma di go-runbook che go-runbook non ha, cioè i probabili
+  codici riscritti, anche quando un YAML li ha ancora; quanti errori noti di Watchtower hanno un codice `V1-` e quanti
+  contenitori «Da classificare» ci sono;
 - **che cosa differisce**: per lo stesso codice, il titolo, la descrizione e la risoluzione diversi tra le fonti. In
   Watchtower il titolo è il nome dell'errore noto, la descrizione la sua causa e la risoluzione le istruzioni della
   risoluzione con lo stesso titolo;

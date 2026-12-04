@@ -91,7 +91,7 @@ function productSection(report: ProductReport): string[] {
     ...list('Codici del YAML che go-runbook non ha (solo documentati)', located(report.extraInYaml)),
     ...list('YAML senza un runbook in go-runbook', report.yamlWithoutRunbook.map(literal)),
     ...list(
-      'Codici di Watchtower nella forma di go-runbook che né go-runbook né i YAML hanno (probabili codici riscritti)',
+      'Codici di Watchtower nella forma di go-runbook che go-runbook non ha (probabili codici riscritti)',
       report.extraInWatchtower.map(code),
     ),
     `Errori noti di Watchtower con un codice \`V1-\`: ${report.v1Count}; contenitori «Da classificare»: ` +

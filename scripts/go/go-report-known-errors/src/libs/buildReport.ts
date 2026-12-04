@@ -284,7 +284,7 @@ export function buildReport(
         .map((code) => ({ code, runbook: firstRunbook(code) })),
       extraInWatchtower: source.watchtower
         .map(({ code }) => code)
-        .filter((code) => formErrorOf(code) === undefined && !source.goCodes.has(code) && !source.yamlCodes.has(code)),
+        .filter((code) => formErrorOf(code) === undefined && !source.goCodes.has(code)),
       v1Count: source.watchtower.filter(({ code }) => code.startsWith(V1_PREFIX) && code !== UNCLASSIFIED_CODE).length,
       unclassifiedCount: source.watchtower.filter(({ code }) => code === UNCLASSIFIED_CODE).length,
       differences,
