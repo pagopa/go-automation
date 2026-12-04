@@ -16,20 +16,13 @@
 
 import { GOTextFileImporter } from '@pagopa/go-common/importers';
 
+import type { RequestIdInput } from '../types/index.js';
+
 /** Separators a supplied CSV has been seen to use. */
 const SEPARATORS: ReadonlyArray<string> = [';', ','];
 
 /** The header line of the task's CSV, once separators are normalised. */
 const KNOWN_HEADER = 'attemptid,iun';
-
-/** What the input file contained. */
-export interface RequestIdInput {
-  /** The ids to work on, de-duplicated, in first-seen order. */
-  readonly requestIds: ReadonlyArray<string>;
-
-  /** How many lines were dropped as repeats of an earlier one. */
-  readonly duplicates: number;
-}
 
 /** The first field of a line, unquoted and trimmed. */
 function firstField(line: string): string {

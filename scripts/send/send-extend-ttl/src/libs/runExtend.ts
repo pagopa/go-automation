@@ -13,11 +13,10 @@
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { type GOScript, confirmWriteWithProduction, resolveAwsProductionTargets } from '@go-automation/go-script';
 
+import { resolveCoreProfile } from './assertInputs.js';
 import { extendTtls, planWrites } from './extendTtl.js';
 import { ttlAsIso } from './expiryWindow.js';
-import type { TableShape } from './checkExpiry.js';
-import type { PlannedWrite } from './extendTtl.js';
-import type { ExtendOutcome, SendExtendTtlConfig, ShipmentTtl } from '../types/index.js';
+import type { ExtendOutcome, PlannedWrite, SendExtendTtlConfig, ShipmentTtl, TableShape } from '../types/index.js';
 
 /** How many rows are shown before the count takes over. */
 const SAMPLE_SIZE = 5;
@@ -46,10 +45,15 @@ function renderPlan(script: GOScript, writes: ReadonlyArray<PlannedWrite>, confi
  * typed profile, which nothing but the operator answers. No terminal on a real
  * write throws.
  */
-async function confirm(script: GOScript, config: SendExtendTtlConfig, question: string): Promise<boolean> {
+async function confirm(
+  script: GOScript,
+  config: SendExtendTtlConfig,
+  profile: string,
+  question: string,
+): Promise<boolean> {
   const approved = await confirmWriteWithProduction(script.prompt, script.logger, {
     question,
-    targets: await resolveAwsProductionTargets(script.aws.clients, [config.awsProfile]),
+    targets: await resolveAwsProductionTargets(script.aws.clients, [profile]),
     assumeYes: config.yes,
     isDryRun: config.dryRun,
     canPromptUser: script.environment.canPromptUser,
@@ -74,6 +78,7 @@ export async function runExtend(
   shape: TableShape,
   outcomes: ReadonlyArray<ShipmentTtl>,
 ): Promise<ReadonlyArray<ExtendOutcome> | undefined> {
+  const profile = resolveCoreProfile(config);
   const writes = planWrites(outcomes, config.extensionDays, config.includeExpired);
 
   if (writes.length === 0) {
@@ -92,21 +97,21 @@ export async function runExtend(
 
   const forced = config.forceUnconditional ? ', unconditionally' : '';
   const what =
-    `${String(writes.length)} row(s) of ${shape.tableName} on ${config.awsProfile}, ` +
+    `${String(writes.length)} row(s) of ${shape.tableName} on ${profile}, ` +
     `adding ${String(config.extensionDays)} day(s) to each TTL${forced}`;
 
   const question = config.dryRun
     ? `Dry run — nothing will be written. Would update ${what}. Continue?`
     : `WRITE ${what}?`;
 
-  if (!(await confirm(script, config, question))) return undefined;
+  if (!(await confirm(script, config, profile, question))) return undefined;
 
   if (config.dryRun) {
     script.logger.warning('Dry run: no UpdateItem call was made.');
     return [];
   }
 
-  const provider = script.aws.clients.getClientProvider(config.awsProfile);
+  const provider = script.aws.clients.getClientProvider(profile);
   const service = new AWSDynamoDBService(provider.dynamoDB);
 
   return await extendTtls(script, service, shape, writes, config.forceUnconditional);

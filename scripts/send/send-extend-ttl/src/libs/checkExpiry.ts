@@ -14,22 +14,7 @@
 import type { DynamoDBQueryService } from '@pagopa/go-aws/dynamodb';
 
 import { daysUntil, ttlAsIso } from './expiryWindow.js';
-import type { ShipmentRow, ShipmentTtl } from '../types/index.js';
-
-/** Names of the attributes a row is read for. */
-export interface TableShape {
-  /** Table name. */
-  readonly tableName: string;
-
-  /** Partition key attribute. */
-  readonly partitionKey: string;
-
-  /** Sort key attribute. */
-  readonly sortKey: string;
-
-  /** TTL attribute. */
-  readonly ttlAttribute: string;
-}
+import type { ShipmentRow, ShipmentTtl, TableShape } from '../types/index.js';
 
 /** Reads one queried item into a row, or nothing when it is not usable. */
 function toRow(item: Record<string, unknown>, shape: TableShape): ShipmentRow | undefined {
@@ -51,8 +36,6 @@ function verdict(requestId: string, rows: ReadonlyArray<ShipmentRow>, windowDays
     return {
       requestId,
       status: 'not-found',
-      earliestTtl: undefined,
-      daysRemaining: undefined,
       rows,
       detail: 'the table holds no row carrying a readable TTL for this request id',
     };
@@ -107,15 +90,13 @@ export async function checkExpiry(
     projection: [shape.partitionKey, shape.sortKey, shape.ttlAttribute],
   });
 
-  return results.map((result) => {
+  return results.map((result): ShipmentTtl => {
     // A read that failed is kept apart from one that found nothing: collapsing
     // them would let a throttled query read as "this shipment is gone".
     if (result.error !== undefined) {
       return {
         requestId: result.keyValue,
-        status: 'failed' as const,
-        earliestTtl: undefined,
-        daysRemaining: undefined,
+        status: 'failed',
         rows: [],
         detail: result.error.message,
       };

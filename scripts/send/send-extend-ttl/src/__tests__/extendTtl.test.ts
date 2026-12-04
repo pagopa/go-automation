@@ -18,10 +18,11 @@ import { fakeScript, makeRow, makeShape } from './fixtures.js';
 
 /** Un esito di check, con i campi che il test non usa gia' riempiti. */
 function outcome(status: TtlStatus, rows = [makeRow('AR_ADDRESS', 1_000_000)]): ShipmentTtl {
+  const earliestTtl = rows[0]?.ttl;
   return {
     requestId: rows[0]?.requestId ?? 'REQ_1',
     status,
-    earliestTtl: rows[0]?.ttl,
+    ...(earliestTtl !== undefined && { earliestTtl }),
     daysRemaining: 10,
     rows,
     detail: '',

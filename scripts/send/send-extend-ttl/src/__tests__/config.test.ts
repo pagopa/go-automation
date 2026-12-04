@@ -14,8 +14,30 @@ import { describe, it } from 'node:test';
 import { GOConfigParameterType } from '@go-automation/go-script';
 
 import { scriptParameters } from '../config.js';
+import type { SendExtendTtlConfig } from '../types/index.js';
 
-import { makeConfig, readShippedConfig } from './fixtures.js';
+import { readShippedConfig } from './fixtures.js';
+
+/** Every field of the config type: the compiler refuses this object when one is missing or extra. */
+const CONFIG_FIELDS: Readonly<Record<keyof SendExtendTtlConfig, true>> = {
+  inputFile: true,
+  awsProfiles: true,
+  awsRegion: true,
+  expiresDays: true,
+  extend: true,
+  extensionDays: true,
+  strictNotFound: true,
+  includeExpired: true,
+  forceUnconditional: true,
+  dryRun: true,
+  yes: true,
+  outputFile: true,
+  tableName: true,
+  tablePartitionKey: true,
+  tableSortKey: true,
+  tableTtlAttribute: true,
+  accountsCore: true,
+};
 
 /** Camel-cases a dotted parameter name the way getConfiguration does. */
 function derivedName(parameter: string): string {
@@ -32,13 +54,13 @@ function parameter(name: string): (typeof scriptParameters)[number] {
 
 describe('scriptParameters', () => {
   it('requires the input file and the profile', () => {
-    for (const name of ['input.file', 'aws.profile']) {
+    for (const name of ['input.file', 'aws.profiles']) {
       assert.equal(parameter(name).required, true, `${name} must be required`);
     }
   });
 
-  it('takes one profile, because one account owns the table', () => {
-    assert.equal(parameter('aws.profile').type, GOConfigParameterType.STRING);
+  it('takes the profile through aws.profiles, as every AWS script does', () => {
+    assert.equal(parameter('aws.profiles').type, GOConfigParameterType.STRING_ARRAY);
   });
 
   it('keeps every writing flag off unless it is asked for', () => {
@@ -112,7 +134,7 @@ describe('scriptParameters', () => {
   it('groups every resource name under Resources', () => {
     const operational = [
       'input.file',
-      'aws.profile',
+      'aws.profiles',
       'aws.region',
       'expires.days',
       'extend',
@@ -134,7 +156,7 @@ describe('scriptParameters', () => {
     // Derived mechanically from the declarations, so renaming a field without
     // renaming the parameter fails here instead of silently reading undefined.
     const derived = scriptParameters.map((candidate) => derivedName(candidate.name)).sort();
-    const fields = Object.keys(makeConfig()).sort();
+    const fields = Object.keys(CONFIG_FIELDS).sort();
 
     assert.deepEqual(derived, fields);
   });

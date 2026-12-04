@@ -33,9 +33,8 @@ const SHIPPED = readShippedConfig();
 export function makeConfig(overrides: Partial<SendExtendTtlConfig> = {}): SendExtendTtlConfig {
   return {
     inputFile: 'requestIds.txt',
-    awsProfile: 'send-core-test',
+    awsProfiles: ['send-core-test'],
     awsRegion: 'eu-south-1',
-    expiresDays: undefined,
     extend: false,
     extensionDays: 365,
     strictNotFound: false,
@@ -43,7 +42,6 @@ export function makeConfig(overrides: Partial<SendExtendTtlConfig> = {}): SendEx
     forceUnconditional: false,
     dryRun: false,
     yes: false,
-    outputFile: undefined,
     tableName: SHIPPED.table.name,
     tablePartitionKey: SHIPPED.table.partitionKey,
     tableSortKey: SHIPPED.table.sortKey,

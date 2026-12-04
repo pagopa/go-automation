@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { assertCoreProfile } from '../libs/assertInputs.js';
+import { resolveCoreProfile } from '../libs/assertInputs.js';
 import {
   exportReport,
   hasBlocking,
@@ -45,21 +45,34 @@ function write(status: ExtendStatus): ExtendOutcome {
     status,
     from: 1_000_000,
     to: 2_000_000,
-    detail: status === 'extended' ? undefined : 'because',
+    ...(status !== 'extended' && { detail: 'because' }),
   };
 }
 
-describe('assertCoreProfile', () => {
-  it('accepts a profile of the account that owns the table', () => {
-    assert.doesNotThrow(() => assertCoreProfile(makeConfig({ awsProfile: 'send-core-test' })));
+describe('resolveCoreProfile', () => {
+  it('returns the profile of the account that owns the table', () => {
+    assert.equal(resolveCoreProfile(makeConfig({ awsProfiles: ['send-core-test'] })), 'send-core-test');
   });
 
   it('accepts a production core profile, because this job runs there', () => {
-    assert.doesNotThrow(() => assertCoreProfile(makeConfig({ awsProfile: 'send-core-prod' })));
+    assert.equal(resolveCoreProfile(makeConfig({ awsProfiles: ['send-core-prod'] })), 'send-core-prod');
+  });
+
+  it('returns the plain name of a profile declared with a fallback', () => {
+    assert.equal(
+      resolveCoreProfile(makeConfig({ awsProfiles: ['send-core-test:send-confinfo-test'] })),
+      'send-core-test',
+    );
   });
 
   it('refuses a confinfo profile instead of reporting 835.000 missing shipments', () => {
-    assert.throws(() => assertCoreProfile(makeConfig({ awsProfile: 'send-confinfo-test' })), /does not look like/);
+    assert.throws(() => resolveCoreProfile(makeConfig({ awsProfiles: ['send-confinfo-test'] })), /does not look like/);
+  });
+
+  it('refuses anything but exactly one profile', () => {
+    for (const awsProfiles of [[], ['send-core-test', 'send-confinfo-test']]) {
+      assert.throws(() => resolveCoreProfile(makeConfig({ awsProfiles })), /Pass exactly one profile/);
+    }
   });
 });
 

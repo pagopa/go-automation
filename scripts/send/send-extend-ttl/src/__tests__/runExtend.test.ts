@@ -62,7 +62,7 @@ describe('runExtend confirmation', () => {
   it('names the table, the row count and the profile being written to', async () => {
     const { script, questions } = fakeScript(undefined, { confirm: false });
 
-    await runExtend(script, makeConfig({ extend: true, awsProfile: 'send-core-prod' }), makeShape(), [
+    await runExtend(script, makeConfig({ extend: true, awsProfiles: ['send-core-prod'] }), makeShape(), [
       outcome('to-extend'),
     ]);
 

@@ -6,14 +6,14 @@ export interface SendExtendTtlConfig {
   /** File holding the request ids, one per line or as the first CSV column. */
   readonly inputFile: string;
 
-  /** Profile of the core account, which is the only one that owns the table. */
-  readonly awsProfile: string;
+  /** Profiles of the run: exactly one, the core account's, which is the only one that owns the table. */
+  readonly awsProfiles: ReadonlyArray<string>;
 
   /** AWS region holding the table. */
   readonly awsRegion: string;
 
   /** Selection window override; when absent it is computed from today. */
-  readonly expiresDays: number | undefined;
+  readonly expiresDays?: number;
 
   /** Whether the TTLs are written; off unless asked for. */
   readonly extend: boolean;
@@ -37,7 +37,7 @@ export interface SendExtendTtlConfig {
   readonly yes: boolean;
 
   /** Prefix of the report files. */
-  readonly outputFile: string | undefined;
+  readonly outputFile?: string;
 
   /** Table holding the shipment addresses. */
   readonly tableName: string;

@@ -1,2 +1,9 @@
+export type { ExtendOutcome } from './ExtendOutcome.js';
+export type { ExtendStatus } from './ExtendStatus.js';
+export type { PlannedWrite } from './PlannedWrite.js';
+export type { RequestIdInput } from './RequestIdInput.js';
 export type { SendExtendTtlConfig } from './SendExtendTtlConfig.js';
-export type { ExtendOutcome, ExtendStatus, ShipmentRow, ShipmentTtl, TtlStatus } from './ShipmentTtl.js';
+export type { ShipmentRow } from './ShipmentRow.js';
+export type { ShipmentTtl } from './ShipmentTtl.js';
+export type { TableShape } from './TableShape.js';
+export type { TtlStatus } from './TtlStatus.js';

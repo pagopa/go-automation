@@ -18,7 +18,7 @@ import { DynamoDBQueryService } from '@pagopa/go-aws/dynamodb';
 import { GOPathType } from '@pagopa/go-common/files';
 import type { GOScript } from '@go-automation/go-script';
 
-import { assertCoreProfile } from './libs/assertInputs.js';
+import { resolveCoreProfile } from './libs/assertInputs.js';
 import { checkExpiry } from './libs/checkExpiry.js';
 import { expiryWindowDays } from './libs/expiryWindow.js';
 import { loadRequestIds } from './libs/loadRequestIds.js';
@@ -42,7 +42,7 @@ import type { SendExtendTtlConfig } from './types/index.js';
 export async function main(script: GOScript): Promise<void> {
   const config = await script.getConfiguration<SendExtendTtlConfig>();
 
-  assertCoreProfile(config);
+  const profile = resolveCoreProfile(config);
 
   const shape = {
     tableName: config.tableName,
@@ -61,7 +61,7 @@ export async function main(script: GOScript): Promise<void> {
       `${config.expiresDays === undefined ? ' computed from today' : ' given on the command line'}`,
   );
 
-  const provider = script.aws.clients.getClientProvider(config.awsProfile);
+  const provider = script.aws.clients.getClientProvider(profile);
   const outcomes = await checkExpiry(new DynamoDBQueryService(provider.dynamoDB), shape, requestIds, windowDays, now);
 
   renderCheck(script, outcomes);

@@ -16,17 +16,7 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import type { GOScript } from '@go-automation/go-script';
 
 import { extendedTtl } from './expiryWindow.js';
-import type { TableShape } from './checkExpiry.js';
-import type { ExtendOutcome, ShipmentRow, ShipmentTtl } from '../types/index.js';
-
-/** One row a run would write, with the value it would write. */
-export interface PlannedWrite {
-  /** The row as it was read. */
-  readonly row: ShipmentRow;
-
-  /** The TTL the write aims at, in epoch seconds. */
-  readonly to: number;
-}
+import type { ExtendOutcome, PlannedWrite, ShipmentTtl, TableShape } from '../types/index.js';
 
 /**
  * The rows an extension would touch.
@@ -86,7 +76,7 @@ export async function extendTtls(
         status: written ? 'extended' : 'moved',
         from: write.row.ttl,
         to: write.to,
-        detail: written ? undefined : 'the row no longer carried the TTL that was read; nothing was written',
+        ...(!written && { detail: 'the row no longer carried the TTL that was read; nothing was written' }),
       });
     } catch (error: unknown) {
       // Kept per row: a refused write on one address type says nothing about

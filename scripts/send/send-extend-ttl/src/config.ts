@@ -45,11 +45,11 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     aliases: ['if'],
   },
   {
-    name: 'aws.profile',
-    type: GOConfigParameterType.STRING,
-    description: 'AWS SSO profile of the core account, which is the only one holding this table',
+    name: 'aws.profiles',
+    type: GOConfigParameterType.STRING_ARRAY,
+    description: 'AWS SSO profile of the core account, which is the only one holding this table. Exactly one',
     required: true,
-    aliases: ['ap'],
+    aliases: ['aps'],
   },
   {
     name: 'aws.region',

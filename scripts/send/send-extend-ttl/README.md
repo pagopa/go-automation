@@ -81,7 +81,7 @@ non rilegge mai.
 | Parametro               | Alias    | Obbl. | Default                       | Descrizione                                                                                                                                                                                |
 | ----------------------- | -------- | :---: | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--input-file`          | `--if`   |  si   | —                             | File dei requestId, uno per riga o prima colonna di un CSV                                                                                                                                 |
-| `--aws-profile`         | `--ap`   |  si   | —                             | Profilo SSO dell'account **core**                                                                                                                                                          |
+| `--aws-profiles`        | `--aps`  |  si   | —                             | Profilo SSO dell'account **core**: esattamente uno                                                                                                                                         |
 | `--aws-region`          | `--ar`   |  no   | `eu-south-1`                  | Regione della tabella                                                                                                                                                                      |
 | `--expires-days`        | `--exd`  |  no   | calcolato                     | Finestra di selezione in giorni                                                                                                                                                            |
 | `--extend`              | `--ext`  |  no   | `false`                       | Scrive le nuove TTL. **L'unica azione che cambia qualcosa**                                                                                                                                |
@@ -128,8 +128,8 @@ Ogni caso e' dato nelle **due forme equivalenti**: `pnpm go` dalla root del mono
 Sola lettura, ed e' il primo passo della pagina. La finestra — giorni rimanenti del mese corrente + giorni del mese successivo + 3 — la calcola lo script, invece di farla ribattere a mano a ogni esecuzione.
 
 ```bash
-pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check
-go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --of ttl-check
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --of ttl-check
 ```
 
 **2. Il CSV del gruppo di lavoro, passato cosi' com'e'**
@@ -137,8 +137,8 @@ go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of tt
 Nessuna pipeline di shell: header e prima colonna sono gestiti, e i duplicati vengono scartati **e contati**. L'header noto `attemptid,iun` viene scartato; qualunque altro header risponde `not-found`, che non e' un fallimento.
 
 ```bash
-pnpm go send-extend-ttl --if PN-13740.csv --ap send-core-prod
-go-cli  send-extend-ttl --if PN-13740.csv --ap send-core-prod
+pnpm go send-extend-ttl --if PN-13740.csv --aps send-core-prod
+go-cli  send-extend-ttl --if PN-13740.csv --aps send-core-prod
 ```
 
 **3. Una finestra diversa da quella del mese**
@@ -146,8 +146,8 @@ go-cli  send-extend-ttl --if PN-13740.csv --ap send-core-prod
 `--expires-days` sostituisce il calcolo quando serve guardare piu' avanti o piu' indietro. Il bordo e' inclusivo.
 
 ```bash
-pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --exd 5
-go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --exd 5
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --exd 5
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --exd 5
 ```
 
 **4. Cosa scriverebbe un'estensione, senza scrivere niente**
@@ -155,8 +155,8 @@ go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --exd 5
 Mostra ogni TTL `da → a`, riga per riga. La domanda di conferma nomina tabella, numero di righe **e profilo**.
 
 ```bash
-pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend --dry-run
-go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend --dry-run
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend --dry-run
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend --dry-run
 ```
 
 **5. L'estensione vera, e poi la verifica**
@@ -164,22 +164,22 @@ go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --exten
 La scrittura e' **condizionale** sulla TTL letta: una seconda run alla cieca viene rifiutata (`moved`) invece di sommare un secondo anno. La verifica finale e' lo stesso check, che ora deve dare 0 `to-extend`.
 
 ```bash
-pnpm go send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend
-go-cli  send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend
+pnpm go send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend
+go-cli  send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend
 ```
 
 ```bash
 # Il check: cosa scade dentro la finestra calcolata da oggi
-go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --of ttl-check
+go-cli send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --of ttl-check
 
 # Cosa scriverebbe un'estensione, senza scrivere niente
-go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend --dry-run
+go-cli send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend --dry-run
 
 # L'estensione vera
-go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod --extend
+go-cli send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod --extend
 
 # Verifica finale: lo stesso check, che ora deve dare 0 to-extend
-go-cli send-extend-ttl --if requestIds_ToManage.csv --ap send-core-prod
+go-cli send-extend-ttl --if requestIds_ToManage.csv --aps send-core-prod
 ```
 
 La conferma viene chiesta **anche** sotto `--dry-run`, con un testo diverso: se
