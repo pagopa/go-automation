@@ -61,6 +61,9 @@ coverage/
 !packages/go-watchtower-runbook/src/coverage/
 !packages/go-watchtower-runbook/src/coverage/**
 
+# Source code of the go-report-error-patterns report modules (not generated reports)
+!scripts/go/go-report-error-patterns/src/libs/reports/
+
 # Temporary files
 *.tmp
 .cache/

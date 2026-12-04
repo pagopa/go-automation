@@ -12,6 +12,9 @@ export {
 } from './GOStringUtils.js';
 export { valueToString, safeJsonStringify, type GOValueToStringOptions } from './GOValueToString.js';
 export { formatBytes, type GOFormatBytesOptions } from './GOByteFormatter.js';
+export { escapeHtml, html, rawHtml } from './GOHTMLTemplate.js';
+export { GOHTMLFragment } from './GOHTMLFragment.js';
+export type { GOHTMLValue } from './GOHTMLValue.js';
 export {
   isNullish,
   isPrimitive,

@@ -5,6 +5,7 @@
  */
 
 export { parseDuration, SET_TIMEOUT_MAX_MS } from './GODurationParse.js';
+export { formatDuration } from './GODurationFormat.js';
 export type { GODurationParseOptions } from './GODurationParseOptions.js';
 export { formatUtcDateTime } from './GODateUtils.js';
 export { GODateTokens } from './GODateTokens.js';
