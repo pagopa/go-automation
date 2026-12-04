@@ -73,6 +73,25 @@ describe('parseYamlRunbook', () => {
     ]);
   });
 
+  it('writes the content of a raw block as it is, without the delimiters', () => {
+    const runbook = parseYamlRunbook({
+      metadata: { id: 'raw' },
+      variables: { table: 'pn-Notifications' },
+      blocks: [
+        {
+          block: 'common/known-errors',
+          vars: {
+            known_errors: [
+              { code: 'SEND_A_B_RAW', resolution: 'Da {% raw %}{{vars.apiGwPath}}{% endraw %} a {{ table }}' },
+            ],
+          },
+        },
+      ],
+    });
+
+    assert.equal(runbook?.knownErrors[0]?.resolution, 'Da {{vars.apiGwPath}} a pn-Notifications');
+  });
+
   it('returns undefined for a document without metadata.id or blocks', () => {
     assert.equal(parseYamlRunbook({ metadata: { id: 'x' } }), undefined);
     assert.equal(parseYamlRunbook({ blocks: [] }), undefined);

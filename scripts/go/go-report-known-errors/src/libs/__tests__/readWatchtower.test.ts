@@ -47,13 +47,21 @@ describe('readWatchtower', () => {
             { productId: 'p-send', name: 'archived', archivedAt: '2026-11-01T00:00:00Z' },
           ],
           '/api/runbooks': [{ productId: 'p-send', name: 'pn-paired-Alarm' }],
-          '/api/known-errors': [KNOWN_ERROR, { ...KNOWN_ERROR, id: 'ke-2', code: 'V1-0001' }],
+          '/api/known-errors': [
+            KNOWN_ERROR,
+            { ...KNOWN_ERROR, id: 'ke-2', code: 'V1-0001' },
+            { ...KNOWN_ERROR, id: 'ke-3', code: 'SEND_LAMBDA_PPA_DOC' },
+            { ...KNOWN_ERROR, id: 'ke-4', code: 'SEND_LAMBDA_PPA_OLD', archivedAt: '2026-11-01T00:00:00Z' },
+          ],
           '/api/known-errors/ke-1/alarms': [{ name: 'a1' }],
           '/api/known-errors/ke-1/resolutions': [{ title: 'Uno', instructions: 'Nessuna azione', position: 0 }],
+          '/api/known-errors/ke-3/resolutions': [],
+          '/api/known-errors/ke-4/resolutions': [],
         },
         requested,
       ),
       (code) => !code.startsWith('V1-'),
+      (code) => code === 'SEND_LAMBDA_PPA_ONE' || code === 'SEND_LAMBDA_PPA_OLD',
     );
 
     assert.deepEqual(snapshot.knownErrors[0], {
@@ -71,11 +79,20 @@ describe('readWatchtower', () => {
     assert.ok(requested.includes('/api/alarms?limit=100&offset=2'));
     assert.ok(!requested.some((url) => url.startsWith('/api/known-errors/ke-1/runbooks')));
     assert.ok(!requested.some((url) => url.startsWith('/api/known-errors/ke-2/')));
+    // A code only of the YAML and an archived known error have their resolutions read, not their alarms.
+    assert.ok(requested.includes('/api/known-errors/ke-3/resolutions'));
+    assert.ok(requested.includes('/api/known-errors/ke-4/resolutions'));
+    assert.ok(!requested.some((url) => url.startsWith('/api/known-errors/ke-3/alarms')));
+    assert.ok(!requested.some((url) => url.startsWith('/api/known-errors/ke-4/alarms')));
   });
 
   it('reports a failed call with its path and status, without the body of the answer', async () => {
     await assert.rejects(
-      readWatchtower(fakeClient({}), () => true),
+      readWatchtower(
+        fakeClient({}),
+        () => true,
+        () => true,
+      ),
       (error: unknown) => {
         assert.ok(error instanceof Error);
         assert.match(error.message, /^Watchtower GET \/api\/[a-z-]+: HTTP 404$/u);
@@ -89,7 +106,11 @@ describe('readWatchtower', () => {
     for (const failure of [new Error('token abc'), new GOHttpClientError('HTTP transport error: <html>body')]) {
       const client = { get: async (): Promise<never> => Promise.reject(failure) };
       await assert.rejects(
-        readWatchtower(client, () => true),
+        readWatchtower(
+          client,
+          () => true,
+          () => true,
+        ),
         /: request failed$/u,
       );
     }

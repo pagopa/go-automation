@@ -68,16 +68,19 @@ function namesByProduct(
 /**
  * Reads, only reading, the known errors of Watchtower with the names of their alarms and runbooks and their
  * resolutions, and the names of the alarms and of the runbooks of every product. Each product is named by its slug in
- * upper case, as go-runbook names it. The alarms, runbooks and resolutions of a known error are read only when the
- * report compares its code and it has some, four known errors at a time: the `V1-` known errors need none.
+ * upper case, as go-runbook names it. The resolutions of a known error are read only when the report compares its
+ * code, its alarms and runbooks only when the report checks its links, an archived one never; each only when the known
+ * error has some, four known errors at a time: the `V1-` known errors need none.
  *
  * @param client - The HTTP client of Watchtower, with its address and the API key
  * @param compares - Whether the report compares a code: it is in go-runbook or in a YAML runbook
+ * @param checksLinks - Whether the report checks the links of a code: it is in go-runbook
  * @returns What the report compares
  */
 export async function readWatchtower(
   client: Pick<GOHttpClient, 'get'>,
   compares: CodePredicate,
+  checksLinks: CodePredicate,
 ): Promise<WatchtowerSnapshot> {
   const [productRows, alarmRows, runbookRows, knownErrorRows] = await Promise.all([
     readAll<WatchtowerProductRow>(client, '/api/products'),
@@ -91,9 +94,10 @@ export async function readWatchtower(
     knownErrorRows.map(async (row) =>
       pool.run(async (): Promise<WatchtowerKnownError> => {
         const wanted = compares(row.code);
+        const linked = row.archivedAt === null && checksLinks(row.code);
         const path = `${KNOWN_ERRORS_PATH}/${row.id}`;
         const names = async (count: number, members: string): Promise<ReadonlyArray<string>> =>
-          wanted && count > 0
+          linked && count > 0
             ? (await readAll<WatchtowerReferenceRow>(client, `${path}/${members}`)).map(({ name }) => name)
             : [];
         const [alarmNames, runbookNames, resolutions] = await Promise.all([

@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
+import { GOTextFileImporter } from '@pagopa/go-common/importers';
 import { GOYAMLParser, isYAMLObject, type YAMLValue } from '@pagopa/go-common/parsers';
 
 import type { YamlKnownError, YamlRunbook } from '../types/index.js';
@@ -13,6 +14,9 @@ const SHARED_REFERENCES: ReadonlyArray<string> = ['known_errors_refs', 'known_er
 
 /** A variable written as `{{ name }}` in a text, which the render of go-runbooks replaces with its value. */
 const VARIABLE = /\{\{\s*([A-Za-z_]\w*)\s*\}\}/gu;
+
+/** A `{% raw %}…{% endraw %}` block, whose content the render of go-runbooks writes as it is, without the delimiters. */
+const RAW_BLOCK = /\{%-?\s*raw\s*-?%\}([\s\S]*?)\{%-?\s*endraw\s*-?%\}/u;
 
 /** The folder of go-runbooks that holds the runbooks of the alarms. */
 const ALARMS_FOLDER = 'alarms';
@@ -28,13 +32,24 @@ function stringsOf(value: YAMLValue): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-/** The text with its `{{ name }}` variables replaced by their text values; any other expression stays as it is. */
+/**
+ * The text as the render of go-runbooks writes it: its `{{ name }}` variables replaced by their text values, and its
+ * `{% raw %}` blocks without the delimiters and with their content as it is; any other expression stays as it is.
+ */
 function textOf(value: YAMLValue, scope: Readonly<Record<string, YAMLValue>>): string | undefined {
   if (typeof value !== 'string') return undefined;
-  return value.replace(VARIABLE, (expression, name: string) => {
-    const replacement = scope[name];
-    return typeof replacement === 'string' ? replacement : expression;
-  });
+  // The capture group puts the content of each raw block at the odd indices of the split.
+  return value
+    .split(RAW_BLOCK)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(VARIABLE, (expression, name: string) => {
+            const replacement = scope[name];
+            return typeof replacement === 'string' ? replacement : expression;
+          }),
+    )
+    .join('');
 }
 
 /** The alarm names of the variables, with their `{{ name }}` variables replaced from the scope. */
@@ -118,9 +133,13 @@ export async function readYamlRunbooks(runbooksDir: string): Promise<ReadonlyArr
     files.map(async (file) => {
       const folders = path.dirname(path.relative(runbooksDir, file)).split(path.sep);
       const folderProduct = folders[0] === '.' ? undefined : folders[0]?.toUpperCase();
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- the files are listed from that folder.
-      const document = GOYAMLParser.parseContent(await fs.readFile(file, 'utf8'));
-      return parseYamlRunbook(document, folderProduct, folders.includes(ALARMS_FOLDER));
+      // Not optional, so the importer throws instead of answering undefined.
+      const content = (await new GOTextFileImporter({ inputPath: file }).import()) ?? '';
+      try {
+        return parseYamlRunbook(GOYAMLParser.parseContent(content), folderProduct, folders.includes(ALARMS_FOLDER));
+      } catch (error) {
+        throw new Error(`YAML non leggibile: ${file}`, { cause: error });
+      }
     }),
   );
   return runbooks.filter((runbook) => runbook !== undefined);

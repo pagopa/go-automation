@@ -41,8 +41,9 @@ export async function main(script: GOScript): Promise<void> {
     throw new Error(`Manca la chiave di Watchtower: impostala nella variabile d'ambiente ${API_KEY_VARIABLE}`);
   }
   const watchtowerUrl = new URL(config.watchtowerUrl);
-  if (watchtowerUrl.protocol !== 'https:' && !LOOPBACK_HOSTS.has(watchtowerUrl.hostname)) {
-    throw new Error(`L'indirizzo di Watchtower deve essere https, tranne in locale: ${watchtowerUrl.origin}`);
+  const isLocalHttp = watchtowerUrl.protocol === 'http:' && LOOPBACK_HOSTS.has(watchtowerUrl.hostname);
+  if (watchtowerUrl.protocol !== 'https:' && !isLocalHttp) {
+    throw new Error(`L'indirizzo di Watchtower deve essere https, oppure http in locale: ${watchtowerUrl.href}`);
   }
   const client = new GOHttpClient({
     baseUrl: watchtowerUrl.origin,
@@ -56,11 +57,16 @@ export async function main(script: GOScript): Promise<void> {
   const runbooksDir = path.resolve(env.get('INIT_CWD') ?? env.get('PWD') ?? process.cwd(), config.runbooksDir);
   const yamlRunbooks = await readYamlRunbooks(runbooksDir);
   const descriptors = RUNBOOK_CATALOG.listDescriptors();
+  const goCodes = new Set(descriptors.flatMap(({ knownErrors }) => knownErrors.map(({ code }) => code)));
   const compared = new Set([
-    ...descriptors.flatMap(({ knownErrors }) => knownErrors.map(({ code }) => code)),
+    ...goCodes,
     ...yamlRunbooks.flatMap(({ knownErrors }) => knownErrors.map(({ code }) => code)),
   ]);
-  const snapshot = await readWatchtower(client, (code) => compared.has(code));
+  const snapshot = await readWatchtower(
+    client,
+    (code) => compared.has(code),
+    (code) => goCodes.has(code),
+  );
   script.logger.info(
     `go-runbook: ${descriptors.length} runbook; YAML: ${yamlRunbooks.length} runbook; ` +
       `Watchtower: ${snapshot.knownErrors.length} errori noti`,
