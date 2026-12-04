@@ -1,5 +1,13 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.8
+
+### Patch Changes
+
+- Updated dependencies [[`dbc4fb3`](https://github.com/pagopa/go-automation/commit/dbc4fb3d285d042435fec6159e2e07332ede1314)]:
+  - @pagopa/go-common@1.0.0-next.6
+  - @pagopa/go-aws@1.0.0-next.6
+
 ## 1.0.0-next.7
 
 ### Patch Changes
