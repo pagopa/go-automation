@@ -1,10 +1,36 @@
-import type { DynamoDBClient, QueryCommandInput, QueryCommandOutput } from '@aws-sdk/client-dynamodb';
-import { GetItemCommand, PutItemCommand, QueryCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
-import type { AttributeValue } from '@aws-sdk/client-dynamodb';
+import { setTimeout as delay } from 'node:timers/promises';
+import type {
+  AttributeValue,
+  BatchGetItemCommandInput,
+  DynamoDBClient,
+  KeysAndAttributes,
+  QueryCommandInput,
+} from '@aws-sdk/client-dynamodb';
+import {
+  BatchGetItemCommand,
+  GetItemCommand,
+  PutItemCommand,
+  QueryCommand,
+  UpdateItemCommand,
+} from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 
 /** Default maximum number of items returned by a query to prevent unbounded memory growth. */
 const DEFAULT_MAX_ITEMS = 10_000;
+
+/** AWS DynamoDB BatchGetItem limit per request. */
+const BATCH_GET_MAX_KEYS = 100;
+
+/** Default maximum retries for UnprocessedKeys in BatchGetItem. */
+const DEFAULT_BATCH_GET_MAX_RETRIES = 5;
+
+/** Options for {@link AWSDynamoDBService.batchGetItems}. */
+export interface BatchGetItemsOptions {
+  readonly projectionExpression?: string;
+  readonly expressionAttributeNames?: Record<string, string>;
+  readonly maxRetries?: number;
+  readonly signal?: AbortSignal;
+}
 
 /**
  * DynamoDB service wrapper for generic query, get, update and put operations.
@@ -37,8 +63,6 @@ export class AWSDynamoDBService {
   ): Promise<ReadonlyArray<Record<string, unknown>>> {
     const items: Record<string, unknown>[] = [];
     let exclusiveStartKey: Record<string, AttributeValue> | undefined;
-    const sendOptions = signal !== undefined ? { abortSignal: signal } : undefined;
-
     do {
       const input: QueryCommandInput = {
         TableName: tableName,
@@ -51,7 +75,10 @@ export class AWSDynamoDBService {
         input.ExpressionAttributeNames = expressionAttributeNames;
       }
 
-      const response: QueryCommandOutput = await this.client.send(new QueryCommand(input), sendOptions);
+      const response = await this.client.send(
+        new QueryCommand(input),
+        ...(signal !== undefined ? [{ abortSignal: signal }] : []),
+      );
 
       if (response.Items) {
         for (const item of response.Items) {
@@ -138,5 +165,79 @@ export class AWSDynamoDBService {
       }),
       ...(signal !== undefined ? [{ abortSignal: signal }] : []),
     );
+  }
+
+  /**
+   * Gets multiple items from DynamoDB in batches of up to 100 keys,
+   * automatically retrying UnprocessedKeys with exponential backoff.
+   *
+   * @param tableName - Table name
+   * @param keys - Item keys as plain objects
+   * @param options - Optional projection, retry, and abort signal options
+   * @returns Unmarshalled items found in DynamoDB
+   */
+  async batchGetItems(
+    tableName: string,
+    keys: ReadonlyArray<Record<string, unknown>>,
+    options: BatchGetItemsOptions = {},
+  ): Promise<ReadonlyArray<Record<string, unknown>>> {
+    if (keys.length === 0) {
+      return [];
+    }
+
+    const maxRetries = options.maxRetries ?? DEFAULT_BATCH_GET_MAX_RETRIES;
+    const results: Record<string, unknown>[] = [];
+
+    for (let offset = 0; offset < keys.length; offset += BATCH_GET_MAX_KEYS) {
+      const chunk = keys.slice(offset, offset + BATCH_GET_MAX_KEYS);
+      let pendingKeys: Record<string, AttributeValue>[] = chunk.map((k) => marshall(k));
+      let attempt = 0;
+
+      while (pendingKeys.length > 0) {
+        const requestEntry: KeysAndAttributes = {
+          Keys: pendingKeys,
+          ...(options.projectionExpression !== undefined
+            ? { ProjectionExpression: options.projectionExpression }
+            : {}),
+          ...(options.expressionAttributeNames !== undefined
+            ? { ExpressionAttributeNames: options.expressionAttributeNames }
+            : {}),
+        };
+
+        const input: BatchGetItemCommandInput = {
+          RequestItems: { [tableName]: requestEntry },
+        };
+
+        const response = await this.client.send(
+          new BatchGetItemCommand(input),
+          ...(options.signal !== undefined ? [{ abortSignal: options.signal }] : []),
+        );
+
+        const tableItems = response.Responses?.[tableName];
+        if (tableItems) {
+          for (const item of tableItems) {
+            results.push(unmarshall(item));
+          }
+        }
+
+        const unprocessed = response.UnprocessedKeys?.[tableName]?.Keys;
+        if (!unprocessed || unprocessed.length === 0) {
+          break;
+        }
+
+        if (attempt >= maxRetries) {
+          throw new Error(
+            `BatchGetItem on "${tableName}" still has ${unprocessed.length} unprocessed keys after ${maxRetries} retries`,
+          );
+        }
+
+        const delayMs = Math.min(100 * 2 ** attempt, 2000);
+        await delay(delayMs);
+        pendingKeys = unprocessed;
+        attempt++;
+      }
+    }
+
+    return results;
   }
 }

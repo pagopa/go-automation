@@ -74,61 +74,68 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
     `Inizio verifica PCRETRY su ${EC_RICHIESTE_METADATI_TABLE} (account confinfo) per ${baseIdList.length} requestId univici...`,
   );
 
-  for (let i = 0; i < baseIdList.length; i++) {
-    const baseId = baseIdList[i];
-    if (!baseId) continue;
+  let pendingBaseIds = [...baseIdList];
+  let idx = 0;
 
-    logger.text(`[${i + 1}/${baseIdList.length}] Verifica PCRETRY per: ${baseId}`);
+  while (pendingBaseIds.length > 0) {
+    logger.text(`Verifica batch PCRETRY_${idx} per ${pendingBaseIds.length} requestId...`);
 
-    let idx = 0;
-    while (true) {
-      const testRequestId = `${baseId}.PCRETRY_${idx}`;
-      try {
-        const items = await dynamoDbService.query(EC_RICHIESTE_METADATI_TABLE, 'requestId = :val', {
-          ':val': { S: `${CLIENT_ID_PREFIX}${testRequestId}` },
-        });
+    const keys = pendingBaseIds.map((baseId) => ({
+      requestId: `${CLIENT_ID_PREFIX}${baseId}.PCRETRY_${idx}`,
+    }));
 
-        if (items.length === 0) {
-          logger.info(`✅ ${testRequestId}: non presente su ${EC_RICHIESTE_METADATI_TABLE} → da risottomettere.`);
-          toResubmitRequestIds.push(testRequestId);
-          break;
-        }
+    let items: ReadonlyArray<Record<string, unknown>>;
+    try {
+      items = await dynamoDbService.batchGetItems(EC_RICHIESTE_METADATI_TABLE, keys, {
+        projectionExpression: 'requestId, statusRequest',
+      });
+    } catch (err: unknown) {
+      errorsCount++;
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      logger.error(
+        `❌ Errore DynamoDB durante batchGet PCRETRY_${idx} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`,
+      );
+      break;
+    }
 
-        const metadata = items[0];
-        const statusRequest = get<string>(metadata, 'statusRequest', 'UNKNOWN');
-        statusCounters[statusRequest] = (statusCounters[statusRequest] ?? 0) + 1;
-
-        if (DEFAULT_CLEANUP_STATUSES.has(statusRequest)) {
-          // Continue only up to the maximum allowed retry index (3)
-          if (idx < 3) {
-            logger.text(`↻ ${testRequestId}: stato "${statusRequest}" (pulizia), controllo PCRETRY_${idx + 1}...`);
-            idx += 1;
-            continue;
-          }
-          // Reached the maximum retry index (3); stop iterating for this baseId.
-          logger.text(
-            `⚠️ ${testRequestId}: stato "${statusRequest}" (pulizia) e raggiunto limite PCRETRY 3 → interrompo.`,
-          );
-          errorsCount++;
-          break;
-        }
-
-        logger.info(`⏭️  ${testRequestId}: stato "${statusRequest}" (senza errori) → scartato.`);
-        discardedItems.push({
-          requestId: baseId,
-          checkedRequestId: testRequestId,
-          status: statusRequest,
-        });
-        break;
-      } catch (err: unknown) {
-        errorsCount++;
-        const errorMsg = err instanceof Error ? err.message : String(err);
-        logger.error(
-          `❌ Errore DynamoDB durante query ${testRequestId} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`,
-        );
-        break;
+    const itemsByRequestId = new Map<string, Record<string, unknown>>();
+    for (const item of items) {
+      const rid = get<string>(item, 'requestId', '');
+      if (rid) {
+        itemsByRequestId.set(rid, item);
       }
     }
+
+    const nextPending: string[] = [];
+    for (const baseId of pendingBaseIds) {
+      const testRequestId = `${baseId}.PCRETRY_${idx}`;
+      const metadata = itemsByRequestId.get(`${CLIENT_ID_PREFIX}${testRequestId}`);
+
+      if (!metadata) {
+        logger.info(`✅ ${testRequestId}: non presente su ${EC_RICHIESTE_METADATI_TABLE} → da risottomettere.`);
+        toResubmitRequestIds.push(testRequestId);
+        continue;
+      }
+
+      const statusRequest = get<string>(metadata, 'statusRequest', 'UNKNOWN');
+      statusCounters[statusRequest] = (statusCounters[statusRequest] ?? 0) + 1;
+
+      if (DEFAULT_CLEANUP_STATUSES.has(statusRequest)) {
+        logger.text(`↻ ${testRequestId}: stato "${statusRequest}" (pulizia), controllo PCRETRY_${idx + 1}...`);
+        nextPending.push(baseId);
+        continue;
+      }
+
+      logger.info(`⏭️  ${testRequestId}: stato "${statusRequest}" (senza errori) → scartato.`);
+      discardedItems.push({
+        requestId: baseId,
+        checkedRequestId: testRequestId,
+        status: statusRequest,
+      });
+    }
+
+    pendingBaseIds = nextPending;
+    idx += 1;
   }
 
   // Esportazione file di output
