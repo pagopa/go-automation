@@ -24,6 +24,7 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOBackoff, GODefaultSleeper } from '@pagopa/go-common/polling';
 
 import { DynamoDBBatchWriteError } from './models/DynamoDBBatchWriteError.js';
+import type { BatchGetItemsOptions } from './models/BatchGetItemsOptions.js';
 import type { DynamoDBBatchWriteOptions } from './models/DynamoDBBatchWriteOptions.js';
 import type { DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult.js';
 
@@ -50,14 +51,6 @@ const BATCH_GET_MAX_KEYS = 100;
 
 /** Default maximum retries for UnprocessedKeys in BatchGetItem. */
 const DEFAULT_BATCH_GET_MAX_RETRIES = 5;
-
-/** Options for {@link AWSDynamoDBService.batchGetItems}. */
-export interface BatchGetItemsOptions {
-  readonly projectionExpression?: string;
-  readonly expressionAttributeNames?: Record<string, string>;
-  readonly maxRetries?: number;
-  readonly signal?: AbortSignal;
-}
 
 /**
  * DynamoDB service wrapper for generic query, get, update and put operations.
@@ -324,9 +317,7 @@ export class AWSDynamoDBService {
       while (pendingKeys.length > 0) {
         const requestEntry: KeysAndAttributes = {
           Keys: pendingKeys,
-          ...(options.projectionExpression !== undefined
-            ? { ProjectionExpression: options.projectionExpression }
-            : {}),
+          ...(options.projectionExpression !== undefined ? { ProjectionExpression: options.projectionExpression } : {}),
           ...(options.expressionAttributeNames !== undefined
             ? { ExpressionAttributeNames: options.expressionAttributeNames }
             : {}),

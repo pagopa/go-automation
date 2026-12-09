@@ -191,14 +191,3 @@ export interface AWSS3VersionEntry {
     readonly lastModified?: Date;
 }
 ```
-
-### `BatchGetItemsOptions` (dist/dynamodb/AWSDynamoDBService.d.ts)
-
-```ts
-export interface BatchGetItemsOptions {
-    readonly projectionExpression?: string;
-    readonly expressionAttributeNames?: Record<string, string>;
-    readonly maxRetries?: number;
-    readonly signal?: AbortSignal;
-}
-```

@@ -189,6 +189,17 @@ export declare class AWSDynamoDBService {
 }
 ```
 
+### `BatchGetItemsOptions` (type)
+
+```ts
+export interface BatchGetItemsOptions {
+    readonly projectionExpression?: string;
+    readonly expressionAttributeNames?: Record<string, string>;
+    readonly maxRetries?: number;
+    readonly signal?: AbortSignal;
+}
+```
+
 ### `DYNAMODB_CLIENT` (value)
 
 ```ts
@@ -377,17 +388,6 @@ export type TableStatus = (typeof TableStatus)[keyof typeof TableStatus];
 ## Referenced but not exported
 
 Package types used by the symbols above that no entrypoint exports. Export them or make them internal before `1.0.0`.
-
-### `BatchGetItemsOptions` (dist/dynamodb/AWSDynamoDBService.d.ts)
-
-```ts
-export interface BatchGetItemsOptions {
-    readonly projectionExpression?: string;
-    readonly expressionAttributeNames?: Record<string, string>;
-    readonly maxRetries?: number;
-    readonly signal?: AbortSignal;
-}
-```
 
 ### `RawItem` (dist/dynamodb/DynamoDBQueryService.d.ts)
 
