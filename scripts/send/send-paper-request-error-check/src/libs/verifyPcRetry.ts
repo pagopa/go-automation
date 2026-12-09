@@ -92,9 +92,7 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
     } catch (err: unknown) {
       errorsCount++;
       const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.error(
-        `❌ Errore DynamoDB durante batchGet PCRETRY_${idx} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`,
-      );
+      logger.error(`❌ Errore DynamoDB durante batchGet PCRETRY_${idx} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`);
       break;
     }
 
