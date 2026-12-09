@@ -56,9 +56,9 @@ logger.info(valueToString({ status: 'ok' }));
 
 ## Documentazione
 
-- Guida d'uso: [docs/GOCOMMON.md](../../docs/GOCOMMON.md).
+- Guida d'uso: [docs/guides/GOCOMMON.md](../../docs/guides/GOCOMMON.md).
 - Superficie pubblica di ogni sottopercorso: cartella [`api/`](api/) (report generato).
-- Controlli prima della pubblicazione (report API, smoke test, budget di import): [docs/PUBLISHED_PACKAGES_CHECKS.md](../../docs/PUBLISHED_PACKAGES_CHECKS.md).
+- Controlli prima della pubblicazione (report API, smoke test, budget di import): [docs/guides/PUBLISHED_PACKAGES_CHECKS.md](../../docs/guides/PUBLISHED_PACKAGES_CHECKS.md).
 - Modifiche tra le versioni: `CHANGELOG.md`, creato al primo rilascio.
 
 ## Test e build

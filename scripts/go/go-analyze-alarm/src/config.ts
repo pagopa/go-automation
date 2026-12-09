@@ -5,7 +5,12 @@
  * and configuration builder function.
  */
 
-import { type GOConfigParameterOptions, GOConfigParameterType, type GOScriptMetadata } from '@go-automation/go-script';
+import {
+  type GOConfigParameterOptions,
+  GOConfigParameterType,
+  type GOScriptMetadata,
+  oneOfValidator,
+} from '@go-automation/go-script';
 
 /**
  * Script metadata
@@ -31,8 +36,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     defaultValue: 'single',
     aliases: ['am'],
-    validator: (value) =>
-      value === 'single' || value === 'range' || value === 'stats' || 'Expected single, range or stats',
+    validator: oneOfValidator('--analysis-mode', ['single', 'range', 'stats']),
   },
   {
     name: 'alarm.name',

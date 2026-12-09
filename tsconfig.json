@@ -106,6 +106,9 @@
       "path": "./scripts/go/go-report-alarms"
     },
     {
+      "path": "./scripts/go/go-report-known-errors"
+    },
+    {
       "path": "./scripts/go/go-rta-check"
     },
     {
@@ -124,6 +127,9 @@
       "path": "./scripts/send/send-download-safestorage-attachments"
     },
     {
+      "path": "./scripts/send/send-extend-ttl"
+    },
+    {
       "path": "./scripts/send/send-fetch-timeline-from-iun"
     },
     {
@@ -137,6 +143,9 @@
     },
     {
       "path": "./scripts/send/send-report-dlq"
+    },
+    {
+      "path": "./scripts/send/send-sync-anagrafica"
     },
     {
       "path": "./scripts/send/send-upload-attachments"

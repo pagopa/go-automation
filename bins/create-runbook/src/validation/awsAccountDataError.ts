@@ -20,7 +20,7 @@ export function awsAccountDataError(files: ReadonlyArray<GeneratedFile>): string
       return (
         `${file.path}: il runbook generato contiene un account id AWS o un nome di profilo. ` +
         'Il codice dei runbook è pubblicato: dichiara account logici (es. SEND_ACCOUNTS.core) e metti gli id ' +
-        'nella rubrica aws.account.directory (docs/RUNBOOKENGINE.md §7.1).'
+        'nella rubrica aws.account.directory (docs/guides/RUNBOOKENGINE.md §7.1).'
       );
     }
   }

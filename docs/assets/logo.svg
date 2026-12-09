@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="GO Automation">
+  <title>GO Automation</title>
+  <rect width="256" height="256" rx="58" fill="#0B5ED7"/>
+  <path d="M62 94 96 128 62 162" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="122" y="86" width="81" height="20" rx="10" fill="#FFFFFF"/>
+  <rect x="122" y="118" width="66" height="20" rx="10" fill="#FFFFFF"/>
+  <rect x="122" y="150" width="38" height="20" rx="10" fill="#62D0FF"/>
+</svg>

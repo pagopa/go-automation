@@ -4,11 +4,15 @@
  * Contains script metadata and parameters definition.
  */
 
-import { type GOConfigParameterOptions, GOConfigParameterType, type GOScriptMetadata } from '@go-automation/go-script';
+import {
+  type GOConfigParameterOptions,
+  GOConfigParameterType,
+  type GOScriptMetadata,
+  oneOfValidator,
+} from '@go-automation/go-script';
 
 import { SCHEDULE_ACTIONS } from './types/index.js';
-import { isScheduleAction } from './libs/isScheduleAction.js';
-import { SCHEDULE_STATES, isScheduleState } from './libs/isScheduleState.js';
+import { SCHEDULE_STATES } from './libs/scheduleStates.js';
 
 /**
  * Script metadata
@@ -54,8 +58,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: `Action to perform: ${SCHEDULE_ACTIONS.join(', ')}`,
     required: true,
     aliases: ['a'],
-    validator: (value) =>
-      isScheduleAction(String(value)) || `Invalid action "${String(value)}". Valid: ${SCHEDULE_ACTIONS.join(', ')}`,
+    validator: oneOfValidator('--action', SCHEDULE_ACTIONS),
   },
   {
     name: 'schedule.name',
@@ -85,8 +88,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     description: `State filter, applied by the list action only: ${SCHEDULE_STATES.join(', ')}`,
     required: false,
     aliases: ['s'],
-    validator: (value) =>
-      isScheduleState(String(value)) || `Invalid state "${String(value)}". Valid: ${SCHEDULE_STATES.join(', ')}`,
+    validator: oneOfValidator('--state', SCHEDULE_STATES),
   },
   {
     name: 'yes',

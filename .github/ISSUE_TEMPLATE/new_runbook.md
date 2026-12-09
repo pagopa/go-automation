@@ -29,7 +29,7 @@ assignees: ''
 
 ---
 
-Riferimenti: `docs/RUNBOOKENGINE.md` per il motore e la reference step/API
+Riferimenti: `docs/guides/RUNBOOKENGINE.md` per il motore e la reference step/API
 builder; skill `runbook-authoring` per lo scaffolding
 (`pnpm create:runbook`), la registrazione nel manifest e la verifica con
 `go-cli runbook show/list --refresh`.

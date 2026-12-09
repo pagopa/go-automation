@@ -1,5 +1,55 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.10
+
+### Patch Changes
+
+- [`ccc4657`](https://github.com/pagopa/go-automation/commit/ccc465730e8281efb23dd6017f4531d3cf8febbe) - Aggiorna le dipendenze: `undici` alla 8.14.1 in go-common, i client AWS SDK alla 3.1187.0 in go-aws e go-runbook.
+- Updated dependencies [[`ccc4657`](https://github.com/pagopa/go-automation/commit/ccc465730e8281efb23dd6017f4531d3cf8febbe)]:
+  - @pagopa/go-common@1.0.0-next.7
+  - @pagopa/go-aws@1.0.0-next.8
+
+## 1.0.0-next.9
+
+### Patch Changes
+
+- Updated dependencies [[`4aff30a`](https://github.com/pagopa/go-automation/commit/4aff30ae780e5a792cbd4cdff1712243f37af80e)]:
+  - @pagopa/go-aws@1.0.0-next.7
+
+## 1.0.0-next.8
+
+### Patch Changes
+
+- Updated dependencies [[`dbc4fb3`](https://github.com/pagopa/go-automation/commit/dbc4fb3d285d042435fec6159e2e07332ede1314)]:
+  - @pagopa/go-common@1.0.0-next.6
+  - @pagopa/go-aws@1.0.0-next.6
+
+## 1.0.0-next.7
+
+### Patch Changes
+
+- [#321](https://github.com/pagopa/go-automation/pull/321) [`dd4ec70`](https://github.com/pagopa/go-automation/commit/dd4ec70a7b6a02108187dddaebfd186af1bcc964) - Aggiorna le dipendenze: `undici` alla 8.14 in go-common, i client AWS SDK alla 3.1184.0 in go-aws e go-runbook.
+- Updated dependencies [[`dd4ec70`](https://github.com/pagopa/go-automation/commit/dd4ec70a7b6a02108187dddaebfd186af1bcc964)]:
+  - @pagopa/go-common@1.0.0-next.5
+  - @pagopa/go-aws@1.0.0-next.5
+
+## 1.0.0-next.6
+
+### Patch Changes
+
+- [#318](https://github.com/pagopa/go-automation/pull/318) [`b9725f1`](https://github.com/pagopa/go-automation/commit/b9725f16780fe8394c54571e8f7a04cb4e513f98) - Corregge i link alle guide nel README, spostate in `docs/guides/`.
+- Updated dependencies [[`b9725f1`](https://github.com/pagopa/go-automation/commit/b9725f16780fe8394c54571e8f7a04cb4e513f98)]:
+  - @pagopa/go-aws@1.0.0-next.4
+  - @pagopa/go-common@1.0.0-next.4
+
+## 1.0.0-next.5
+
+### Patch Changes
+
+- Updated dependencies [[`c14fc63`](https://github.com/pagopa/go-automation/commit/c14fc6355c8ea6053f2d85d2633f46f4ece55f2d), [`1f43b6c`](https://github.com/pagopa/go-automation/commit/1f43b6ce4623a04ba88b65e6519aea0ebc7e586a), [`801ab79`](https://github.com/pagopa/go-automation/commit/801ab7987e5356973a4d89e703552877d9a6abc9)]:
+  - @pagopa/go-aws@1.0.0-next.3
+  - @pagopa/go-common@1.0.0-next.3
+
 ## 1.0.0-next.4
 
 ### Major Changes

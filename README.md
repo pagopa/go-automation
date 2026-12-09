@@ -1,135 +1,89 @@
 <p align="center">
-  <img src="docs/images/go-automation-logo.png" alt="GO Automation Logo" width="400">
+  <img src="docs/assets/logo.svg" alt="Logo di GO Automation" width="112" height="112">
 </p>
 
-# GO Automation
+<h1 align="center">GO Automation</h1>
 
-**GO Automation** è parte del **GO Software Development Kit (GO SDK)**, un toolkit progettato per abilitare processi e automazioni affidabili, osservabili e scalabili all'interno della Service Line QA&OPS di PagoPA.
+<p align="center">
+  Il monorepo TypeScript degli script e delle automazioni del GO SDK.<br>
+  Automazioni affidabili, osservabili e scalabili per la Service Line QA&OPS di PagoPA.
+</p>
 
-## Panoramica Tecnica e Architettura
-
-GO Automation costituisce il nucleo operativo del GO SDK ed è implementato come monorepo TypeScript. Il sistema adotta un approccio ingegneristico alle attività di Quality Assurance e Gestione Operativa, trattando gli script e le automazioni come componenti software a tutti gli effetti: soggetti a processi formali di analisi, progettazione, sviluppo e manutenzione.
-
-L'architettura del sistema si fonda su tre principi cardine che ne garantiscono affidabilità, manutenibilità e scalabilità nel tempo.
-
-### Code Quality
-
-Il controllo qualitativo del codice rappresenta il primo requisito architetturale. L'intera codebase opera in **TypeScript strict mode**, abilitando la rilevazione statica di errori, inconsistenze tipologiche e casi limite non gestiti in fase di compilazione anziché a runtime.
-
-Il sistema di type-checking e integrato da strumenti di **analisi statica (ESLint)** configurati secondo standard rigorosi, che impongono uniformità stilistica e prevengono pattern problematici. Questo approccio consente di:
-
-- Anticipare l'identificazione di difetti a _compile-time_
-- Ridurre il rischio operativo in ambiente di produzione
-- Concentrare l'effort di sviluppo sulla logica di business
-
-### Common Core
-
-La libreria `@pagopa/go-common` implementa il livello di astrazione condiviso dell'SDK. Questo componente centralizza le funzionalità trasversali, fornendo un'interfaccia unificata per:
-
-| Funzionalità     | Descrizione                                                |
-| ---------------- | ---------------------------------------------------------- |
-| Inizializzazione | Bootstrap e configurazione degli script                    |
-| Validazione      | Parsing e verifica di parametri CLI e variabili d'ambiente |
-| Logging          | Sistema di logging strutturato con livelli di severità     |
-| Error Handling   | Gestione standardizzata delle eccezioni                    |
-| Output           | Formattazione consistente dei risultati                    |
-
-L'adozione di un core condiviso garantisce che gli script rimangano snelli e focalizzati, delegando le responsabilità infrastrutturali a componenti già validati. Ogni ottimizzazione al core si propaga automaticamente a tutti i moduli dipendenti.
-
-### Clean Structure
-
-L'organizzazione del repository segue una struttura modulare domain-driven, con separazione netta tra componenti core e script eseguibili. I principi organizzativi includono:
-
-- **Namespace gerarchico**: script raggruppati per dominio (`aws/`, `go/`, `send/`, `interop/`)
-- **Convenzioni di naming uniformi**: coerenza tra package, file e identificatori
-- **Configurazioni standardizzate**: template condivisi per `tsconfig.json` e `package.json`
-
-Questa struttura riduce la complessità cognitiva, accelera l'onboarding di nuovi sviluppatori e minimizza il rischio di errori derivanti da ambiguità architetturali. Il sistema e progettato per scalare in modo ordinato, mantenendo governabilità anche al crescere della codebase.
-
-## Quick Start
-
-```bash
-# Clone del repository
-git clone git@github.com:pagopa/go-automation.git
-cd go-automation
-
-# Installazione dipendenze
-pnpm install
-
-# Build della libreria comune
-pnpm build:common
-
-# Esegui uno script
-pnpm --filter=go-report-alarms dev -- --help
-```
-
-## Gestione Dipendenze
-
-Le dipendenze condivise del monorepo sono centralizzate nel catalogo di `pnpm-workspace.yaml`. I `package.json` dei package workspace usano `catalog:` per evitare versioni duplicate e drift tra script, funzioni e librerie.
-
-- `catalogMode: strict` impedisce di aggiungere versioni fuori catalogo con `pnpm add`.
-- `Renovate` gestisce gli aggiornamenti `npm/pnpm` del monorepo, inclusi i cataloghi pnpm.
-- `Renovate` aggiorna anche le `github-actions`, con le PR raggruppate e gli SHA fissati; non c'è più Dependabot.
-
-## Documentazione
-
-| Documento                                      | Descrizione                                                    |
-| ---------------------------------------------- | -------------------------------------------------------------- |
-| [**Onboarding**](docs/ONBOARDING.md)           | **Guida rapida per i nuovi sviluppatori (Setup IDE, AWS SSO)** |
-| [Architettura](docs/ARCHITECTURE.md)           | Struttura del monorepo, workspace pnpm, build system           |
-| [go-common](docs/GOCOMMON.md)                  | Documentazione della libreria `@pagopa/go-common`              |
-| [Coding Guidelines](docs/GUIDE_LINES.md)       | Standard di codifica, naming conventions, best practices       |
-| [Scripts - Guida Completa](docs/SCRIPTS.md)    | Architettura, convenzioni, quality gates, Lambda, toolchain    |
-| [**Deploy**](docs/DEPLOY.md)                   | **Guida alla pacchettizzazione e rilascio degli script**       |
-| [**Troubleshooting**](docs/TROUBLESHOOTING.md) | **Soluzioni ai problemi comuni e FAQ**                         |
-| [Runbook Engine](docs/RUNBOOKENGINE.md)        | Reference del motore di esecuzione runbook (go-runbook)        |
-
-## Comandi Principali
-
-### Build
-
-```bash
-pnpm build              # Build tutti i package
-pnpm build:common       # Build solo go-common
-pnpm build:scripts      # Build solo gli script
-```
-
-### Esecuzione Script
-
-```bash
-# Dev mode (con tsx, senza build)
-pnpm --filter=<script-name> dev -- [options]
-
-# Production mode (build + node)
-pnpm --filter=<script-name> start -- [options]
-```
-
-In alternativa, `pnpm go` offre un entry point centralizzato (backed by
-`@go-automation/go-cli`) con discovery e scaffold integrati, senza dover
-conoscere in anticipo il nome esatto del filtro pnpm:
-
-```bash
-pnpm go
-```
-
-### Creazione Nuovo Script
-
-```bash
-./bins/create-script.sh
-```
-
-### Creazione Nuova Lambda
-
-```bash
-./bins/create-lambda.sh
-```
-
-## Team e Contatti
-
-**Team**: GO - Gestione Operativa (PagoPa)
-
-**Repository**: [github.com/pagopa/go-automation](https://github.com/pagopa/go-automation)
+<p align="center">
+  <img alt="Node.js" src="https://img.shields.io/badge/node-22%20%7C%2024%20%7C%2026-339933?logo=node.js&logoColor=white">
+  <img alt="pnpm" src="https://img.shields.io/badge/pnpm-%3E%3D10.28-F69220?logo=pnpm&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white">
+  <img alt="ESLint" src="https://img.shields.io/badge/ESLint-10-4B32C3?logo=eslint&logoColor=white">
+  <img alt="AWS Lambda" src="https://img.shields.io/badge/AWS-Lambda-FF9900?logo=awslambda&logoColor=white">
+</p>
 
 ---
 
-**Ultima modifica**: 2026-04-10
+**GO Automation** è parte del **GO Software Development Kit (GO SDK)**, un toolkit progettato per abilitare processi e automazioni affidabili, osservabili e scalabili all'interno della Service Line QA&OPS di PagoPA.
+
+Il repository tratta script e automazioni come componenti software a tutti gli effetti: script CLI organizzati per dominio, funzioni Lambda che ne riusano la logica e librerie condivise, tutti sviluppati, verificati e rilasciati con la stessa toolchain.
+
+## Principi
+
+- **Code Quality.** L'intera codebase opera in TypeScript strict mode, con ESLint configurato secondo standard rigorosi: i difetti emergono in compilazione e non in produzione.
+- **Common Core.** La libreria `@pagopa/go-common` centralizza inizializzazione, validazione, logging, gestione degli errori e output, così gli script restano snelli e focalizzati.
+- **Clean Structure.** Script raggruppati per dominio, naming uniforme e configurazioni standardizzate rendono il repository leggibile anche al crescere della codebase.
+
+## Struttura del repository
+
+| Percorso     | Contenuto                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `packages/`  | Librerie condivise; `@pagopa/go-common`, `@pagopa/go-aws` e `@pagopa/go-runbook` sono pubblicate |
+| `scripts/`   | Script CLI organizzati per dominio: `aws/`, `go/`, `send/`, `interop/`                           |
+| `functions/` | Funzioni Lambda che riusano la logica degli script                                               |
+| `bins/`      | Scaffolding, controlli di qualità, build e deploy                                                |
+| `infra/`     | Immagini Docker e infrastruttura                                                                 |
+| `docs/`      | Guide, specifiche, bozze e asset                                                                 |
+
+## Avvio rapido
+
+Servono Node.js con versione `^22.22.2`, `^24.15.0` o `>=26.0.0` e pnpm 10.28+.
+
+```bash
+git clone git@github.com:pagopa/go-automation.git
+cd go-automation
+
+pnpm install
+pnpm build:common
+
+pnpm --filter=go-report-alarms dev -- --help
+```
+
+I dettagli, compresi la configurazione di AWS SSO e dell'IDE, sono nella [guida all'avvio](docs/guides/ONBOARDING.md).
+
+## Documentazione
+
+| Documento                                                                        | Contenuto                                                      |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [Onboarding](docs/guides/ONBOARDING.md)                                          | Guida rapida per i nuovi sviluppatori (setup IDE, AWS SSO)     |
+| [Architettura](docs/guides/ARCHITECTURE.md)                                      | Principi, struttura del monorepo, workspace pnpm, build system |
+| [Coding Guidelines](docs/guides/GUIDE_LINES.md)                                  | Standard di codifica, naming conventions, best practices       |
+| [Convenzioni](docs/guides/CONVENTIONS.md)                                        | Uso di `go-common` negli script                                |
+| [go-common](docs/guides/GOCOMMON.md)                                             | Documentazione della libreria `@pagopa/go-common`              |
+| [Scripts](docs/guides/SCRIPTS.md)                                                | Architettura, convenzioni, quality gates, Lambda, toolchain    |
+| [Template README](docs/guides/README-TEMPLATE.md)                                | Modello di README per gli script                               |
+| [Runbook Engine](docs/guides/RUNBOOKENGINE.md)                                   | Reference del motore di esecuzione runbook (`go-runbook`)      |
+| [Output delle diagnostiche](docs/guides/runbook-evidence.md)                     | Output delle diagnostiche dei runbook                          |
+| [Account AWS logici](docs/guides/AWS_LOGICAL_ACCOUNTS.md)                        | Account AWS logici e rubrica                                   |
+| [Testing Strategy](docs/guides/TESTING_STRATEGY.md)                              | Strategia di test del monorepo                                 |
+| [Deploy](docs/guides/DEPLOY.md)                                                  | Pacchettizzazione e rilascio degli script                      |
+| [Rilasci](docs/guides/RELEASING.md)                                              | Versioni e rilasci dei package pubblicati                      |
+| [Controlli dei package pubblicati](docs/guides/PUBLISHED_PACKAGES_CHECKS.md)     | Report API, smoke test e budget di import                      |
+| [Controllo delle licenze](docs/guides/CHECK_LICENSE_REPORT.md)                   | Verifica delle licenze delle dipendenze                        |
+| [Quality gate](docs/guides/QUALITY_GATES_COMPARISON.md)                          | Quality gate, linting e verifica dei repository GO             |
+| [Semplificazione di go-runbook](docs/guides/GO_RUNBOOK_SIMPLIFICATION_REVIEW.md) | Analisi di semplificazione dopo la riorganizzazione            |
+| [Troubleshooting](docs/guides/TROUBLESHOOTING.md)                                | Soluzioni ai problemi comuni e FAQ                             |
+| [pnpm deploy e Go to Definition](docs/guides/pnpm-deploy-vs-go-to-definition.md) | Conflitto tra `pnpm deploy` e "Go to Definition" di VS Code    |
+
+Le specifiche sono in [`docs/specs`](docs/specs/README.md), le bozze in [`docs/drafts`](docs/drafts/README.md). Per contribuire: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+<p align="center">
+  <sub>Realizzato dal Team GO (Gestione Operativa) · PagoPA</sub>
+</p>

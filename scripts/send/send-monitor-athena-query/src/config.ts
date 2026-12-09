@@ -7,9 +7,10 @@
 import {
   type GOConfigParameterOptions,
   GOConfigParameterType,
-  type GOConfigParameterValue,
   type GOScriptHookContext,
   type GOScriptMetadata,
+  integerValidator,
+  oneOfValidator,
 } from '@go-automation/go-script';
 import { AWSS3Uri } from '@pagopa/go-aws/s3';
 
@@ -49,7 +50,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['tlh'],
     defaultValue: 24,
-    validator: positiveInteger,
+    validator: integerValidator('--time-lookback-hours', { min: 1 }),
   },
   {
     name: 'time.zone',
@@ -126,7 +127,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['ampa'],
     defaultValue: 60,
-    validator: positiveInteger,
+    validator: integerValidator('--athena-max-poll-attempts', { min: 1 }),
   },
   {
     name: 'athena.poll.interval.ms',
@@ -135,7 +136,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['apim'],
     defaultValue: 5000,
-    validator: nonNegativeInteger,
+    validator: integerValidator('--athena-poll-interval-ms', { min: 0 }),
   },
   {
     name: 'template.params',
@@ -176,7 +177,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     required: false,
     aliases: ['fmt'],
     defaultValue: 'csv',
-    validator: outputFormat,
+    validator: oneOfValidator('--output-format', ['csv', 'json', 'jsonl']),
   },
   {
     name: 'output.file.prefix',
@@ -292,18 +293,4 @@ export function prepareConfig(context: GOScriptHookContext): void {
   const presetName = context.config.getString('script.preset.name')?.trim();
   const folder = presetName !== undefined && presetName.length > 0 ? presetName : 'reports';
   context.config.set('artifact.s3.location', AWSS3Uri.format(bucket, folder));
-}
-
-function positiveInteger(value: GOConfigParameterValue): boolean | string {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? true : 'Expected a positive integer';
-}
-
-function nonNegativeInteger(value: GOConfigParameterValue): boolean | string {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? true : 'Expected a non-negative integer';
-}
-
-function outputFormat(value: GOConfigParameterValue): boolean | string {
-  return typeof value === 'string' && ['csv', 'json', 'jsonl'].includes(value)
-    ? true
-    : 'Expected one of: csv, json, jsonl';
 }

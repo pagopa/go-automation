@@ -8,8 +8,8 @@ proporzionata a quel contesto: non è pensata per contributor esterni.
 
 `docs/` è la fonte di verità del progetto, non documentazione opzionale.
 `CLAUDE.md` elenca quale documento leggere per quale area (es.
-`docs/CONVENTIONS.md` prima di toccare `scripts/`, `docs/SCRIPTS.md` per la
-struttura a 3 file, `docs/GUIDE_LINES.md` per lo standard TypeScript). Leggi
+`docs/guides/CONVENTIONS.md` prima di toccare `scripts/`, `docs/guides/SCRIPTS.md` per la
+struttura a 3 file, `docs/guides/GUIDE_LINES.md` per lo standard TypeScript). Leggi
 il documento pertinente prima di aprire un PR che tocca quell'area.
 
 ## Flusso di lavoro
