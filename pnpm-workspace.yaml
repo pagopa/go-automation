@@ -47,7 +47,7 @@ catalog:
   '@aws-sdk/util-dynamodb': '3.996.10'
   '@eslint/js': '^10.0.1'
   '@slack/web-api': '^8.7.0'
-  '@inquirer/prompts': '^8.8.2'
+  '@inquirer/prompts': '^9.0.0'
   '@types/aws-lambda': '^8.10.164'
   '@types/better-sqlite3': '^9.6.0'
   '@types/luxon': '^3.7.6'
