@@ -22,6 +22,17 @@ import type { OperationalServiceName } from '../../../services/OperationalServic
 import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
 import type { QueryApiGwExecutionLogsConfig } from './QueryApiGwExecutionLogsConfig.js';
 import type { RequestIdWithPath } from './RequestIdWithPath.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import type { AwsAccountSelection } from '../../../accounts/AwsAccountSelection.js';
+import type { LogTarget } from '../../../accounts/LogTarget.js';
+import {
+  accountSelectionOf,
+  accountSelectionsOf,
+  isBlankLogGroup,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
+} from '../../../accounts/accountLogGroups.js';
 
 const QUERY_MODE_VAR = 'apiGwExecutionLogMode';
 
@@ -41,7 +52,7 @@ export class QueryApiGwExecutionLogsStep
   readonly kind: StepKind = 'data';
 
   private readonly fromStep: string;
-  private readonly executionLogGroup: string | undefined;
+  private readonly executionLogGroup: string | AccountLogGroup | undefined;
   private readonly minStatusCode: number;
   private readonly timeRangeFromParams: TimeRangeFromParams;
   private readonly spec: ExecutionLogSpec;
@@ -55,6 +66,7 @@ export class QueryApiGwExecutionLogsStep
     this.label = config.label;
     this.fromStep = config.fromStep;
     this.executionLogGroup = config.executionLogGroup;
+    accountSelectionOf(config.id, this.readLogGroups());
     this.minStatusCode = config.minStatusCode ?? 500;
     this.timeRangeFromParams = config.timeRangeFromParams;
     this.spec = config.spec;
@@ -71,7 +83,7 @@ export class QueryApiGwExecutionLogsStep
       queryProfileId: this.queryProfileId,
       queryKind: 'execution-log',
       identifierMode: 'request-id',
-      logGroups: this.executionLogGroup !== undefined ? [this.executionLogGroup] : [],
+      logGroups: this.readLogGroups().map((logGroup) => logGroupNameIn(logGroup, context.params)),
       timeRange: { start: startStr ?? null, end: endStr ?? null },
       modeVar: QUERY_MODE_VAR,
     };
@@ -83,7 +95,15 @@ export class QueryApiGwExecutionLogsStep
    * @returns The required service names
    */
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices(this.readLogGroups());
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, this.readLogGroups());
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, this.readLogGroups());
   }
 
   override async execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>> {
@@ -103,14 +123,14 @@ export class QueryApiGwExecutionLogsStep
         };
       }
 
-      if (this.executionLogGroup === undefined || this.executionLogGroup.trim() === '') {
+      if (this.executionLogGroup === undefined || isBlankLogGroup(this.executionLogGroup)) {
         return {
           success: true,
           output: [],
           vars: executionLogVars('not-configured'),
         };
       }
-      const executionLogGroup = this.executionLogGroup;
+      const executionLogGroup = logGroupNameIn(this.executionLogGroup, context.params);
 
       const reporter = new ApiGwReporter(context.services.reporter);
       const requestIds = collectRequestIds(eligibleRows, this.accessLogSchema);
@@ -131,7 +151,7 @@ export class QueryApiGwExecutionLogsStep
       let read: CloudWatchLogsBatchedReadResult;
       try {
         read = await readCloudWatchLogsBatches(context, {
-          logGroups: [executionLogGroup],
+          logGroups: [this.executionLogGroup],
           timeRange,
           options: SEARCH_CONFIGURED_PROFILES_QUERY_OPTIONS,
           items: requestIds,
@@ -164,6 +184,13 @@ export class QueryApiGwExecutionLogsStep
         vars: executionLogVars('queried', executionLogGroup, requestIds, output.length),
       };
     });
+  }
+
+  /** The log group the step reads: none when the execution log is not configured. */
+  private readLogGroups(): ReadonlyArray<string | AccountLogGroup> {
+    return this.executionLogGroup === undefined || isBlankLogGroup(this.executionLogGroup)
+      ? []
+      : [this.executionLogGroup];
   }
 
   private buildUnavailableResult(

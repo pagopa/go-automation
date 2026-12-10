@@ -14,6 +14,15 @@ import { resolveTimeRange } from '../time/resolveTimeRange.js';
 import type { CloudWatchLogsLevelReaderConfig } from './CloudWatchLogsLevelReaderConfig.js';
 import type { CloudWatchLogsRows } from '../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
 import { queryBatches } from '../steps/aws/cloudwatch-logs/queryBatches.js';
+import type { AccountLogGroup } from '../accounts/AccountLogGroup.js';
+import type { AwsAccountSelection } from '../accounts/AwsAccountSelection.js';
+import type { LogTarget } from '../accounts/LogTarget.js';
+import {
+  accountSelectionOf,
+  accountSelectionsOf,
+  logReadServices,
+  logTargetsOf,
+} from '../accounts/accountLogGroups.js';
 
 /**
  * Base of the grouped reads of a level in CloudWatch Logs: one Logs Insights query for a batch of identifiers, in the
@@ -49,6 +58,7 @@ export abstract class CloudWatchLogsLevelReader<
   constructor(protected readonly config: TConfig) {
     this.id = config.id;
     this.label = config.label;
+    accountSelectionOf(config.id, this.logGroups());
   }
 
   /**
@@ -57,7 +67,17 @@ export abstract class CloudWatchLogsLevelReader<
    * @returns The required service names
    */
   requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices(this.logGroups());
+  }
+
+  /** @returns The account selection of the read, none for bare names */
+  accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, this.logGroups());
+  }
+
+  /** @returns The log groups of the read */
+  logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, this.logGroups());
   }
 
   /** Batches as long as the query allows: every query scans the whole log group of the window. */
@@ -112,7 +132,7 @@ export abstract class CloudWatchLogsLevelReader<
     };
   }
 
-  protected abstract logGroups(): ReadonlyArray<string>;
+  protected abstract logGroups(): ReadonlyArray<string | AccountLogGroup>;
 
   /** The query of a batch of identifiers. */
   protected abstract query(identifiers: ReadonlyArray<EvidenceIdentifier>): string;

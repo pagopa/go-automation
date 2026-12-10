@@ -9,6 +9,8 @@ import type { OperationalContext } from '../../../../services/OperationalContext
 import type { TestServiceOverrides } from '../../../../testing/TestServiceOverrides.js';
 import { captureNarrative } from '../../../../../../__tests__/helpers/captureNarrative.js';
 import { createTestContext } from '../../../../../../__tests__/helpers/createTestContext.js';
+import { AWS_ACCOUNT_ENVIRONMENT_PARAM } from '../../../../accounts/AWS_ACCOUNT_ENVIRONMENT_PARAM.js';
+import { CORE } from '../../../../accounts/__tests__/fixtures.js';
 
 const TIME_PARAMS = { startTime: '2026-01-01T00:00:00.000Z', endTime: '2026-01-01T00:10:00.000Z' };
 
@@ -41,6 +43,15 @@ describe('CloudWatchLogsQueryStep.getTraceInfo', () => {
       logGroups: ['lg-1'],
       timeRange: { start: TIME_PARAMS.startTime, end: TIME_PARAMS.endTime },
     });
+  });
+
+  it('traces the name of a log group in the environment of the execution, also in UAT', () => {
+    const logGroup = { account: CORE, name: { prod: 'access-prod', uat: 'access-uat' } };
+    const info = createStep({ logGroups: [logGroup] }).getTraceInfo(
+      context({}, { [AWS_ACCOUNT_ENVIRONMENT_PARAM]: 'uat' }),
+    );
+
+    assert.deepStrictEqual(info['logGroups'], ['access-uat']);
   });
 
   it('propagates traceMetadata without letting it override the reserved keys, with null time bounds when the params are missing', () => {

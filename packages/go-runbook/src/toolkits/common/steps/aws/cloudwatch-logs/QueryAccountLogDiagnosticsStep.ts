@@ -12,6 +12,7 @@ import type { AccountLogDiagnostics } from './AccountLogDiagnostics.js';
 import type { AccountLogRead } from './AccountLogRead.js';
 import { tryCloudWatchLogsRead } from './tryCloudWatchLogsRead.js';
 import type { CloudWatchLogsRows } from './CloudWatchLogsRows.js';
+import type { LogTarget } from '../../../accounts/LogTarget.js';
 
 /**
  * Base of the steps that collect the logs of a log group in the logical accounts of a selection: every query in every
@@ -56,6 +57,11 @@ export abstract class QueryAccountLogDiagnosticsStep
    */
   override accountSelections(): ReadonlyArray<AwsAccountSelection> {
     return [this.diagnostics().accounts];
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    const diagnostics = this.diagnostics();
+    return [{ logGroup: diagnostics.logGroup, selection: diagnostics.accounts }];
   }
 
   /**

@@ -2,12 +2,12 @@
  * Known services for the pn-jwksCacheRefreshLambda-LogInvocationErrors-Alarm runbook.
  */
 
-import type { lambda } from '../../../../toolkits/send/index.js';
+import { type lambda, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /** Entry Lambda whose log group is the primary source. */
 export const LAMBDA_FUNCTION: lambda.LambdaFunction = {
   name: 'pn-jwksCacheRefreshLambda',
-  logGroup: '/aws/lambda/pn-jwksCacheRefreshLambda',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/pn-jwksCacheRefreshLambda' },
   varPrefix: 'jwksCacheRefresh',
 };
 

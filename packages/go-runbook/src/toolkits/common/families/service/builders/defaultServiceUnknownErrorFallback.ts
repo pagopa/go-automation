@@ -12,7 +12,7 @@ import type { ServiceDescriptor } from '../types/ServiceDescriptor.js';
 export function defaultServiceUnknownErrorFallback(service: ServiceDescriptor): CaseAction {
   return unknownErrorFallback(UNKNOWN_ERROR_TITLE, [
     ['Servizio', service.name],
-    ['Log group', service.logGroup],
+    ['Log group', typeof service.logGroup === 'string' ? service.logGroup : '{{vars.serviceLogGroup}}'],
     ['Log errore', `{{vars.${service.varPrefix}LogCount}}`],
     ['Trace ID', `{{vars.${service.varPrefix}TraceId}}`],
     ['Log trace', `{{vars.${service.varPrefix}TraceLogCount}}`],

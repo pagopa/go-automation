@@ -4,8 +4,17 @@ import { describe, it } from 'node:test';
 import type { GOLogsInsightsResultField } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import { GOLogger } from '@pagopa/go-common/logging';
 
-import { RunbookEngine, type RunbookExecutionResult } from '../../../../../engine/index.js';
-import { createTestServiceRegistry } from '../../../../../toolkits/send/index.js';
+import { collectRunbookSteps, RunbookEngine, type RunbookExecutionResult } from '../../../../../engine/index.js';
+import {
+  type AwsAccountSelection,
+  createTestServiceRegistry,
+  SEND_ACCOUNTS,
+} from '../../../../../toolkits/send/index.js';
+import {
+  fakeReader,
+  prepareSelections,
+  sendAccountsPort,
+} from '../../../../../toolkits/send/accounts/__tests__/fixtures.js';
 import { buildRunbook } from '../runbook.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
 
@@ -29,39 +38,43 @@ async function execute(
   calls: { accountId: string; query: string }[];
 }> {
   const calls: { accountId: string; query: string }[] = [];
-  const cloudWatchLogs = {
-    getConfiguredSources() {
-      return ['source-a', 'source-b'].map((accountId) => ({
-        key: accountId,
-        service: {
-          // eslint-disable-next-line @typescript-eslint/require-await
-          async queryWithStatistics(_groups: ReadonlyArray<string>, query: string) {
-            calls.push({ accountId, query });
-            const rows =
-              accountId === 'source-a' ? (query.includes("@message like 'ERROR'") ? errorRows : invocationRows) : [];
-            return {
-              rows,
-              statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
-              queryExecutions: [],
-            };
-          },
-        },
-      }));
-    },
-  };
+  const reader = (accountId: string): ReturnType<typeof fakeReader> =>
+    fakeReader({
+      // eslint-disable-next-line @typescript-eslint/require-await
+      async queryWithStatistics(_groups: ReadonlyArray<string>, query: string) {
+        calls.push({ accountId, query });
+        const rows = accountId === 'core' ? (query.includes("@message like 'ERROR'") ? errorRows : invocationRows) : [];
+        return {
+          rows,
+          statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
+          queryExecutions: [],
+        };
+      },
+    });
+  const runbook = buildRunbook();
+  const awsAccounts = sendAccountsPort({
+    environment: 'prod',
+    readers: { [SEND_ACCOUNTS.core]: reader('core'), [SEND_ACCOUNTS.confinfo]: reader('confinfo') },
+  });
+  await prepareSelections(
+    awsAccounts,
+    collectRunbookSteps(runbook).flatMap(
+      (step) => (step as { accountSelections?(): ReadonlyArray<AwsAccountSelection> }).accountSelections?.() ?? [],
+    ),
+  );
   const result = await new RunbookEngine(new GOLogger()).execute(
-    buildRunbook(),
+    runbook,
     new Map([
       ['startTime', '2026-10-20T00:56:00.000Z'],
       ['endTime', '2026-10-20T01:06:00.000Z'],
     ]),
-    createTestServiceRegistry({ cloudWatchLogs }),
+    createTestServiceRegistry({ awsAccounts }),
   );
   return { result, calls };
 }
 
 describe('DailyExport DynamoDB runbook', () => {
-  it('finds a timeout REPORT in the configured source', async () => {
+  it('finds a timeout REPORT in the core account', async () => {
     const { result, calls } = await execute([row(REPORT)], [row(REPORT)]);
     assert.strictEqual(result.status, 'completed');
     assert.strictEqual(treeNodeVars(result).get('lambdaErrorCategory'), 'timeout');
@@ -71,7 +84,7 @@ describe('DailyExport DynamoDB runbook', () => {
     );
     assert.deepStrictEqual(
       calls.map(({ accountId }) => accountId),
-      ['source-a', 'source-b', 'source-a'],
+      ['core', 'confinfo', 'core'],
     );
     assert.ok(calls.slice(0, 2).every(({ query }) => query.includes('Status:\\s*timeout')));
     assert.ok(calls[2]?.query.includes(REQUEST_ID));

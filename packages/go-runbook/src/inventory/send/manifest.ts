@@ -1,7 +1,7 @@
 /**
  * SEND runbooks of the inventory, by family (`./<family>/<alarm>/`).
  *
- * Maintained by hand or by `pnpm create:runbook`: to add a runbook, declare its
+ * Maintained by hand or by `pnpm gor2 scaffold`: to add a runbook, declare its
  * identity in `<family>/<alarm>/registration.ts` and add the import and the
  * array entry in the block of its family. Collisions of keys and alarm names
  * are checked globally by the registry (`../registry/`), across products.

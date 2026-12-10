@@ -1,10 +1,12 @@
-import type { EvidenceIdentifier } from '../../../../../engine/index.js';
+import type { EvidenceIdentifier, RunbookContext } from '../../../../../engine/index.js';
 import type { OperationalContext } from '../../../../common/services/OperationalContext.js';
 import { CloudWatchLogsLevelReader } from '../../../../common/tree/CloudWatchLogsLevelReader.js';
 import type { ServiceLogsLevelReaderConfig } from './ServiceLogsLevelReaderConfig.js';
 import { serviceRowMatcher } from './serviceLogRows.js';
 import { renderServiceLogQuery, SERVICE_LOG_FILTER_CLAUSE } from '../queries/renderServiceLogQuery.js';
 import type { CloudWatchLogsRows } from '../../../../common/steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
+import type { AccountLogGroup } from '../../../../common/accounts/AccountLogGroup.js';
+import { logGroupNameIn } from '../../../../common/accounts/accountLogGroups.js';
 
 /**
  * The grouped read of the logs of a SEND service: one query for a batch of trace ids, or of fallback UUIDs, combined
@@ -39,17 +41,17 @@ export class ServiceLogsLevelReader extends CloudWatchLogsLevelReader<ServiceLog
    *
    * @returns Trace metadata of the read
    */
-  getTraceInfo(): Readonly<Record<string, unknown>> {
+  getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>> {
     return {
       queryProfileId: this.config.queryProfileId,
       queryKind: 'service-log',
       identifierMode: 'grouped',
-      logGroups: [...this.config.logGroups],
+      logGroups: this.config.logGroups.map((logGroup) => logGroupNameIn(logGroup, context.params)),
       query: this.query([{ kind: 'traceId', value: '{{TRACE_ID}}' }]),
     };
   }
 
-  protected override logGroups(): ReadonlyArray<string> {
+  protected override logGroups(): ReadonlyArray<string | AccountLogGroup> {
     return this.config.logGroups;
   }
 

@@ -18,6 +18,13 @@ import {
   type OperationalContext,
   type OperationalServiceName,
   type CloudWatchLogsRows,
+  type AccountLogGroup,
+  type AwsAccountSelection,
+  type LogTarget,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
 } from '../../../../toolkits/send/index.js';
 
 import {
@@ -31,7 +38,7 @@ import {
 export interface QueryVersioningLambdaErrorsConfig {
   readonly id: string;
   readonly label: string;
-  readonly lambdaLogGroup: string;
+  readonly lambdaLogGroup: AccountLogGroup;
   readonly timeRangeFromParams: TimeRangeFromParams;
 }
 
@@ -50,7 +57,7 @@ export class QueryVersioningLambdaErrorsStep
   readonly label: string;
   readonly kind: StepKind = 'data';
 
-  private readonly lambdaLogGroup: string;
+  private readonly lambdaLogGroup: AccountLogGroup;
   private readonly timeRangeFromParams: TimeRangeFromParams;
 
   constructor(config: QueryVersioningLambdaErrorsConfig) {
@@ -65,7 +72,7 @@ export class QueryVersioningLambdaErrorsStep
     return {
       queryKind: 'lambda-error-probe',
       query: DEFAULT_LAMBDA_ERROR_QUERY,
-      logGroups: [this.lambdaLogGroup],
+      logGroups: [logGroupNameIn(this.lambdaLogGroup, context.params)],
       timeRange: {
         start: context.params.get(this.timeRangeFromParams.start) ?? null,
         end: context.params.get(this.timeRangeFromParams.end) ?? null,
@@ -79,7 +86,15 @@ export class QueryVersioningLambdaErrorsStep
    * @returns The required service names
    */
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices([this.lambdaLogGroup]);
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, [this.lambdaLogGroup]);
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, [this.lambdaLogGroup]);
   }
 
   override async execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>> {
@@ -119,7 +134,10 @@ export class QueryVersioningLambdaErrorsStep
     });
     if (queryResult.failure !== undefined) {
       const reason = queryResult.failure.message;
-      new LambdaReporter(context.services.reporter).queryFailed([this.lambdaLogGroup], reason);
+      new LambdaReporter(context.services.reporter).queryFailed(
+        [logGroupNameIn(this.lambdaLogGroup, context.params)],
+        reason,
+      );
       return {
         success: true,
         output: [],

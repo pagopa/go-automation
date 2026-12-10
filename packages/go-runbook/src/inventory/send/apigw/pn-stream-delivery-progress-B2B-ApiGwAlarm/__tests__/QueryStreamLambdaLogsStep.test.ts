@@ -2,9 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GOLogsInsightsResultField } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import { QueryStreamLambdaLogsStep } from '../QueryStreamLambdaLogsStep.js';
-import { createTestServiceRegistry } from '../../../../../toolkits/send/index.js';
+import { createTestServiceRegistry, SEND_ACCOUNTS } from '../../../../../toolkits/send/index.js';
 import type { OperationalContext } from '../../../../../toolkits/common/services/OperationalContext.js';
 import { EMPTY_RUNBOOK_READS } from '../../../../../engine/reads/EMPTY_RUNBOOK_READS.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 const ID = 'a2240f30-32dc-407d-80d9-4fd363aeaeb4';
 const OTHER_ID = 'b2240f30-32dc-407d-80d9-4fd363aeaeb4';
@@ -13,7 +14,7 @@ const row = (fields: Record<string, string>): GOLogsInsightsResultField[] =>
 const step = new QueryStreamLambdaLogsStep({
   id: 'lambda',
   label: 'Lambda',
-  logGroup: '/aws/lambda/stream-test',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/stream-test' },
   requestIdField: 'authorizerRequestId',
 });
 
@@ -36,7 +37,7 @@ function context(
       ['endTime', '2026-10-16T08:20:00Z'],
     ]),
     stepResults: new Map([['query-api-gw-logs', rows]]),
-    services: createTestServiceRegistry({ cloudWatchLogs: { query } }),
+    services: withSameReaderAccounts(createTestServiceRegistry({ cloudWatchLogs: { query } })),
   };
 }
 
@@ -66,7 +67,7 @@ describe('QueryStreamLambdaLogsStep', () => {
     assert.equal(result.vars?.['lambda'], 'queried');
     assert.equal(result.next, undefined);
     assert.equal(calls, 1);
-    assert.deepEqual(step.getTraceInfo()['logGroups'], ['/aws/lambda/stream-test']);
+    assert.deepEqual(step.getTraceInfo(ctx)['logGroups'], ['/aws/lambda/stream-test']);
   });
 
   for (const id of ['-', '', 'N/A', "x' or true", 'not-a-uuid']) {
@@ -99,7 +100,7 @@ describe('QueryStreamLambdaLogsStep', () => {
     const versioning = new QueryStreamLambdaLogsStep({
       id: 'versioning',
       label: 'Versioning',
-      logGroup: '/aws/lambda/versioning-test',
+      logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/versioning-test' },
       requestIdField: 'integrationRequestId',
     });
     const ctx = context(
@@ -159,7 +160,7 @@ describe('QueryStreamLambdaLogsStep', () => {
     const versioning = new QueryStreamLambdaLogsStep({
       id: 'versioning',
       label: 'Versioning',
-      logGroup: '/aws/lambda/versioning-test',
+      logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/versioning-test' },
       requestIdField: 'integrationRequestId',
     });
     const result = await versioning.execute(

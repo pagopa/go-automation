@@ -1,6 +1,6 @@
 import { readRowField } from '@pagopa/go-aws/cloudwatch-logs/insights';
 
-import type { EvidenceIdentifier } from '../../../../../engine/index.js';
+import type { EvidenceIdentifier, RunbookContext } from '../../../../../engine/index.js';
 import type { OperationalContext } from '../../../services/OperationalContext.js';
 import { renderQueryTemplate } from '../../../queries/renderQueryTemplate.js';
 import { traceIdsInsightsPattern } from '../../../queries/insightsRegex.js';
@@ -10,6 +10,8 @@ import { rowsOfTraces } from '../../../parsing/traceIds/traceRows.js';
 import { traceRowMatcher } from '../../../parsing/traceIds/traceRows.js';
 import type { CloudWatchLogsRow } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRow.js';
 import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 const TRACE_ID_PLACEHOLDER = '{{TRACE_ID}}';
 
@@ -46,16 +48,16 @@ export class ServiceTraceLevelReader extends CloudWatchLogsLevelReader<ServiceTr
    *
    * @returns Trace metadata of the read
    */
-  getTraceInfo(): Readonly<Record<string, unknown>> {
+  getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>> {
     return {
       queryProfileId: this.config.queryProfileId,
       queryKind: 'service-trace-log',
-      logGroups: [...this.config.logGroups],
+      logGroups: this.config.logGroups.map((logGroup) => logGroupNameIn(logGroup, context.params)),
       query: this.query([{ kind: 'traceId', value: '1-00000000-000000000000000000000000' }]),
     };
   }
 
-  protected override logGroups(): ReadonlyArray<string> {
+  protected override logGroups(): ReadonlyArray<string | AccountLogGroup> {
     return this.config.logGroups;
   }
 

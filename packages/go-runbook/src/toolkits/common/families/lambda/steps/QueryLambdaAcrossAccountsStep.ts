@@ -28,6 +28,7 @@ import type { CloudWatchLogsRow } from '../../../steps/aws/cloudwatch-logs/Cloud
 import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
 import type { InvocationRun } from './InvocationRun.js';
 import type { LambdaLogSource } from './LambdaLogSource.js';
+import type { LogTarget } from '../../../accounts/LogTarget.js';
 
 /** Extra queries that split saturated batches, over the whole execution: the initial batches never count. */
 const MAX_SPLIT_QUERIES = 100;
@@ -108,6 +109,11 @@ export class QueryLambdaAcrossAccountsStep
    */
   override accountSelections(): ReadonlyArray<AwsAccountSelection> {
     return this.config.sources === 'configured-sources' ? [] : [this.config.sources];
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    const { logGroup, sources } = this.config;
+    return [sources === 'configured-sources' ? { logGroup } : { logGroup, selection: sources }];
   }
 
   /**

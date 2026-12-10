@@ -3,6 +3,7 @@ import { GOHttpClient, GOHttpClientError } from '@pagopa/go-common/http';
 import { withWatchtowerReason } from './watchtowerErrorReason.js';
 
 import { WatchtowerAuth } from './WatchtowerAuth.js';
+import { WatchtowerNoRedirectHttp } from './WatchtowerNoRedirectHttp.js';
 import type { WatchtowerAuthCredentials } from './WatchtowerAuth.js';
 import type { ProductCensus } from './ProductCensus.js';
 import type {
@@ -28,20 +29,28 @@ export interface WatchtowerClientOptions {
   readonly credentials: WatchtowerAuthCredentials;
   readonly timeoutMs?: number;
   readonly proxyUrl?: string;
+  readonly rejectRedirects?: boolean;
 }
 
 /** Generated-contract Watchtower client for the shared read operations. */
 export class WatchtowerClient {
-  private readonly http: GOHttpClient;
+  private readonly http: Pick<GOHttpClient, 'get' | 'post'>;
   private readonly auth: WatchtowerAuth;
 
+  /**
+   * @param options - Base URL, credentials and transport settings; with `rejectRedirects` every request (login and
+   *   refresh included) fails on a redirect instead of following it, and `proxyUrl` is not supported
+   */
   constructor(options: WatchtowerClientOptions) {
-    this.http = new GOHttpClient({
-      baseUrl: normalizeBaseUrl(options.baseUrl),
-      timeout: options.timeoutMs,
-      proxyUrl: options.proxyUrl,
-      defaultHeaders: { accept: 'application/json', 'content-type': 'application/json' },
-    });
+    const baseUrl = normalizeBaseUrl(options.baseUrl);
+    const defaultHeaders = { accept: 'application/json', 'content-type': 'application/json' };
+    if (options.rejectRedirects === true && options.proxyUrl !== undefined) {
+      throw new Error('rejectRedirects does not support proxyUrl');
+    }
+    this.http =
+      options.rejectRedirects === true
+        ? new WatchtowerNoRedirectHttp(baseUrl, defaultHeaders, options.timeoutMs)
+        : new GOHttpClient({ baseUrl, timeout: options.timeoutMs, proxyUrl: options.proxyUrl, defaultHeaders });
     this.auth = new WatchtowerAuth(this.http, options.credentials);
   }
 
@@ -129,6 +138,16 @@ export class WatchtowerClient {
       events.push(...result.data);
       if (result.data.length === 0 || page >= result.pagination.totalPages) return events;
     }
+  }
+
+  /**
+   * Reads one page of events, so the latest or the earliest occurrences come without downloading every page.
+   *
+   * @param query - Filter, sort field, page and page size
+   * @returns The page and its pagination
+   */
+  async getAlarmEventsPage(query: AlarmEventsQuery): Promise<AlarmEventsPage> {
+    return await this.authenticatedRequest<AlarmEventsPage>(withQuery('/api/alarm-events', query));
   }
 
   /**

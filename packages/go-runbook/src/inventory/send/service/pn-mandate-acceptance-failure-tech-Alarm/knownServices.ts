@@ -2,7 +2,7 @@
  * Known services and CloudWatch queries for the pn-mandate acceptance alarm.
  */
 
-import type { service } from '../../../../toolkits/send/index.js';
+import { type service, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /**
  * Mirrors the four fields of the alarm metric filter.
@@ -25,7 +25,7 @@ const MANDATE_TRACE_QUERY = `filter @message like '{{TRACE_ID}}'
 export const SERVICE: service.ServiceDescriptor = {
   name: 'pn-mandate',
   varPrefix: 'mandate',
-  logGroup: '/aws/ecs/pn-mandate',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/ecs/pn-mandate' },
   queryOverride: MANDATE_ACCEPTANCE_FAILURE_TECH_QUERY,
   traceQueryOverride: MANDATE_TRACE_QUERY,
 };

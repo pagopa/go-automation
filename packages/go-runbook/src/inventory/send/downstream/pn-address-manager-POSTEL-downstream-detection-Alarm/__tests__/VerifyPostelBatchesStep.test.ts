@@ -10,11 +10,12 @@ import type { GOLogsInsightsResultField } from '@pagopa/go-aws/cloudwatch-logs/i
 import { GOLogger } from '@pagopa/go-common/logging';
 
 import { RunbookEngine } from '../../../../../engine/index.js';
-import { createTestServiceRegistry, service } from '../../../../../toolkits/send/index.js';
+import { createTestServiceRegistry, SEND_ACCOUNTS, service } from '../../../../../toolkits/send/index.js';
 import { buildRunbook } from '../runbook.js';
 import { POSTEL_WORKED_BATCH_QUERY, VerifyPostelBatchesStep } from '../VerifyPostelBatchesStep.js';
 import type { OperationalContext } from '../../../../../toolkits/common/services/OperationalContext.js';
 import { EMPTY_RUNBOOK_READS } from '../../../../../engine/reads/EMPTY_RUNBOOK_READS.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 const BATCH_1 = '4e761d4d-5b3d-4c7b-8d77-7f81353b2d5b';
 const BATCH_2 = '8a859d33-fb60-47da-a429-879ba7f9c609';
@@ -47,24 +48,26 @@ function context(
     stepResults: new Map([['query-pn-address-manager', errorRows]]),
     vars: new Map(),
     params: new Map(params),
-    services: createTestServiceRegistry({
-      cloudWatchLogs: {
-        async queryWithStatistics(
-          logGroups: ReadonlyArray<string>,
-          query: string,
-          timeRange: AWSCloudWatchLogsTimeRange,
-          options?: AWSCloudWatchLogsQueryOptions,
-        ): Promise<AWSCloudWatchLogsQueryResult> {
-          calls.push({ logGroups, query, timeRange, options });
-          await Promise.resolve();
-          return {
-            rows: statusRows,
-            statistics: { bytesScanned: 100, recordsScanned: 20, recordsMatched: statusRows.length },
-            queryExecutions: [],
-          };
+    services: withSameReaderAccounts(
+      createTestServiceRegistry({
+        cloudWatchLogs: {
+          async queryWithStatistics(
+            logGroups: ReadonlyArray<string>,
+            query: string,
+            timeRange: AWSCloudWatchLogsTimeRange,
+            options?: AWSCloudWatchLogsQueryOptions,
+          ): Promise<AWSCloudWatchLogsQueryResult> {
+            calls.push({ logGroups, query, timeRange, options });
+            await Promise.resolve();
+            return {
+              rows: statusRows,
+              statistics: { bytesScanned: 100, recordsScanned: 20, recordsMatched: statusRows.length },
+              queryExecutions: [],
+            };
+          },
         },
-      },
-    }),
+      }),
+    ),
     recoveredErrors: [],
     reads: EMPTY_RUNBOOK_READS,
     readPolicy: 'partial',
@@ -76,7 +79,7 @@ function step(): VerifyPostelBatchesStep {
     id: 'verify-postel-batches',
     label: 'Verify POSTEL batches',
     fromStep: 'query-pn-address-manager',
-    logGroup: '/aws/ecs/pn-address-manager',
+    logGroup: { account: SEND_ACCOUNTS.confinfo, name: '/aws/ecs/pn-address-manager' },
   });
 }
 
@@ -169,35 +172,37 @@ describe('VerifyPostelBatchesStep', () => {
   it('recognizes the recovery when all impacted batches are WORKED and still asks for the trace of the error', async () => {
     const queries: string[] = [];
     const errorMessage = '[DOWNSTREAM] Service POSTEL returned errors=503 Service Unavailable';
-    const services = createTestServiceRegistry({
-      cloudWatchLogs: {
-        async queryWithStatistics(
-          _logGroups: ReadonlyArray<string>,
-          query: string,
-          _timeRange: AWSCloudWatchLogsTimeRange,
-          _options?: AWSCloudWatchLogsQueryOptions,
-        ): Promise<AWSCloudWatchLogsQueryResult> {
-          queries.push(query);
-          await Promise.resolve();
-          const rows =
-            query === POSTEL_WORKED_BATCH_QUERY
-              ? [row({ batchId: BATCH_1 })]
-              : [
-                  row({
-                    level: 'ERROR',
-                    trace_id: `batch_id:${BATCH_1}`,
-                    message: errorMessage,
-                    '@message': errorMessage,
-                  }),
-                ];
-          return {
-            rows,
-            statistics: { bytesScanned: 100, recordsScanned: 20, recordsMatched: rows.length },
-            queryExecutions: [],
-          };
+    const services = withSameReaderAccounts(
+      createTestServiceRegistry({
+        cloudWatchLogs: {
+          async queryWithStatistics(
+            _logGroups: ReadonlyArray<string>,
+            query: string,
+            _timeRange: AWSCloudWatchLogsTimeRange,
+            _options?: AWSCloudWatchLogsQueryOptions,
+          ): Promise<AWSCloudWatchLogsQueryResult> {
+            queries.push(query);
+            await Promise.resolve();
+            const rows =
+              query === POSTEL_WORKED_BATCH_QUERY
+                ? [row({ batchId: BATCH_1 })]
+                : [
+                    row({
+                      level: 'ERROR',
+                      trace_id: `batch_id:${BATCH_1}`,
+                      message: errorMessage,
+                      '@message': errorMessage,
+                    }),
+                  ];
+            return {
+              rows,
+              statistics: { bytesScanned: 100, recordsScanned: 20, recordsMatched: rows.length },
+              queryExecutions: [],
+            };
+          },
         },
-      },
-    });
+      }),
+    );
 
     const result = await new RunbookEngine(new GOLogger()).execute(
       buildRunbook(),

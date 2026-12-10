@@ -16,6 +16,7 @@ export type WatchtowerPasswordLoaderFn = () => Promise<string>;
 export type WatchtowerAuthCredentials =
   | { readonly kind: 'HUMAN'; readonly email: string; readonly password: string }
   | { readonly kind: 'CLI_PAT'; readonly token: string }
+  | { readonly kind: 'API_KEY'; readonly key: string }
   | {
       readonly kind: 'SERVICE';
       readonly serviceId: string;
@@ -40,6 +41,7 @@ export class WatchtowerAuth {
   ) {}
 
   async getAccessToken(): Promise<string> {
+    if (this.credentials.kind === 'API_KEY') return this.credentials.key;
     if (this.tokens !== undefined && this.tokens.expiresAtMs - Date.now() > 30_000) {
       return this.tokens.accessToken;
     }
@@ -47,6 +49,8 @@ export class WatchtowerAuth {
   }
 
   async renewAccessToken(): Promise<string> {
+    // A personal API key is sent as it is: there is nothing to renew.
+    if (this.credentials.kind === 'API_KEY') return this.credentials.key;
     if (this.renewal !== undefined) return await this.renewal;
     this.renewal = this.performRenewal().finally(() => {
       this.renewal = undefined;
@@ -68,6 +72,7 @@ export class WatchtowerAuth {
   }
 
   private async login(reloadPassword: boolean): Promise<string> {
+    if (this.credentials.kind === 'API_KEY') return this.credentials.key;
     if (this.credentials.kind === 'CLI_PAT') {
       const request: CliLoginRequest = { token: this.credentials.token };
       const response = await this.http.post<CliLoginResponse>('/auth/cli-login', request);

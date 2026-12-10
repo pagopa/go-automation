@@ -1,4 +1,4 @@
-import type { EvidenceIdentifier } from '../../../../../engine/index.js';
+import type { EvidenceIdentifier, RunbookContext } from '../../../../../engine/index.js';
 import type { OperationalContext } from '../../../services/OperationalContext.js';
 import { CloudWatchLogsLevelReader } from '../../../tree/CloudWatchLogsLevelReader.js';
 import { lambdaInvocationQuery, sampleLambdaInvocationQuery } from '../helpers/lambdaRequestIdFilter.js';
@@ -6,6 +6,8 @@ import { LambdaReporter } from '../reporting/LambdaReporter.js';
 import type { LambdaDownstreamLevelReaderConfig } from './LambdaDownstreamLevelReaderConfig.js';
 import { rowsOfInvocations } from '../helpers/rowsOfInvocations.js';
 import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * The grouped read of the logs of a Lambda downstream: one query for a batch of request ids, combined in `OR`.
@@ -21,15 +23,15 @@ export class LambdaDownstreamLevelReader extends CloudWatchLogsLevelReader<Lambd
    *
    * @returns Trace metadata of the read
    */
-  getTraceInfo(): Readonly<Record<string, unknown>> {
+  getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>> {
     return {
       queryKind: 'lambda-downstream',
-      logGroups: [this.config.downstream.logGroup],
+      logGroups: [logGroupNameIn(this.config.downstream.logGroup, context.params)],
       query: sampleLambdaInvocationQuery(this.config.queryTemplate),
     };
   }
 
-  protected override logGroups(): ReadonlyArray<string> {
+  protected override logGroups(): ReadonlyArray<string | AccountLogGroup> {
     return [this.config.downstream.logGroup];
   }
 
@@ -52,6 +54,9 @@ export class LambdaDownstreamLevelReader extends CloudWatchLogsLevelReader<Lambd
 
   protected override report(context: OperationalContext, rowCount: number): void {
     const { downstream } = this.config;
-    new LambdaReporter(context.services.reporter).downstream(downstream.logGroup, rowCount);
+    new LambdaReporter(context.services.reporter).downstream(
+      logGroupNameIn(downstream.logGroup, context.params),
+      rowCount,
+    );
   }
 }
