@@ -15,6 +15,7 @@ import { AUTH_SERVER_5XX_APIGW_REGISTRATION } from './apigw/interop-auth-server-
 import { INTEROP_API_V2_5XX_APIGW_REGISTRATION } from './apigw/interop-api-v2-apigw-5xx/registration.js';
 import { INTEROP_API_V3_5XX_APIGW_REGISTRATION } from './apigw/interop-api-v3-apigw-5xx/registration.js';
 import { INTEROP_ATT_ESERVICES_4XX_REGISTRATION } from './apigw/interop-att-eservices-att-apigw-4xx/registration.js';
+import { INTEROP_API_1_0_APIGW_5XX_REGISTRATION } from './apigw/interop-api-1.0-apigw-5xx/registration.js';
 // Kubernetes
 import { AGREEMENT_READMODEL_WRITER_SQL_REGISTRATION } from './k8s/k8s-interop-be-agreement-readmodel-writer-sql-errors/registration.js';
 import { AUDIT_SIGNER_REGISTRATION } from './k8s/k8s-interop-be-audit-signer-errors/registration.js';
@@ -61,6 +62,7 @@ export const INTEROP_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   INTEROP_API_V2_5XX_APIGW_REGISTRATION,
   INTEROP_API_V3_5XX_APIGW_REGISTRATION,
   INTEROP_ATT_ESERVICES_4XX_REGISTRATION, // bespoke: nessun builder di famiglia
+  INTEROP_API_1_0_APIGW_5XX_REGISTRATION,
   // Kubernetes
   AGREEMENT_READMODEL_WRITER_SQL_REGISTRATION,
   AUDIT_SIGNER_REGISTRATION,
