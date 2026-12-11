@@ -2,7 +2,13 @@ import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOJSONListExporter } from '@pagopa/go-common/exporters';
-import type { FetchTimelinesResult, SendPaperRequestErrorCheckConfig } from '../types/index.js';
+import { omitUndefined } from '@pagopa/go-common/utils';
+import type {
+  FetchTimelinesResult,
+  IunTimelineDocument,
+  SendPaperRequestErrorCheckConfig,
+  TimelineElement,
+} from '../types/index.js';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
 import { extractIun, readRecord, readString } from '../utils/get.js';
 import { processTimelines } from './verifyNotification.js';
@@ -10,26 +16,6 @@ import type { PaperRequestReporter } from './reporter.js';
 
 /** Nome della tabella DynamoDB delle timeline */
 const TIMELINES_TABLE_NAME = 'pn-Timelines';
-
-/**
- * Struttura di un elemento di timeline estratto.
- */
-interface TimelineElement {
-  readonly timelineElementId: string;
-  readonly category: string;
-  readonly timestamp: string;
-  readonly details?: Record<string, unknown> | undefined;
-}
-
-/**
- * Struttura del documento timeline per una notifica IUN.
- */
-interface IunTimelineDocument {
-  readonly iun: string;
-  readonly paId?: string | undefined;
-  readonly notificationSentAt?: string | undefined;
-  readonly timeline: TimelineElement[];
-}
 
 /**
  * Scarica le timeline da DynamoDB per una lista di IUN e salva il risultato in `timelines.json`.
@@ -116,12 +102,7 @@ export async function fetchTimelines(
         const details = readRecord(itemObj, 'details');
 
         if (timelineElementId) {
-          timelineElements.push({
-            timelineElementId,
-            category,
-            timestamp,
-            details,
-          });
+          timelineElements.push({ timelineElementId, category, timestamp, ...omitUndefined({ details }) });
         }
       }
 
@@ -130,8 +111,7 @@ export async function fetchTimelines(
 
       timelinesResult.push({
         iun,
-        paId,
-        notificationSentAt,
+        ...omitUndefined({ paId, notificationSentAt }),
         timeline: timelineElements,
       });
     } catch (err: unknown) {

@@ -2,19 +2,9 @@ import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOFileListExporter } from '@pagopa/go-common/exporters';
+import { omitUndefined } from '@pagopa/go-common/utils';
+import type { ExclusionCheckResult, IunTimelineDocument, TimelineEvent } from '../types/index.js';
 import type { PaperRequestReporter } from './reporter.js';
-
-export interface TimelineEvent {
-  category?: string;
-  timestamp?: string;
-  timelineElementId?: string;
-}
-
-export interface ExclusionCheckResult {
-  readonly excluded: boolean;
-  readonly reason?: 'CANCELLED' | 'VIEWED_OVER_120D' | 'VIEWED_WITHOUT_ANALOG' | 'REFINEMENT_OVER_120D' | undefined;
-  readonly eventTimestamp?: string | undefined;
-}
 
 /**
  * Calcola se una data (in formato ISO string o Date) è più vecchia di 1 anno (365 giorni) rispetto a oggi.
@@ -80,7 +70,7 @@ export function isNotificationExcluded(
       return {
         excluded: true,
         reason: 'CANCELLED',
-        eventTimestamp: timestamp,
+        ...omitUndefined({ eventTimestamp: timestamp }),
       };
     }
 
@@ -100,7 +90,7 @@ export function isNotificationExcluded(
         return {
           excluded: true,
           reason: 'VIEWED_WITHOUT_ANALOG',
-          eventTimestamp: timestamp,
+          ...omitUndefined({ eventTimestamp: timestamp }),
         };
       }
 
@@ -130,33 +120,29 @@ export function isNotificationExcluded(
  * @param outputDir - Cartella di output dell'esecuzione
  * @returns Array con i soli documenti che non sono stati scartati dal filtro
  */
-export async function processTimelines<
-  T extends { readonly iun?: string | undefined; readonly timeline?: ReadonlyArray<TimelineEvent> | undefined },
->(data: ReadonlyArray<T>, script: GOScript, reporter: PaperRequestReporter, outputDir: string): Promise<T[]> {
+export async function processTimelines(
+  data: ReadonlyArray<IunTimelineDocument>,
+  script: GOScript,
+  reporter: PaperRequestReporter,
+  outputDir: string,
+): Promise<IunTimelineDocument[]> {
   const cancelledOutput: string[] = [];
   const viewedOutput: string[] = [];
   const refinementOutput: string[] = [];
-  const keptItems: T[] = [];
+  const keptItems: IunTimelineDocument[] = [];
   const logger = script.logger;
   const timestampThreshold = get120DaysThresholdIso();
 
   for (const item of data) {
-    const timeline = item.timeline;
-    if (!timeline || !Array.isArray(timeline)) {
-      keptItems.push(item);
-      continue;
-    }
-
-    const check = isNotificationExcluded(timeline, timestampThreshold);
+    const check = isNotificationExcluded(item.timeline, timestampThreshold);
 
     if (check.excluded) {
-      const idToReport = item.iun ?? 'UNKNOWN';
       if (check.reason === 'CANCELLED') {
-        cancelledOutput.push(idToReport);
+        cancelledOutput.push(item.iun);
       } else if (check.reason === 'VIEWED_OVER_120D' || check.reason === 'VIEWED_WITHOUT_ANALOG') {
-        viewedOutput.push(idToReport);
+        viewedOutput.push(item.iun);
       } else if (check.reason === 'REFINEMENT_OVER_120D') {
-        refinementOutput.push(idToReport);
+        refinementOutput.push(item.iun);
       }
     } else {
       keptItems.push(item);

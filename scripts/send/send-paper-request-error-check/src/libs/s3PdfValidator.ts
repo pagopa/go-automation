@@ -6,7 +6,11 @@ import { GOConcurrencyPool } from '@pagopa/go-common/concurrency';
 import { GOCSVListExporter, type GOListExporterStreamWriter } from '@pagopa/go-common/exporters';
 import { isError } from '@pagopa/go-common/utils';
 import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClients.js';
-import type { SendPaperRequestErrorCheckConfig, PdfValidationResult } from '../types/index.js';
+import type {
+  PdfValidationResult,
+  SendPaperRequestErrorCheckConfig,
+  SinglePdfValidationOutcome,
+} from '../types/index.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
 import { readString } from '../utils/get.js';
 import { isAarFileKey } from '../utils/notificationDocuments.js';
@@ -16,15 +20,6 @@ const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
 
 /** Signature Magic Bytes del formato PDF ("%PDF" = 0x25 0x50 0x44 0x46) */
 const PDF_MAGIC_BYTES = Buffer.from([0x25, 0x50, 0x44, 0x46]);
-
-/**
- * Esito della validazione dei magic bytes di un singolo file S3.
- */
-interface SinglePdfValidationOutcome {
-  readonly fileKey: string;
-  readonly valid: boolean;
-  readonly error?: string | undefined;
-}
 
 /**
  * Valida se un oggetto S3 è un PDF valido leggendo solo i primi 5 byte (Range request: bytes=0-4).
@@ -44,11 +39,7 @@ async function validatePDFMagicBytes(
       buffer[2] === PDF_MAGIC_BYTES[2] &&
       buffer[3] === PDF_MAGIC_BYTES[3];
 
-    return {
-      fileKey,
-      valid: isPdf,
-      error: isPdf ? undefined : 'InvalidMagicBytes',
-    };
+    return isPdf ? { fileKey, valid: true } : { fileKey, valid: false, error: 'InvalidMagicBytes' };
   } catch (err: unknown) {
     return {
       fileKey,

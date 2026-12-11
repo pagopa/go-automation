@@ -19,6 +19,15 @@ import { verifyPcRetry } from './verifyPcRetry.js';
 import { extractIun } from '../utils/get.js';
 import type { PaperRequestReporter } from './reporter.js';
 
+/**
+ * Passo `check-feedback`: cerca in pn-Timelines il feedback analogico di ogni requestId.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ * @returns Esito della verifica dei feedback
+ */
 async function runCheckFeedbackStep(
   script: GOScript,
   inputLines: string[],
@@ -49,6 +58,14 @@ async function runCheckFeedbackStep(
   return result;
 }
 
+/**
+ * Passo `get-attachments`: verifica su S3 e su pn-SsDocumenti gli allegati delle notifiche.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ */
 async function runGetAttachmentsStep(
   script: GOScript,
   inputLines: string[],
@@ -67,6 +84,15 @@ async function runGetAttachmentsStep(
   );
 }
 
+/**
+ * Passo `retrieve-attachments`: recupera le chiavi di allegati e AAR e le divide fra ripristino Glacier e validazione PDF.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ * @returns Chiavi estratte e classificate
+ */
 async function runRetrieveAttachmentsStep(
   script: GOScript,
   inputLines: string[],
@@ -81,6 +107,10 @@ async function runRetrieveAttachmentsStep(
       attachmentsExtractedCount: 0,
       aarsExtractedCount: 0,
       errorsCount: 0,
+      glacierEligibleAarKeys: [],
+      validPdfAttachmentKeys: [],
+      skippedAttachmentsDeleteMarkerCount: 0,
+      skippedAarActiveTierCount: 0,
     };
   }
   const result = await retrieveAttachmentsFromIun(script, inputLines, outputDir);
@@ -91,6 +121,14 @@ async function runRetrieveAttachmentsStep(
   return result;
 }
 
+/**
+ * Passo `retrieve-glacier`: avvia il ripristino da Glacier degli AAR di notifiche più vecchie di un anno.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ */
 async function runRetrieveGlacierStep(
   script: GOScript,
   inputLines: string[],
@@ -109,6 +147,14 @@ async function runRetrieveGlacierStep(
   }
 }
 
+/**
+ * Passo `validate-pdf`: controlla i magic bytes dei PDF su S3.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ */
 async function runValidatePdfStep(
   script: GOScript,
   inputLines: string[],
@@ -123,6 +169,15 @@ async function runValidatePdfStep(
   );
 }
 
+/**
+ * Passo `fetch-timelines`: scarica le timeline e scarta le notifiche annullate, visualizzate o perfezionate.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ * @returns IUN delle notifiche mantenute
+ */
 async function runFetchTimelinesStep(
   script: GOScript,
   inputLines: string[],
@@ -144,6 +199,14 @@ async function runFetchTimelinesStep(
   return [...result.filteredIuns];
 }
 
+/**
+ * Passo `verify-pcretry`: individua su pn-EcRichiesteMetadati i PCRETRY da risottomettere.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param inputLines - Righe di input del passo
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ */
 async function runVerifyPcRetryStep(
   script: GOScript,
   inputLines: string[],
@@ -162,6 +225,16 @@ async function runVerifyPcRetryStep(
   );
 }
 
+/**
+ * Esegue i passi previsti dalla modalità: un solo passo, oppure in `all` tutta la pipeline,
+ * in cui ogni passo lavora solo sugli elementi rimasti dal precedente.
+ *
+ * @param script - Istanza GOScript per logging e client AWS
+ * @param config - Configurazione dello script
+ * @param inputLines - Righe del file di input
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
+ */
 export async function executeStepByMode(
   script: GOScript,
   config: SendPaperRequestErrorCheckConfig,

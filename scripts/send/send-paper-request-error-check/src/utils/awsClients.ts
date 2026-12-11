@@ -45,6 +45,9 @@ export function getCoreDynamoDBService(script: GOScript, config: SendPaperReques
   return new AWSDynamoDBService(script.aws.clients.get(coreProfile).dynamoDB);
 }
 
+/**
+ * Ottiene il servizio DynamoDB associato al profilo Confinfo.
+ */
 export function getConfinfoDynamoDBService(
   script: GOScript,
   config: SendPaperRequestErrorCheckConfig,

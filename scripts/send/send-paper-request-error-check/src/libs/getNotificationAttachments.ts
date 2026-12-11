@@ -4,7 +4,11 @@ import type { AWSS3Service } from '@pagopa/go-aws/s3';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOCSVListExporter, GOFileListExporter } from '@pagopa/go-common/exporters';
 import { getConfinfoS3Service, getConfinfoDynamoDBService, getCoreDynamoDBService } from '../utils/awsClients.js';
-import type { SendPaperRequestErrorCheckConfig, GetNotificationAttachmentsResult } from '../types/index.js';
+import type {
+  GetNotificationAttachmentsResult,
+  S3ObjectState,
+  SendPaperRequestErrorCheckConfig,
+} from '../types/index.js';
 import { extractIun, readString } from '../utils/get.js';
 import { extractAttachmentKeys } from '../utils/notificationDocuments.js';
 import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
@@ -12,12 +16,6 @@ import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 /** Tabelle DynamoDB coinvolte */
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
 const SS_DOCUMENTI_TABLE_NAME = 'pn-SsDocumenti';
-
-interface S3ObjectState {
-  readonly found: boolean;
-  readonly hasDeleteMarker: boolean;
-  readonly error?: unknown;
-}
 
 /**
  * Recupera lo stato dell'oggetto su S3 SafeStorage (versioni e delete markers).

@@ -14,7 +14,7 @@ const DEFAULT_CLEANUP_STATUSES = new Set(['error', 'internalError']);
  * Normalizza un requestId rimuovendo eventuali prefissi di errore (es. `SAFE_STORAGE_ERROR - `)
  * ed eventuali suffissi `.PCRETRY_<n>` preesistenti.
  */
-function normalizeBaseRequestId(rawRequestId: string): string {
+export function normalizeBaseRequestId(rawRequestId: string): string {
   let cleaned = rawRequestId.trim();
   const dashIndex = cleaned.indexOf(' - ');
   if (dashIndex !== -1) {

@@ -3,8 +3,14 @@ import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage, hasErrorName } from '@pagopa/go-common/errors';
 import { GOCSVListExporter } from '@pagopa/go-common/exporters';
 import { navigateFieldPath } from '@pagopa/go-common/json';
+import { omitUndefined } from '@pagopa/go-common/utils';
 import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClients.js';
-import type { SendPaperRequestErrorCheckConfig, RetrieveGlacierResult } from '../types/index.js';
+import type {
+  FilterGlacierResult,
+  GlacierItem,
+  RetrieveGlacierResult,
+  SendPaperRequestErrorCheckConfig,
+} from '../types/index.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
 import { readString } from '../utils/get.js';
 import { isAarFileKey } from '../utils/notificationDocuments.js';
@@ -13,34 +19,24 @@ import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
 
 /**
- * Struttura di un elemento da ripristinare da Glacier.
- */
-interface GlacierItem {
-  readonly iun: string;
-  readonly fileKey: string;
-  readonly sentAt?: string | undefined;
-}
-
-/**
  * Legge ed estrae l'elenco degli elementi (IUN, fileKey, sentAt) da file o da array.
+ *
+ * @param rawItems - Righe `IUN,fileKey[,sentAt]`
+ * @param script - Istanza GOScript per segnalare le righe scartate
+ * @returns Gli elementi validi
  */
-function parseGlacierItems(rawItems: ReadonlyArray<string>, script: GOScript): GlacierItem[] {
+export function parseGlacierItems(rawItems: ReadonlyArray<string>, script: GOScript): GlacierItem[] {
   const result: GlacierItem[] = [];
   for (const rawLine of rawItems) {
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
 
     const parts = trimmed.split(',');
-    if (parts.length >= 3 && parts[0] && parts[1]) {
+    if (parts.length >= 2 && parts[0] && parts[1]) {
       result.push({
         iun: parts[0].trim(),
         fileKey: parts[1].trim(),
-        sentAt: parts[2]?.trim(),
-      });
-    } else if (parts.length === 2 && parts[0] && parts[1]) {
-      result.push({
-        iun: parts[0].trim(),
-        fileKey: parts[1].trim(),
+        ...omitUndefined({ sentAt: parts[2]?.trim() }),
       });
     } else {
       // Riga malformata: formato atteso IUN,fileKey[,sentAt]
@@ -63,12 +59,6 @@ async function promptUserConfirmation(script: GOScript, count: number): Promise<
     false,
   );
   return result ?? false;
-}
-
-interface FilterGlacierResult {
-  eligibleItems: GlacierItem[];
-  failedItems: GlacierItem[];
-  errorCount: number;
 }
 
 /**
@@ -135,6 +125,9 @@ async function filterGlacierEligibleItems(
   return { eligibleItems, failedItems, errorCount };
 }
 
+/**
+ * Salva in `glacier_failed.csv` gli elementi il cui ripristino o la cui verifica è fallita.
+ */
 async function saveFailedGlacierItems(script: GOScript, outputDir: string, failedItems: GlacierItem[]): Promise<void> {
   if (failedItems.length === 0) return;
   try {
@@ -148,6 +141,14 @@ async function saveFailedGlacierItems(script: GOScript, outputDir: string, faile
   }
 }
 
+/**
+ * Avvia il ripristino da Glacier degli AAR di notifiche più vecchie di un anno, dopo la conferma dell'utente.
+ *
+ * @param script - Istanza GOScript per logging, prompt e client AWS
+ * @param rawItems - Righe `IUN,fileKey[,sentAt]`
+ * @param outputDir - Cartella di output dell'esecuzione
+ * @returns Esito dei ripristini
+ */
 export async function retrieveGlacierS3(
   script: GOScript,
   rawItems: ReadonlyArray<string>,

@@ -38,7 +38,7 @@ export async function main(script: GOScript): Promise<void> {
 
   // Report finale con metriche
   const metrics = await reporter.generateReport(outputPathInfo.path, script);
-  if ((metrics.errorsCount ?? 0) > 0) {
+  if (metrics.errorsCount > 0) {
     throw new Error(`Paper Request Error Check completed with ${metrics.errorsCount} operational errors`);
   }
 

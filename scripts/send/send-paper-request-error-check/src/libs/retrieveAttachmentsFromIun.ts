@@ -5,25 +5,20 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOCSVListExporter, GOJSONListExporter, type GOListExporterStreamWriter } from '@pagopa/go-common/exporters';
 import { omitUndefined } from '@pagopa/go-common/utils';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import type { SendPaperRequestErrorCheckConfig, RetrieveAttachmentsResult } from '../types/index.js';
+import type {
+  NotificationAarData,
+  NotificationAttachmentsData,
+  RetrieveAttachmentsResult,
+  SendPaperRequestErrorCheckConfig,
+  TimelineEvent,
+} from '../types/index.js';
 import { extractIun, readString } from '../utils/get.js';
 import { extractAttachmentKeys } from '../utils/notificationDocuments.js';
-import { isNotificationOlderThanOneYear, isNotificationExcluded, type TimelineEvent } from './verifyNotification.js';
+import { isNotificationOlderThanOneYear, isNotificationExcluded } from './verifyNotification.js';
 
 /** Tabelle DynamoDB coinvolte */
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
 const TIMELINES_TABLE_NAME = 'pn-Timelines';
-
-interface NotificationAttachmentsData {
-  readonly attachmentKeys: string[];
-  readonly sentAt?: string | undefined;
-}
-
-interface NotificationAarData {
-  readonly aarKeys: string[];
-  readonly timelineEvents: TimelineEvent[];
-  readonly notificationSentAt?: string | undefined;
-}
 
 /**
  * Recupera le chiavi S3 degli allegati e la data di invio (sentAt) per una notifica da pn-Notifications.
@@ -51,10 +46,7 @@ async function retrieveNotificationAttachments(
 
   await attachmentsStream.append({ iun, sentAt, attachments: attachmentKeys });
 
-  return {
-    attachmentKeys,
-    sentAt,
-  };
+  return { attachmentKeys, ...omitUndefined({ sentAt }) };
 }
 
 /**
@@ -95,11 +87,7 @@ async function retrieveAARs(
     }
   }
 
-  return {
-    aarKeys,
-    timelineEvents,
-    notificationSentAt,
-  };
+  return { aarKeys, timelineEvents, ...omitUndefined({ notificationSentAt }) };
 }
 
 /**
