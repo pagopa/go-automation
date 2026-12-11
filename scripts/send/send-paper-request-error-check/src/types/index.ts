@@ -12,3 +12,4 @@ export type {
   VerifyPcRetryResult,
   PdfValidationResult,
 } from './SendPaperRequestErrorCheckConfig.js';
+export type { FetchTimelinesResult } from './FetchTimelinesResult.js';

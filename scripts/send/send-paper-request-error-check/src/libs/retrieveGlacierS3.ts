@@ -7,6 +7,7 @@ import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClient
 import type { SendPaperRequestErrorCheckConfig, RetrieveGlacierResult } from '../types/index.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
 import { readString } from '../utils/get.js';
+import { isAarFileKey } from '../utils/notificationDocuments.js';
 import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
@@ -21,21 +22,13 @@ interface GlacierItem {
 }
 
 /**
- * Verifica se una chiave file appartiene a un documento AAR (Avviso di Avvenuta Ricezione).
- */
-function isAarFileKey(fileKey: string): boolean {
-  const upper = fileKey.toUpperCase();
-  return upper.includes('AAR') || upper.includes('LEGAL_FACT');
-}
-
-/**
  * Legge ed estrae l'elenco degli elementi (IUN, fileKey, sentAt) da file o da array.
  */
 function parseGlacierItems(rawItems: ReadonlyArray<string>, script: GOScript): GlacierItem[] {
   const result: GlacierItem[] = [];
   for (const rawLine of rawItems) {
     const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!trimmed) continue;
 
     const parts = trimmed.split(',');
     if (parts.length >= 3 && parts[0] && parts[1]) {

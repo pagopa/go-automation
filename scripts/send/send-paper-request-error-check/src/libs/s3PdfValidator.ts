@@ -9,20 +9,13 @@ import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClient
 import type { SendPaperRequestErrorCheckConfig, PdfValidationResult } from '../types/index.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
 import { readString } from '../utils/get.js';
+import { isAarFileKey } from '../utils/notificationDocuments.js';
 import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
 
 /** Signature Magic Bytes del formato PDF ("%PDF" = 0x25 0x50 0x44 0x46) */
 const PDF_MAGIC_BYTES = Buffer.from([0x25, 0x50, 0x44, 0x46]);
-
-/**
- * Verifica se una chiave file appartiene a un documento AAR (Avviso di Avvenuta Ricezione).
- */
-function isAarFileKey(fileKey: string): boolean {
-  const upper = fileKey.toUpperCase();
-  return upper.includes('AAR') || upper.includes('LEGAL_FACT');
-}
 
 /**
  * Esito della validazione dei magic bytes di un singolo file S3.
@@ -90,7 +83,7 @@ export async function validateS3Pdfs(
   if (inputKeys) {
     for (const line of inputKeys) {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
+      if (!trimmed) continue;
 
       // Supporta sia formato semplice 'fileKey', CSV 'IUN,fileKey' e 'IUN,fileKey,sentAt'
       const parts = trimmed.split(',');

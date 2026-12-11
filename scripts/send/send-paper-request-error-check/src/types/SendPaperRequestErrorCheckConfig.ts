@@ -80,9 +80,6 @@ export interface RetrieveAttachmentsResult {
   readonly attachmentsExtractedCount?: number;
   readonly aarsExtractedCount?: number;
   readonly errorsCount: number;
-  readonly extractedKeys?: ReadonlyArray<string> | undefined;
-  readonly attachmentKeys?: ReadonlyArray<string> | undefined;
-  readonly aarKeys?: ReadonlyArray<string> | undefined;
   readonly glacierEligibleAarKeys?: ReadonlyArray<string> | undefined;
   readonly validPdfAttachmentKeys?: ReadonlyArray<string> | undefined;
   readonly skippedAttachmentsDeleteMarkerCount?: number | undefined;

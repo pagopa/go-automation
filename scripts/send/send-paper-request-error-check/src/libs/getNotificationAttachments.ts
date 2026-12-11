@@ -5,7 +5,8 @@ import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOCSVListExporter, GOFileListExporter } from '@pagopa/go-common/exporters';
 import { getConfinfoS3Service, getConfinfoDynamoDBService, getCoreDynamoDBService } from '../utils/awsClients.js';
 import type { SendPaperRequestErrorCheckConfig, GetNotificationAttachmentsResult } from '../types/index.js';
-import { iunFromRid, readRecords, readString } from '../utils/get.js';
+import { extractIun, readString } from '../utils/get.js';
+import { extractAttachmentKeys } from '../utils/notificationDocuments.js';
 import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 
 /** Tabelle DynamoDB coinvolte */
@@ -72,8 +73,6 @@ export async function getNotificationAttachments(
   const bucket = await resolveSafestorageBucket(script, config, config.bucket);
   logger.info(`Bucket SafeStorage di riferimento: ${bucket}`);
 
-  logger.info(`Bucket SafeStorage di riferimento: ${bucket}`);
-
   const csvStream = await new GOCSVListExporter<Record<string, unknown>>({
     outputPath: path.join(outputDir, `notification_attachments_${timestamp}.csv`),
   }).exportStream();
@@ -96,8 +95,7 @@ export async function getNotificationAttachments(
   let errorsCount = 0;
 
   for (let i = 0; i < iuns.length; i++) {
-    //const iun = iuns[i]?.trim();
-    const iun = iunFromRid(iuns[i]);
+    const iun = extractIun(iuns[i]);
     if (!iun) continue;
 
     logger.info(`[${i + 1}/${iuns.length}] Elaborazione IUN: ${iun}`);
@@ -119,26 +117,8 @@ export async function getNotificationAttachments(
       const notif = items[0];
       if (!notif) continue;
 
-      // 1. Estrazione di tutti gli allegati: documents + recipients[].payments[].pagoPaForm
-      const attachmentKeys: string[] = [];
-      // Allegati principali (documents)
-      for (const doc of readRecords(notif, 'documents')) {
-        const documentKey = readString(doc, 'ref.key');
-        if (documentKey) {
-          attachmentKeys.push(documentKey);
-        }
-      }
-      // Modelli PagoPA dei destinatari (recipients -> payments -> pagoPaForm)
-      for (const recipient of readRecords(notif, 'recipients')) {
-        for (const payment of readRecords(recipient, 'payments')) {
-          const key = readString(payment, 'pagoPaForm.ref.key');
-          if (key) {
-            attachmentKeys.push(key);
-          }
-        }
-      }
-      // Deduplica eventuali chiavi ripetute
-      const uniqueAttachmentKeys = [...new Set(attachmentKeys)];
+      // 1. Allegati della notifica (documents + pagoPaForm), senza chiavi ripetute
+      const uniqueAttachmentKeys = [...new Set(extractAttachmentKeys(notif))];
       if (uniqueAttachmentKeys.length === 0) {
         attachmentsNotFound++;
         await notFoundAttachmentsStream.append({ IUN: iun, Attachment: '' });

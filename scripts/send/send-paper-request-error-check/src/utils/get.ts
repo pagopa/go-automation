@@ -68,7 +68,3 @@ export function extractIun(input: string | undefined): string {
   const token = trimmed.split(/[,|\s/]+/)[0] ?? trimmed;
   return token.split('.')[0] ?? token;
 }
-
-export function iunFromRid(rid: string | undefined): string {
-  return extractIun(rid);
-}

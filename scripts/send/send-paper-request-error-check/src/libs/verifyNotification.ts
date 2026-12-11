@@ -16,9 +16,6 @@ export interface ExclusionCheckResult {
   readonly eventTimestamp?: string | undefined;
 }
 
-// eslint-disable-next-line
-const REGEX_IUN_PATTERN = /(?:\w{4}-){3}\d{6}-\w-\d/;
-
 /**
  * Calcola se una data (in formato ISO string o Date) è più vecchia di 1 anno (365 giorni) rispetto a oggi.
  *
@@ -128,7 +125,6 @@ export function isNotificationExcluded(
  * e restituisce l'elenco delle notifiche NON scartate (mantenute per i controlli).
  *
  * @param data - Array di documenti timeline
- * @param timestampThreshold - Limite temporale ISO (es. 120 giorni fa)
  * @param script - Istanza GOScript
  * @param reporter - Raccoglitore delle metriche dell'esecuzione
  * @param outputDir - Cartella di output dell'esecuzione
@@ -136,18 +132,13 @@ export function isNotificationExcluded(
  */
 export async function processTimelines<
   T extends { readonly iun?: string | undefined; readonly timeline?: ReadonlyArray<TimelineEvent> | undefined },
->(
-  data: ReadonlyArray<T>,
-  timestampThreshold: string,
-  script: GOScript,
-  reporter: PaperRequestReporter,
-  outputDir: string,
-): Promise<T[]> {
+>(data: ReadonlyArray<T>, script: GOScript, reporter: PaperRequestReporter, outputDir: string): Promise<T[]> {
   const cancelledOutput: string[] = [];
   const viewedOutput: string[] = [];
   const refinementOutput: string[] = [];
   const keptItems: T[] = [];
   const logger = script.logger;
+  const timestampThreshold = get120DaysThresholdIso();
 
   for (const item of data) {
     const timeline = item.timeline;
@@ -159,23 +150,13 @@ export async function processTimelines<
     const check = isNotificationExcluded(timeline, timestampThreshold);
 
     if (check.excluded) {
-      let idToReport = item.iun;
-      for (const ev of timeline as { timelineElementId?: string }[]) {
-        if (ev.timelineElementId) {
-          const match = ev.timelineElementId.match(REGEX_IUN_PATTERN);
-          if (match?.[0]) {
-            idToReport = match[0];
-            break;
-          }
-        }
-      }
-
+      const idToReport = item.iun ?? 'UNKNOWN';
       if (check.reason === 'CANCELLED') {
-        cancelledOutput.push(idToReport ?? 'UNKNOWN');
+        cancelledOutput.push(idToReport);
       } else if (check.reason === 'VIEWED_OVER_120D' || check.reason === 'VIEWED_WITHOUT_ANALOG') {
-        viewedOutput.push(idToReport ?? 'UNKNOWN');
+        viewedOutput.push(idToReport);
       } else if (check.reason === 'REFINEMENT_OVER_120D') {
-        refinementOutput.push(idToReport ?? 'UNKNOWN');
+        refinementOutput.push(idToReport);
       }
     } else {
       keptItems.push(item);

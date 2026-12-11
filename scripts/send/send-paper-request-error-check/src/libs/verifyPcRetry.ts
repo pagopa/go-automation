@@ -50,7 +50,7 @@ export async function verifyPcRetry(
   const uniqueBaseIds = new Set<string>();
   for (const raw of requestIds) {
     const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!trimmed) continue;
     const baseId = normalizeBaseRequestId(trimmed);
     if (baseId) {
       uniqueBaseIds.add(baseId);
@@ -77,7 +77,7 @@ export async function verifyPcRetry(
   }
 
   logger.info(
-    `Inizio verifica PCRETRY su ${EC_RICHIESTE_METADATI_TABLE} (account confinfo) per ${baseIdList.length} requestId univici...`,
+    `Inizio verifica PCRETRY su ${EC_RICHIESTE_METADATI_TABLE} (account confinfo) per ${baseIdList.length} requestId univoci...`,
   );
 
   let pendingBaseIds = [...baseIdList];

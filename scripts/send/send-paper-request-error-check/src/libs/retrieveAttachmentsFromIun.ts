@@ -6,7 +6,8 @@ import { GOCSVListExporter, GOJSONListExporter, type GOListExporterStreamWriter 
 import { omitUndefined } from '@pagopa/go-common/utils';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
 import type { SendPaperRequestErrorCheckConfig, RetrieveAttachmentsResult } from '../types/index.js';
-import { iunFromRid, readRecords, readString } from '../utils/get.js';
+import { extractIun, readString } from '../utils/get.js';
+import { extractAttachmentKeys } from '../utils/notificationDocuments.js';
 import { isNotificationOlderThanOneYear, isNotificationExcluded, type TimelineEvent } from './verifyNotification.js';
 
 /** Tabelle DynamoDB coinvolte */
@@ -46,25 +47,7 @@ async function retrieveNotificationAttachments(
   }
 
   const sentAt = readString(notif, 'sentAt');
-  const attachmentKeys: string[] = [];
-
-  // Documenti notifica
-  for (const doc of readRecords(notif, 'documents')) {
-    const key = readString(doc, 'ref.key');
-    if (key) {
-      attachmentKeys.push(key);
-    }
-  }
-
-  // Modelli PagoPA dei destinatari
-  for (const recipient of readRecords(notif, 'recipients')) {
-    for (const payment of readRecords(recipient, 'payments')) {
-      const key = readString(payment, 'pagoPaForm.ref.key');
-      if (key) {
-        attachmentKeys.push(key);
-      }
-    }
-  }
+  const attachmentKeys = extractAttachmentKeys(notif);
 
   await attachmentsStream.append({ iun, sentAt, attachments: attachmentKeys });
 
@@ -152,9 +135,6 @@ export async function retrieveAttachmentsFromIun(
   let aarsExtractedCount = 0;
   let errorsCount = 0;
 
-  const extractedKeys: string[] = [];
-  const attachmentKeys: string[] = [];
-  const aarKeys: string[] = [];
   const glacierEligibleAarKeys: string[] = [];
   const validPdfAttachmentKeys: string[] = [];
   let skippedAttachmentsDeleteMarkerCount = 0;
@@ -163,7 +143,7 @@ export async function retrieveAttachmentsFromIun(
   logger.info(`Inizio recupero e analisi allegati ed AAR per ${iuns.length} IUN...`);
 
   for (let i = 0; i < iuns.length; i++) {
-    const iun = iunFromRid(iuns[i]);
+    const iun = extractIun(iuns[i]);
     if (!iun) continue;
 
     logger.info(`[${i + 1}/${iuns.length}] Recupero per IUN: ${iun}`);
@@ -182,8 +162,6 @@ export async function retrieveAttachmentsFromIun(
       // 1. Elaborazione Documenti AAR
       for (const k of aarData.aarKeys) {
         const itemLine = `${iun},${k}`;
-        extractedKeys.push(itemLine);
-        aarKeys.push(itemLine);
 
         if (isOlder1Y) {
           glacierEligibleAarKeys.push(`${itemLine},${effectiveSentAt ?? 'UNKNOWN'}`);
@@ -200,8 +178,6 @@ export async function retrieveAttachmentsFromIun(
       // 2. Elaborazione Allegati Notifica
       for (const k of attData.attachmentKeys) {
         const itemLine = `${iun},${k}`;
-        extractedKeys.push(itemLine);
-        attachmentKeys.push(itemLine);
 
         if (!exclusionResult.excluded) {
           validPdfAttachmentKeys.push(itemLine);
@@ -230,9 +206,6 @@ export async function retrieveAttachmentsFromIun(
     attachmentsExtractedCount,
     aarsExtractedCount,
     errorsCount,
-    extractedKeys,
-    attachmentKeys,
-    aarKeys,
     glacierEligibleAarKeys,
     validPdfAttachmentKeys,
     skippedAttachmentsDeleteMarkerCount,

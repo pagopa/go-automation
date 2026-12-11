@@ -81,7 +81,6 @@ async function runRetrieveAttachmentsStep(
       attachmentsExtractedCount: 0,
       aarsExtractedCount: 0,
       errorsCount: 0,
-      extractedKeys: [],
     };
   }
   const result = await retrieveAttachmentsFromIun(script, inputLines, outputDir);
@@ -142,7 +141,7 @@ async function runFetchTimelinesStep(
   script.logger.info(
     `Risultato Fetch Timelines: ${result.timelinesFetchedCount}/${result.totalIuns} timeline scaricate, ${result.emptyTimelinesCount} vuote, ${result.errorsCount} errori.`,
   );
-  return result.filteredIuns;
+  return [...result.filteredIuns];
 }
 
 async function runVerifyPcRetryStep(

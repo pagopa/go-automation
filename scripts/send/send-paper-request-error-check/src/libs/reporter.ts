@@ -4,6 +4,7 @@ import { GOCSVListExporter, GOJSONFileExporter } from '@pagopa/go-common/exporte
 import { extractIun, readRecord, readString } from '../utils/get.js';
 import type {
   CheckFeedbackResult,
+  FetchTimelinesResult,
   GetNotificationAttachmentsResult,
   PaperRequestMetrics,
   PdfValidationResult,
@@ -66,15 +67,7 @@ export class PaperRequestReporter {
   private glacierResult: RetrieveGlacierResult | undefined;
   private pdfValidationResult: PdfValidationResult | undefined;
   private verifyPcRetryResult: VerifyPcRetryResult | undefined;
-  private fetchTimelinesResult:
-    | {
-        totalIuns: number;
-        timelinesFetchedCount: number;
-        emptyTimelinesCount: number;
-        errorsCount: number;
-        filteredIuns: string[];
-      }
-    | undefined;
+  private fetchTimelinesResult: FetchTimelinesResult | undefined;
 
   /**
    * Imposta il conteggio iniziale totale dei requestId / IUN.
@@ -93,9 +86,8 @@ export class PaperRequestReporter {
     }
     this.metrics.withFeedback += result.foundRequestIds.length;
     this.metrics.withoutFeedback += result.notFoundCount;
-    const failedCount = result.failedCount ?? result.failedRequestIds?.length ?? 0;
-    this.metrics.failedFeedbackCount = (this.metrics.failedFeedbackCount ?? 0) + failedCount;
-    this.metrics.errorsCount = (this.metrics.errorsCount ?? 0) + failedCount;
+    this.metrics.failedFeedbackCount = (this.metrics.failedFeedbackCount ?? 0) + result.failedCount;
+    this.metrics.errorsCount = (this.metrics.errorsCount ?? 0) + result.failedCount;
   }
 
   /**
@@ -104,7 +96,7 @@ export class PaperRequestReporter {
   public recordGetNotificationAttachments(result: GetNotificationAttachmentsResult): void {
     this.getAttachmentsResult = result;
     this.metrics.attachmentsFoundCount = (this.metrics.attachmentsFoundCount ?? 0) + result.attachmentsFound;
-    this.metrics.errorsCount = (this.metrics.errorsCount ?? 0) + (result.errorsCount ?? result.dynamoUpdateErrors ?? 0);
+    this.metrics.errorsCount = (this.metrics.errorsCount ?? 0) + result.errorsCount;
   }
 
   /**
@@ -146,13 +138,7 @@ export class PaperRequestReporter {
   /**
    * Registra i risultati dello step Fetch Timelines.
    */
-  public recordFetchTimelines(result: {
-    totalIuns: number;
-    timelinesFetchedCount: number;
-    emptyTimelinesCount: number;
-    errorsCount: number;
-    filteredIuns: string[];
-  }): void {
+  public recordFetchTimelines(result: FetchTimelinesResult): void {
     this.fetchTimelinesResult = result;
     this.metrics.timelinesFetchedCount = (this.metrics.timelinesFetchedCount ?? 0) + result.timelinesFetchedCount;
     this.metrics.errorsCount = (this.metrics.errorsCount ?? 0) + result.errorsCount;
@@ -222,7 +208,7 @@ export class PaperRequestReporter {
         totalChecked: cf.totalChecked,
         withFeedback: cf.foundCount,
         withoutFeedback: cf.notFoundCount,
-        failed: cf.failedCount ?? cf.failedRequestIds?.length ?? 0,
+        failed: cf.failedCount,
         files: {
           withFeedback: withFeedbackPath,
           withoutFeedback: withoutFeedbackPath,
@@ -239,7 +225,7 @@ export class PaperRequestReporter {
         attachmentsFound: ga.attachmentsFound,
         attachmentsNotFound: ga.attachmentsNotFound,
         deleteMarkersFound: ga.deleteMarkersFound,
-        errors: ga.errorsCount ?? ga.dynamoUpdateErrors ?? 0,
+        errors: ga.errorsCount,
       };
     }
 
@@ -332,8 +318,7 @@ export class PaperRequestReporter {
     // Dettaglio per step: Check Analog Feedback
     if (this.checkFeedbackResult) {
       const cf = this.checkFeedbackResult;
-      const failedCount = cf.failedCount ?? cf.failedRequestIds?.length ?? 0;
-      const failedMsg = failedCount > 0 ? `, errori/falliti: ${failedCount}` : '';
+      const failedMsg = cf.failedCount > 0 ? `, errori/falliti: ${cf.failedCount}` : '';
       script.logger.info(
         `[Check Feedback]     Request IDs iniziali: ${cf.totalChecked}` +
           ` → con feedback: ${cf.foundCount}, senza feedback: ${cf.notFoundCount}${failedMsg}`,

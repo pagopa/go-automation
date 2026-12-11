@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOJSONListExporter } from '@pagopa/go-common/exporters';
-import type { SendPaperRequestErrorCheckConfig } from '../types/index.js';
+import type { FetchTimelinesResult, SendPaperRequestErrorCheckConfig } from '../types/index.js';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
 import { extractIun, readRecord, readString } from '../utils/get.js';
 import { processTimelines } from './verifyNotification.js';
@@ -45,13 +45,7 @@ export async function fetchTimelines(
   reporter: PaperRequestReporter,
   outputDir: string,
   iunsInput?: ReadonlyArray<string>,
-): Promise<{
-  totalIuns: number;
-  timelinesFetchedCount: number;
-  emptyTimelinesCount: number;
-  errorsCount: number;
-  filteredIuns: string[];
-}> {
+): Promise<FetchTimelinesResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const dynamoDbService = getCoreDynamoDBService(script, config);
   const logger = script.logger;
@@ -146,11 +140,7 @@ export async function fetchTimelines(
     }
   }
 
-  const dateTreshold = new Date();
-  dateTreshold.setDate(dateTreshold.getDate() - 120);
-  const tresholdIsoDate = dateTreshold.toISOString().substring(0, 10);
-
-  const filteredTimelines = await processTimelines(timelinesResult, tresholdIsoDate, script, reporter, outputDir);
+  const filteredTimelines = await processTimelines(timelinesResult, script, reporter, outputDir);
   const filteredIuns: string[] = filteredTimelines.map((item) => item.iun);
 
   // Scrittura del file JSON di output via GOJSONListExporter
