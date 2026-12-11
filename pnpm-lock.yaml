@@ -187,47 +187,47 @@ catalogs:
       specifier: 0.18.5
       version: 0.18.5
     '@aws-sdk/client-athena':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-bedrock-runtime':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-cloudwatch':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-cloudwatch-logs':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-dynamodb':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-ec2':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-ecs':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-lambda':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-s3':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-scheduler':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-secrets-manager':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-sqs':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-ssm':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/client-sts':
-      specifier: 3.1188.0
-      version: 3.1188.0
+      specifier: 3.1189.0
+      version: 3.1189.0
     '@aws-sdk/credential-provider-ini':
       specifier: 3.973.35
       version: 3.973.35
@@ -250,8 +250,8 @@ catalogs:
       specifier: ^9.0.0
       version: 9.0.0
     '@slack/web-api':
-      specifier: ^8.7.0
-      version: 8.7.0
+      specifier: ^8.8.0
+      version: 8.8.0
     '@types/aws-lambda':
       specifier: ^8.10.165
       version: 8.10.165
@@ -401,7 +401,7 @@ importers:
         version: 0.18.5
       '@aws-sdk/client-s3':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@changesets/changelog-github':
         specifier: 'catalog:'
         version: 2.0.1
@@ -500,7 +500,7 @@ importers:
     dependencies:
       '@aws-sdk/client-bedrock-runtime':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/credential-provider-ini':
         specifier: 'catalog:'
         version: 3.973.35
@@ -522,7 +522,7 @@ importers:
     dependencies:
       '@aws-sdk/client-lambda':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
     devDependencies:
       '@types/aws-lambda':
         specifier: 'catalog:'
@@ -560,7 +560,7 @@ importers:
     dependencies:
       '@aws-sdk/client-bedrock-runtime':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/credential-provider-ini':
         specifier: 'catalog:'
         version: 3.973.35
@@ -576,7 +576,7 @@ importers:
     dependencies:
       '@aws-sdk/client-sts':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/credential-provider-ini':
         specifier: 'catalog:'
         version: 3.973.35
@@ -586,43 +586,43 @@ importers:
     devDependencies:
       '@aws-sdk/client-athena':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-cloudwatch':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-cloudwatch-logs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-dynamodb':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ec2':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ecs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-lambda':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-s3':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-scheduler':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-secrets-manager':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-sqs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ssm':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/util-dynamodb':
         specifier: 'catalog:'
-        version: 3.996.10(@aws-sdk/client-dynamodb@3.1188.0)
+        version: 3.996.10(@aws-sdk/client-dynamodb@3.1189.0)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -719,40 +719,40 @@ importers:
     devDependencies:
       '@aws-sdk/client-athena':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-cloudwatch':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-cloudwatch-logs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-dynamodb':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ecs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-lambda':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-s3':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-scheduler':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-secrets-manager':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-sqs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ssm':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/util-dynamodb':
         specifier: 'catalog:'
-        version: 3.996.10(@aws-sdk/client-dynamodb@3.1188.0)
+        version: 3.996.10(@aws-sdk/client-dynamodb@3.1189.0)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -767,40 +767,40 @@ importers:
     dependencies:
       '@aws-sdk/client-athena':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-cloudwatch':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-cloudwatch-logs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-dynamodb':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ecs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-lambda':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-s3':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-scheduler':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-secrets-manager':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-sqs':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ssm':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/util-dynamodb':
         specifier: 'catalog:'
-        version: 3.996.10(@aws-sdk/client-dynamodb@3.1188.0)
+        version: 3.996.10(@aws-sdk/client-dynamodb@3.1189.0)
       '@inquirer/prompts':
         specifier: 'catalog:'
         version: 9.0.0(@types/node@24.19.5)
@@ -832,13 +832,13 @@ importers:
     devDependencies:
       '@aws-sdk/client-dynamodb':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ec2':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@aws-sdk/client-ssm':
         specifier: 'catalog:'
-        version: 3.1188.0
+        version: 3.1189.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -850,7 +850,7 @@ importers:
         version: link:../go-common
       '@slack/web-api':
         specifier: 'catalog:'
-        version: 8.7.0
+        version: 8.8.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1372,60 +1372,60 @@ packages:
     resolution: {integrity: sha512-p6uSD4qGEqcHhe9nt9Q7j3cLD7WogBXgIN5q8y5puREscQbC182X9ls0BpHlQD0ww1K7M7lOa1N2uXqCJXrQ6A==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-athena@3.1188.0':
-    resolution: {integrity: sha512-6dGndcQ3ZkQc+olWF9z47hGVLYKVsBmtMwACMPXdo3QyAJmtDg5mrgEcBvCPMxITIvhliUUdS50d3hLDQpVsiQ==}
+  '@aws-sdk/client-athena@3.1189.0':
+    resolution: {integrity: sha512-pQWSCPVhDoD4AgRVApsNCLdfN7mBy4hV337IJnbLW7jrOfEfJAsQyGUaA48e8Evl+MMKL0hawonImL6fcsWKFA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-bedrock-runtime@3.1188.0':
-    resolution: {integrity: sha512-rhIyRM0nc8t5UvQMr0/MkY3Ceqpt+WIVeMVvZiqYCRIeJ/RfbwvDk32CpQ5oEQRVHaIhDVqFfVpI2aAvDadTpw==}
+  '@aws-sdk/client-bedrock-runtime@3.1189.0':
+    resolution: {integrity: sha512-9cZ69pTsK8bedYokPCfvVF/4Wp/+LV4rSae4JYhtOxQmLLZWXJCdZFJ+XCUlXXMjGMy8UmFseoeFEr9lIeWkBw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-cloudwatch-logs@3.1188.0':
-    resolution: {integrity: sha512-us2wdNjoIJ3i+IYKqG5aGwatpdqQ7JnnZYPbBxqJmfnZABORqxvdnu3cxeFsDoSG6SMmeYqgWL4y2FjAUH/3TA==}
+  '@aws-sdk/client-cloudwatch-logs@3.1189.0':
+    resolution: {integrity: sha512-o0nQ6jOailbnt3YWUjGLb76vLVrmhe0khPQ02Es3OZEDN75eoc8+fKWs4hI6TIB1blmKtycKZbzRT8C+fdgscQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-cloudwatch@3.1188.0':
-    resolution: {integrity: sha512-tUvshdACJwGpFNMIsfyiuQCDz5Jl3rsq7JOkTvTCSUH3k2OKUaoxg4WsJ6fozlY/zNWV0YUuFAYBFff6qBZycQ==}
+  '@aws-sdk/client-cloudwatch@3.1189.0':
+    resolution: {integrity: sha512-Iy+lQCKDahXLO5wtjn0onnJkFRVtpsz3VMdBs4l7ypPy0UwmPrSBuYeVFdhDUHRvhdkn9elDO9mpNv4HJA5zLA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-dynamodb@3.1188.0':
-    resolution: {integrity: sha512-d/57qxlqV+9AtHee1x0Wy+Gef+87uXeHs7xChQw6IUt/MBLCmV9AbBzFRfsGIwpFggjMrixIaQc80YOE4kZ1cA==}
+  '@aws-sdk/client-dynamodb@3.1189.0':
+    resolution: {integrity: sha512-bHiscJdwnlzh5GD7vXlvJcKedGXRrXHjBJYH203ss/MubyWUSe16znC9gezAydrwz4qXE0Pu8vqoNtugyoz6GQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-ec2@3.1188.0':
-    resolution: {integrity: sha512-e913p+AO0vT7oaIzMQkSFYRhPSkscTBFlanUcfqR2cYIEtMCQ9GP0FLJOZfCEHMM3CsOeHGbOxfz3LsLJgzPbw==}
+  '@aws-sdk/client-ec2@3.1189.0':
+    resolution: {integrity: sha512-ts2jJSTnY2evgmvEW3Cp8MIWkt23dXXdQRnrEdMCuUuZtCUuAHxsD7NhwoaQ5KXEInrvl6bTXP1pQuxZrLPlRw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-ecs@3.1188.0':
-    resolution: {integrity: sha512-8+JzhuLqlDgG6Ete1/rNIIRsJhaQdQfvcG9sFYPCMjxErucVfIHXWmvmEs/QYVHR6nECJLTQPOx8XTXHBSNN+g==}
+  '@aws-sdk/client-ecs@3.1189.0':
+    resolution: {integrity: sha512-FXsRU9dTWkKvJK8g8j40vtXqCPFNkDTR5lX7Jy8TiKt2nmdriNQZOiTIhAZ6fh0wL7SUh4UqwcVxL3hnLRuMEA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-lambda@3.1188.0':
-    resolution: {integrity: sha512-lGhbzWV2twGRhSYUMEh0WbmsLmbPhH2Mxjro42uRlWQPBGbr8yEsY+CAyXjha4x7uspptjdaesiOT2laT0xfCg==}
+  '@aws-sdk/client-lambda@3.1189.0':
+    resolution: {integrity: sha512-3Gi8oDNXEn71Z95zl6SzXZgq4q54shTvtznX6s/FY4U52XCrGxp/DwQKrjb2rGmhfN4GVmY7qScCKg2u1vCleg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-s3@3.1188.0':
-    resolution: {integrity: sha512-2apHZPRwVkIP6akXzalCs0aJZ1WvFHrbukEyDw8atFdEQQEiuf5z3Il+bFB3wv3ccOG45xmVowzJk5+yJ6vvaw==}
+  '@aws-sdk/client-s3@3.1189.0':
+    resolution: {integrity: sha512-0eiho1SqL66v6bTkXPr5wliyB+OYvvlXbF9/Xp9TuOPyF80UipPiU2sU4fbMkM9EIfrJyocCIfzFNMfZpod3iQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-scheduler@3.1188.0':
-    resolution: {integrity: sha512-omxas1ietaM8g0I2bNrKqzIV9eK/+9RmGmbXjmNsygMYE0Un18+e0auzTy5f2yrCcYyJcsKtK+L4kKDvMQ9V7Q==}
+  '@aws-sdk/client-scheduler@3.1189.0':
+    resolution: {integrity: sha512-1RhCWKdWeeknLq/ywuwPcSbsSGrw6hbwWqIM/mF/u9fczcK64IDj+ZloS6eaorqx7oDxER2PbT6ljShMtz1Nlg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-secrets-manager@3.1188.0':
-    resolution: {integrity: sha512-FyEQC7aisxroDo0+KtpSkL+NS7nKZEQSuyobd+pMPN4QfN+EahQM3hb5NyXQUCJJqW7Ijxa6Du6dufzLXDzc0Q==}
+  '@aws-sdk/client-secrets-manager@3.1189.0':
+    resolution: {integrity: sha512-x+qSnW0TNKvb6ELX1wROGFELAtEiaf7xKcWbUbceF6ZFSEOP9yczxgmZlB00JUuW8J+5dAOnQfbep2BAr3LrEg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-sqs@3.1188.0':
-    resolution: {integrity: sha512-O6JWmtCo17Vp3LY92HlNkxLLSVVWCKZKikBQcTm8LSv+sZuFtazyKddn5f9rTFrL2NdJu7sOFkdgclorggBOWQ==}
+  '@aws-sdk/client-sqs@3.1189.0':
+    resolution: {integrity: sha512-SI6fuemD17P7EoTuEG2AcY2n/GFT3NtrKshIrxHSQ6J3v0346qyMynFnWHzFKCrQQClE2zm4TiQjxxasGuPlqw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-ssm@3.1188.0':
-    resolution: {integrity: sha512-oDFB9TspFmTY6xLVIDWTmilIGWSONZ/7JDPdhyfSZb4YHMuCX/vLdrPb156I4SZbid9WvvNK/M6fynq0xD/EkA==}
+  '@aws-sdk/client-ssm@3.1189.0':
+    resolution: {integrity: sha512-SbO3eowUXiYUn5UG7qik5vzc1EokxoHgvh6omCaZ3vjwGyanTqDdrZTrkNP1rpe2h62Z8b3hMxlR9XJJSlDyxg==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-sts@3.1188.0':
-    resolution: {integrity: sha512-0e7cyReEj3ykV71j2EebR2Duf1J5mzucZsmRe3TXEYsJV4wGPRzrgZh5XO3vJf9aqfBamgVoCvdmDvy/JtQpZA==}
+  '@aws-sdk/client-sts@3.1189.0':
+    resolution: {integrity: sha512-OGoTD+vLlbpcMqciqKsCMVE9ayOfTa6/ST51N0bApe69KS8ZCumwVcJOV7sKdnQlBE3TGmLIcxyFRlBC5flpfQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.981.4':
@@ -1488,8 +1488,8 @@ packages:
     resolution: {integrity: sha512-T8DN8w970NVw77eubFIt6HHKdGL7rQBXGozMsB2Ng5lClu2HUq1e9Th07fQqvlavOI/eDHzQyKYMfLxRlJIQ6w==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/middleware-sdk-s3@3.972.94':
-    resolution: {integrity: sha512-gkzeashbCxqLOi5fG+666vKGcr+GbLGMgj+gQuD0MyD560D6aPM58kclBbfh7K2Er9RIXM3LowPFh3qSuaWvFg==}
+  '@aws-sdk/middleware-sdk-s3@3.972.95':
+    resolution: {integrity: sha512-i4UnQrMlqcYDgor/Rl0g795ONG2IbPRjH2b1g0Rr7p5WBQJ9n2tbcCRGNRk9fNqVmjk8t0uA+qW5drOP+WpNJA==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/middleware-sdk-sqs@3.972.52':
@@ -1510,6 +1510,10 @@ packages:
 
   '@aws-sdk/token-providers@3.1188.0':
     resolution: {integrity: sha512-7E9voWpeCvUhMQpXWaaiLcBBosZQ70RTfktefD0gWE1RvP7qtAMTz7oN23BMI73T7uy8n7CI61X97PNgGdlRtQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/token-providers@3.1189.0':
+    resolution: {integrity: sha512-fCIStUTBLvyBfXV5rnOUVWk90zQt3GQjvEBNEKNMTs+9QsVNCQlMH94syceGJPQaeXsf+EH+K1h4N4MMVymlhw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/types@3.975.2':
@@ -2292,12 +2296,12 @@ packages:
     resolution: {integrity: sha512-VGXhmmgsAo9shdQYh4tFDndd+7nsgp0Y5h0UPDaUp8K359pBasI6YdkMqFW3mCOxLQkq09qj7o7cq6f3DuXcJQ==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/types@3.3.1':
-    resolution: {integrity: sha512-F4JJd1SY5Nro1O6O4izMrBv0/IOpr+a8GGewr23tnP8zO1t9mWFLBjpNPv6nxuxhhw4JVRM9CPltBnLkZj7Ucw==}
+  '@slack/types@3.4.0':
+    resolution: {integrity: sha512-DAsNSfq7lroDZtzouHvRdr+X+j92bDAXdaHPlF+aw/+JVZdWeoGUntSXnvIbc3xZwTj9yjMvmrV5bbeRdZWmHg==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/web-api@8.7.0':
-    resolution: {integrity: sha512-4hEPkzPsErKsr5XC4iJW2OURhSDLCvyGrONHk0C4559j4m7ar9a69IZLLgmAHA7SB1NOFQkXKarjMoaE4JA7rw==}
+  '@slack/web-api@8.8.0':
+    resolution: {integrity: sha512-xap0oR53KAJlv5ULoa7Vye+CGUphfsISB3f5TmEuaHnFyeB/ncA+ArDKZyKLxrmSfbWRPWfRKVRlm3dWsjvZmg==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
   '@smithy/core@3.38.1':
@@ -3865,7 +3869,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-athena@3.1188.0':
+  '@aws-sdk/client-athena@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3876,14 +3880,14 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-bedrock-runtime@3.1188.0':
+  '@aws-sdk/client-bedrock-runtime@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/eventstream-handler-node': 3.972.44
       '@aws-sdk/middleware-eventstream': 3.972.40
       '@aws-sdk/middleware-websocket': 3.972.70
-      '@aws-sdk/token-providers': 3.1188.0
+      '@aws-sdk/token-providers': 3.1189.0
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
@@ -3891,7 +3895,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-cloudwatch-logs@3.1188.0':
+  '@aws-sdk/client-cloudwatch-logs@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3902,7 +3906,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-cloudwatch@3.1188.0':
+  '@aws-sdk/client-cloudwatch@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3914,7 +3918,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-dynamodb@3.1188.0':
+  '@aws-sdk/client-dynamodb@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3927,7 +3931,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-ec2@3.1188.0':
+  '@aws-sdk/client-ec2@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3939,7 +3943,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-ecs@3.1188.0':
+  '@aws-sdk/client-ecs@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3950,7 +3954,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-lambda@3.1188.0':
+  '@aws-sdk/client-lambda@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3961,12 +3965,12 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-s3@3.1188.0':
+  '@aws-sdk/client-s3@3.1189.0':
     dependencies:
       '@aws-sdk/checksums': 3.1002.9
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
-      '@aws-sdk/middleware-sdk-s3': 3.972.94
+      '@aws-sdk/middleware-sdk-s3': 3.972.95
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
@@ -3975,7 +3979,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-scheduler@3.1188.0':
+  '@aws-sdk/client-scheduler@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3986,7 +3990,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-secrets-manager@3.1188.0':
+  '@aws-sdk/client-secrets-manager@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -3997,7 +4001,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-sqs@3.1188.0':
+  '@aws-sdk/client-sqs@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -4009,7 +4013,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-ssm@3.1188.0':
+  '@aws-sdk/client-ssm@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -4020,7 +4024,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-sts@3.1188.0':
+  '@aws-sdk/client-sts@3.1189.0':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/credential-provider-node': 3.972.102
@@ -4170,7 +4174,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/middleware-sdk-s3@3.972.94':
+  '@aws-sdk/middleware-sdk-s3@3.972.95':
     dependencies:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/signature-v4-multi-region': 3.996.53
@@ -4223,14 +4227,23 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@aws-sdk/token-providers@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/nested-clients': 3.998.7
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/types@3.975.2':
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/util-dynamodb@3.996.10(@aws-sdk/client-dynamodb@3.1188.0)':
+  '@aws-sdk/util-dynamodb@3.996.10(@aws-sdk/client-dynamodb@3.1189.0)':
     dependencies:
-      '@aws-sdk/client-dynamodb': 3.1188.0
+      '@aws-sdk/client-dynamodb': 3.1189.0
       tslib: 2.9.1
 
   '@aws-sdk/xml-builder@3.972.45':
@@ -4861,12 +4874,12 @@ snapshots:
     dependencies:
       '@types/node': 24.19.5
 
-  '@slack/types@3.3.1': {}
+  '@slack/types@3.4.0': {}
 
-  '@slack/web-api@8.7.0':
+  '@slack/web-api@8.8.0':
     dependencies:
       '@slack/logger': 5.0.0
-      '@slack/types': 3.3.1
+      '@slack/types': 3.4.0
       '@types/node': 24.19.5
       '@types/retry': 0.12.5
       eventemitter3: 5.0.4
