@@ -1,7 +1,13 @@
 import { readRowField } from '@pagopa/go-aws/cloudwatch-logs/insights';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 
-import { executeStep, readStepOutput, type Step, type StepResult } from '../../../../engine/index.js';
+import {
+  executeStep,
+  readStepOutput,
+  type RunbookContext,
+  type Step,
+  type StepResult,
+} from '../../../../engine/index.js';
 import {
   ALARM_TIME_RANGE,
   type CloudWatchLogsBatchedReadResult,
@@ -14,6 +20,13 @@ import {
   type OperationalContext,
   type OperationalServiceName,
   type CloudWatchLogsRows,
+  type AccountLogGroup,
+  type AwsAccountSelection,
+  type LogTarget,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
 } from '../../../../toolkits/send/index.js';
 
 /** Invocation ids per query: more ids are read with more queries. */
@@ -22,7 +35,7 @@ const MAX_REQUEST_IDS_PER_QUERY = 100;
 interface Config {
   readonly id: string;
   readonly label: string;
-  readonly logGroup: string;
+  readonly logGroup: AccountLogGroup;
   readonly requestIdField: 'authorizerRequestId' | 'integrationRequestId';
 }
 
@@ -41,8 +54,12 @@ export class QueryStreamLambdaLogsStep extends OperationalStep<CloudWatchLogsRow
     this.label = config.label;
   }
 
-  getTraceInfo(): Readonly<Record<string, unknown>> {
-    return { logGroups: [this.config.logGroup], identifierMode: 'request-id', queryKind: 'lambda-invocation' };
+  getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>> {
+    return {
+      logGroups: [logGroupNameIn(this.config.logGroup, context.params)],
+      identifierMode: 'request-id',
+      queryKind: 'lambda-invocation',
+    };
   }
 
   /**
@@ -51,7 +68,15 @@ export class QueryStreamLambdaLogsStep extends OperationalStep<CloudWatchLogsRow
    * @returns The required service names
    */
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices([this.config.logGroup]);
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, [this.config.logGroup]);
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, [this.config.logGroup]);
   }
 
   override async execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>> {
@@ -93,7 +118,14 @@ export class QueryStreamLambdaLogsStep extends OperationalStep<CloudWatchLogsRow
           success: true,
           output: [],
           vars: { [this.id]: 'unavailable', [`${this.id}-reason`]: reason },
-          coverage: [{ source: this.config.logGroup, complete: false, reason: 'unavailable', detail: reason }],
+          coverage: [
+            {
+              source: logGroupNameIn(this.config.logGroup, context.params),
+              complete: false,
+              reason: 'unavailable',
+              detail: reason,
+            },
+          ],
         };
       }
       // Recheck returned identifiers so unrelated Lambda errors cannot match a case.

@@ -280,6 +280,7 @@ export declare class UnavailableAwsAccountsPort implements AwsAccountsPort {
     hasOccurrence(): boolean;
     resolve(account: AwsLogicalAccount): ResolvedAwsAccount;
     accountOfOccurrence(): AwsLogicalAccount | undefined;
+    isOccurrenceOf(): boolean;
     prepare(): Promise<void>;
     cloudWatchLogsFor(account: AwsLogicalAccount): AWSCloudWatchLogsQueryService;
     resolvedAccounts(): ReadonlyArray<ResolvedAwsAccount>;
@@ -307,6 +308,7 @@ export declare abstract class AwsAccountsDirectoryPort implements AwsAccountsPor
     hasOccurrence(): boolean;
     resolve(account: AwsLogicalAccount): ResolvedAwsAccount;
     accountOfOccurrence(accounts: ReadonlyArray<AwsLogicalAccount>): AwsLogicalAccount | undefined;
+    isOccurrenceOf(product: string): boolean;
     prepare(accounts: ReadonlyArray<AwsLogicalAccount>): Promise<void>;
     cloudWatchLogsFor(account: AwsLogicalAccount): AWSCloudWatchLogsQueryService;
     resolvedAccounts(): ReadonlyArray<ResolvedAwsAccount>;

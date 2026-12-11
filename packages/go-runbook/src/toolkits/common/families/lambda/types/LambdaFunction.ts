@@ -1,4 +1,5 @@
 import type { LambdaEventSource } from './LambdaEventSource.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
 
 /**
  * Entry Lambda analysed by a Lambda alarm runbook.
@@ -10,7 +11,7 @@ export interface LambdaFunction {
   /** Canonical Lambda function name (e.g. `pn-tokenExchangeLambda`). */
   readonly name: string;
   /** CloudWatch Logs group of the function (e.g. `/aws/lambda/<name>`). */
-  readonly logGroup: string;
+  readonly logGroup: string | AccountLogGroup;
   /** Prefix used for the context vars produced by the analysis steps. */
   readonly varPrefix: string;
   /** Trigger that invokes the Lambda (informational). */

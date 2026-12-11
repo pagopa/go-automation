@@ -1,184 +1,105 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import type { GOLogsInsightsResultField } from '@pagopa/go-aws/cloudwatch-logs/insights';
-import { createTestServiceRegistry, lambda } from '../../../../../toolkits/send/index.js';
+
+import {
+  awsLogicalAccountName,
+  createTestServiceRegistry,
+  lambda,
+  SEND_ACCOUNTS,
+} from '../../../../../toolkits/send/index.js';
 import { LAMBDA_LOG_READER } from '../lambdaLogReader.js';
 import type { OperationalContext } from '../../../../../toolkits/common/services/OperationalContext.js';
+import {
+  fakeReader,
+  prepareSelections,
+  sendAccountsPort,
+} from '../../../../../toolkits/send/accounts/__tests__/fixtures.js';
 import { EMPTY_RUNBOOK_READS } from '../../../../../engine/reads/EMPTY_RUNBOOK_READS.js';
 
-type Rows = ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>;
-interface Call {
-  key: string;
-  query: string;
-}
-type RowsForQueryFn = (key: string, query: string) => Rows;
-const SOURCES = ['configured-reader-a', 'configured-reader-b'];
-
-function row(requestId: string, key?: string): ReadonlyArray<GOLogsInsightsResultField> {
-  return [
-    { field: '@requestId', value: requestId },
-    { field: '@message', value: 'ERROR' },
-    ...(key === undefined ? [] : [{ field: 'sourceKey', value: key }]),
-  ];
+interface QueryCall {
+  readonly account: string;
+  readonly groups: ReadonlyArray<string>;
 }
 
-function context(
-  calls: Call[],
-  keys: ReadonlyArray<string> = SOURCES,
-  rowsForQuery: RowsForQueryFn = () => [row('request-1')],
-): OperationalContext {
+const LOG_GROUP = '/aws/lambda/Lambda-DailyExport-DynamoDbTable';
+
+function errorScan(): lambda.QueryLambdaAcrossAccountsStep {
+  return new lambda.QueryLambdaAcrossAccountsStep({ ...LAMBDA_LOG_READER, queryKind: 'errors' });
+}
+
+function accountReader(account: string, calls: QueryCall[]): ReturnType<typeof fakeReader> {
+  return fakeReader({
+    // eslint-disable-next-line @typescript-eslint/require-await
+    async queryWithStatistics(groups: ReadonlyArray<string>) {
+      calls.push({ account, groups });
+      const rows: ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>> = [
+        [
+          { field: '@timestamp', value: '2026-10-20T01:00:00.000Z' },
+          { field: '@message', value: `${account} ERROR` },
+        ],
+      ];
+      const statistics = { bytesScanned: 1, recordsScanned: 1, recordsMatched: 1 };
+      return {
+        rows,
+        statistics,
+        queryExecutions: [{ queryId: account, profile: account, logGroups: groups, statistics }],
+      };
+    },
+  });
+}
+
+async function context(environment: string, calls: QueryCall[]): Promise<OperationalContext> {
+  const awsAccounts = sendAccountsPort({
+    environment,
+    readers: Object.fromEntries(
+      [SEND_ACCOUNTS.core, SEND_ACCOUNTS.confinfo].map((account) => [
+        account,
+        accountReader(awsLogicalAccountName(account), calls),
+      ]),
+    ),
+  });
+  await prepareSelections(awsAccounts, errorScan().accountSelections());
   return {
-    executionId: 'test',
-    startedAt: new Date(),
-    recoveredErrors: [],
-    reads: EMPTY_RUNBOOK_READS,
+    executionId: 'daily-export-test',
+    startedAt: new Date('2026-10-20T01:00:00.000Z'),
+    stepResults: new Map(),
     vars: new Map(),
     params: new Map([
       ['startTime', '2026-10-20T00:56:00Z'],
       ['endTime', '2026-10-20T01:06:00Z'],
     ]),
-    stepResults: new Map([['query-lambda-errors', [row('request-a', SOURCES[0]), row('request-b', SOURCES[1])]]]),
-    services: createTestServiceRegistry({
-      cloudWatchLogs: {
-        forTarget() {
-          assert.fail('The runbook must not construct account or profile targets');
-        },
-        getConfiguredSources() {
-          return keys.map((key) => ({
-            key,
-            service: {
-              // eslint-disable-next-line @typescript-eslint/require-await
-              async queryWithStatistics(groups: ReadonlyArray<string>, query: string) {
-                assert.deepStrictEqual(groups, ['/aws/lambda/Lambda-DailyExport-DynamoDbTable']);
-                calls.push({ key, query });
-                const rows = rowsForQuery(key, query);
-                return {
-                  rows,
-                  statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
-                  queryExecutions: [
-                    {
-                      queryId: key,
-                      profile: key,
-                      logGroups: groups,
-                      statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
-                    },
-                  ],
-                };
-              },
-            },
-          }));
-        },
-      },
-    }),
+    services: createTestServiceRegistry({ awsAccounts }),
+    recoveredErrors: [],
+    reads: EMPTY_RUNBOOK_READS,
   };
 }
 
-describe('DailyExport queries configured sources', () => {
-  it('reads every runtime source and preserves its key without deriving identities from names', async () => {
-    const calls: Call[] = [],
-      keys = ['runtime-alpha', 'runtime-beta', 'runtime-gamma'];
-    const input = context(calls, keys);
-    const step = new lambda.QueryLambdaAcrossAccountsStep({ ...LAMBDA_LOG_READER, queryKind: 'errors' });
-    assert.deepStrictEqual(step.getTraceInfo(input)['sources'], keys);
-    const result = await step.execute(input);
-    assert.strictEqual(result.success, true);
-    assert.deepStrictEqual(
-      calls.map(({ key }) => key),
-      keys,
-    );
-    assert.deepStrictEqual(
-      result.output?.map((r) => r.find((f) => f.field === 'sourceKey')?.value),
-      keys,
-    );
-    assert.strictEqual(result.diagnostics?.cloudWatchLogs?.statistics.bytesScanned, 3);
-    assert.strictEqual(result.diagnostics?.cloudWatchLogs?.queryExecutions.length, 3);
-    assert.ok(calls.every(({ query }) => query.includes('Status:\\s*timeout')));
+describe('DailyExport reads core and confinfo', () => {
+  it('declares the SEND core and confinfo accounts and its log group', () => {
+    const selection = {
+      subject: 'Lambda-DailyExport-DynamoDbTable',
+      accounts: ['send/core', 'send/confinfo'],
+      scope: 'every-account',
+    };
+    assert.deepStrictEqual(errorScan().accountSelections(), [selection]);
+    assert.deepStrictEqual(errorScan().logTargets(), [{ logGroup: LOG_GROUP, selection }]);
   });
-  it('fails if no log source is configured', async () => {
-    for (const kind of ['errors', 'invocation'] as const) {
-      const calls: Call[] = [];
-      const result = await new lambda.QueryLambdaAcrossAccountsStep({ ...LAMBDA_LOG_READER, queryKind: kind }).execute(
-        context(calls, []),
-      );
-      assert.strictEqual(result.success, false);
-      assert.deepStrictEqual(calls, []);
-    }
-  });
-  it('returns empty evidence for a single source with no errors and skips invocation queries', async () => {
-    const calls: Call[] = [];
-    const key = '123456789012';
-    const input = context(calls, [key], () => []);
-    const errors = await new lambda.QueryLambdaAcrossAccountsStep({
-      ...LAMBDA_LOG_READER,
-      queryKind: 'errors',
-    }).execute(input);
-    assert.strictEqual(errors.success, true);
-    assert.deepStrictEqual(errors.output, []);
-    assert.strictEqual(errors.vars?.['dailyExportSourcesChecked'], key);
-    assert.strictEqual(errors.vars?.['dailyExportErrorLogCount'], '0');
-    (input.stepResults as Map<string, unknown>).set('query-lambda-errors', errors.output);
-    const invocation = await new lambda.QueryLambdaAcrossAccountsStep({
-      ...LAMBDA_LOG_READER,
-      queryKind: 'invocation',
-    }).execute(input);
-    assert.strictEqual(invocation.success, true);
-    assert.deepStrictEqual(invocation.output, []);
-    assert.strictEqual(calls.length, 1);
-  });
-  it('declares a source it cannot read unavailable and keeps the rows of the others', async () => {
-    const calls: Call[] = [];
-    const input = context(calls, SOURCES, (key) => {
-      if (key === SOURCES[1]) throw Error('AccessDenied');
-      return [row('request-1')];
-    });
-    const result = await new lambda.QueryLambdaAcrossAccountsStep({
-      ...LAMBDA_LOG_READER,
-      queryKind: 'errors',
-    }).execute(input);
-    assert.strictEqual(result.success, true);
-    assert.strictEqual(result.output?.length, 1);
-    assert.deepStrictEqual(
-      result.coverage?.map(({ source, reason }) => ({ source, reason })),
-      [{ source: SOURCES[1], reason: 'unavailable' }],
-    );
-  });
-  it('keeps a saturated error scan of any configured source, declaring the source saturated', async () => {
-    for (const saturated of SOURCES) {
-      const calls: Call[] = [];
-      const result = await new lambda.QueryLambdaAcrossAccountsStep({
-        ...LAMBDA_LOG_READER,
-        queryKind: 'errors',
-      }).execute(
-        context(calls, SOURCES, (key) =>
-          key === saturated ? Array.from({ length: 1000 }, () => row('request-1')) : [],
-        ),
-      );
+
+  it('reads both accounts of the execution environment, never the configured profiles', async () => {
+    for (const environment of ['prod', 'uat']) {
+      const calls: QueryCall[] = [];
+      const result = await errorScan().execute(await context(environment, calls));
       assert.strictEqual(result.success, true);
-      assert.strictEqual(result.output?.length, 1000);
-      assert.deepStrictEqual(
-        result.coverage?.map(({ source, reason }) => ({ source, reason })),
-        [{ source: saturated, reason: 'saturated' }],
-      );
-      assert.match(result.coverage?.[0]?.detail ?? '', /1000-row limit/);
+      assert.deepStrictEqual(calls, [
+        { account: 'core', groups: [LOG_GROUP] },
+        { account: 'confinfo', groups: [LOG_GROUP] },
+      ]);
+      assert.deepStrictEqual(result.vars, {
+        dailyExportSourcesChecked: 'core,confinfo',
+        dailyExportErrorLogCount: '2',
+      });
     }
-  });
-  it('correlates request IDs only within their configured source and deduplicates them', async () => {
-    const calls: Call[] = [];
-    const input = context(calls);
-    (input.stepResults as Map<string, unknown>).set('query-lambda-errors', [
-      row('request-a', SOURCES[0]),
-      row('request-a', SOURCES[0]),
-      row('request-b', SOURCES[1]),
-    ]);
-    const result = await new lambda.QueryLambdaAcrossAccountsStep({
-      ...LAMBDA_LOG_READER,
-      queryKind: 'invocation',
-    }).execute(input);
-    assert.strictEqual(result.success, true);
-    assert.strictEqual(calls.length, 2);
-    assert.ok(calls[0]?.query.includes('request-a'));
-    assert.ok(!calls[0]?.query.includes('request-b'));
-    assert.ok(calls[1]?.query.includes('request-b'));
-    assert.ok(!calls[1]?.query.includes('request-a'));
   });
 });

@@ -12,7 +12,7 @@ const descriptor: RunbookCacheDescriptor = {
   version: '1.0.0',
   hash: 'h0',
   occurrenceTimeWindow: { beforeMinutes: 5, afterMinutes: 5 },
-  logicalAccounts: [],
+  accountSelections: [],
 };
 const awsAccountId = '000000000000';
 const awsRegion = 'eu-south-1';
@@ -104,12 +104,15 @@ describe('runbookFingerprint', () => {
     assert.equal(resolveRunbookCacheDescriptor('does-not-exist-alarm'), undefined);
   });
 
-  it('lists the logical accounts a runbook declares, and none for a single-account runbook', () => {
-    assert.deepEqual(resolveRunbookCacheDescriptor('pn-logsaver-be-FailedInvocation-Alarm')?.logicalAccounts, [
-      'send/confinfo',
-      'send/core',
-    ]);
-    assert.deepEqual(resolveRunbookCacheDescriptor('pn-delivery-B2B-ApiGwAlarm')?.logicalAccounts, []);
+  it('carries the whole account selections a runbook declares, and none for a runbook of bare log groups', () => {
+    const logsaver = resolveRunbookCacheDescriptor('pn-logsaver-be-FailedInvocation-Alarm')?.accountSelections ?? [];
+    assert.deepEqual(
+      logsaver.map(({ scope, accounts }) => ({ scope, accounts })),
+      [{ scope: 'occurrence-account', accounts: ['send/core', 'send/confinfo'] }],
+    );
+    const b2b = resolveRunbookCacheDescriptor('pn-delivery-B2B-ApiGwAlarm')?.accountSelections ?? [];
+    assert.ok(b2b.length > 0 && b2b.every(({ scope }) => scope === 'environment'));
+    assert.deepEqual(resolveRunbookCacheDescriptor('interop-selfcare-1.0-prod-apigw-5xx')?.accountSelections, []);
   });
 
   it('changes the fingerprint with every logical-account input', () => {

@@ -1,4 +1,5 @@
 import type {
+  AWSCloudWatchLogsQueryService,
   AWSCloudWatchLogsQueryExecution,
   AWSCloudWatchLogsQueryOptions,
   AWSCloudWatchLogsQueryResult,
@@ -11,6 +12,13 @@ import type { CloudWatchLogsStepDiagnostics } from '../../../telemetry/CloudWatc
 import { queryCoverage, queryRowLimit } from './queryCoverage.js';
 import type { ExecutedCloudWatchLogsQuery } from './ExecutedCloudWatchLogsQuery.js';
 import { CLOUDWATCH_LOGS_SOURCE } from './CLOUDWATCH_LOGS_SOURCE.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import { AwsAccountError } from '../../../accounts/AwsAccountError.js';
+import {
+  describeAccountLogGroup,
+  isAccountLogGroup,
+  resolveAccountLogGroup,
+} from '../../../accounts/accountLogGroups.js';
 
 /**
  * Runs a Logs Insights read of a runbook step through the context's reader, with partial results when the context's
@@ -26,7 +34,8 @@ import { CLOUDWATCH_LOGS_SOURCE } from './CLOUDWATCH_LOGS_SOURCE.js';
  * The read carries the abort signal of the context. Cancellation and configuration errors of the target always throw.
  *
  * @param context - Context of the step, whose `cloudWatchLogs` service runs the read
- * @param logGroups - Log groups to read
+ * @param logGroups - Log groups to read: bare names in the account of the context, or log groups with their account,
+ *   read in that account with their name in the execution environment
  * @param query - Logs Insights query
  * @param timeRange - Time range of the read
  * @param options - Options of the read, without the signal; `partialResults` follows the read policy of the context
@@ -41,19 +50,19 @@ import { CLOUDWATCH_LOGS_SOURCE } from './CLOUDWATCH_LOGS_SOURCE.js';
  */
 export async function executeCloudWatchLogsQuery(
   context: OperationalContext,
-  logGroups: ReadonlyArray<string>,
+  logGroups: ReadonlyArray<string | AccountLogGroup>,
   query: string,
   timeRange: TimeRange,
   options: Omit<AWSCloudWatchLogsQueryOptions, 'signal'>,
 ): Promise<ExecutedCloudWatchLogsQuery> {
+  const { service, names } = readerOf(context, logGroups);
   try {
-    const service = context.services.cloudWatchLogs;
     const signal = context.signal === undefined ? {} : { signal: context.signal };
 
     if (service.queryWithStatistics !== undefined) {
       // Partial reads only where the execution keeps partial evidence (an alarm analysis); a procedure reads strictly.
       const partialResults = context.readPolicy === 'partial';
-      const result = await service.queryWithStatistics(logGroups, query, timeRange, {
+      const result = await service.queryWithStatistics(names, query, timeRange, {
         partialResults,
         ...options,
         ...signal,
@@ -71,13 +80,11 @@ export async function executeCloudWatchLogsQuery(
       };
     }
 
-    const rows = await service.query(logGroups, query, timeRange, { ...options, ...signal });
+    const rows = await service.query(names, query, timeRange, { ...options, ...signal });
     return {
       rows,
       coverage:
-        rows.length >= queryRowLimit(query)
-          ? [{ source: logGroups.join(', '), complete: false, reason: 'saturated' }]
-          : [],
+        rows.length >= queryRowLimit(query) ? [{ source: names.join(', '), complete: false, reason: 'saturated' }] : [],
     };
   } catch (error: unknown) {
     // Counted once here, whatever the caller makes of the error: a failed read has no statistics.
@@ -87,6 +94,49 @@ export async function executeCloudWatchLogsQuery(
     }
     throw error;
   }
+}
+
+/**
+ * The reader and the names of a read: the reader of the context for bare names; for log groups with their account,
+ * the reader of that account and the names in the execution environment.
+ *
+ * @throws AwsAccountError when a log group does not list the environment
+ * @throws Error without the account port, or when the read mixes bare names and accounts or reads two accounts
+ */
+function readerOf(
+  context: OperationalContext,
+  logGroups: ReadonlyArray<string | AccountLogGroup>,
+): { readonly service: AWSCloudWatchLogsQueryService; readonly names: ReadonlyArray<string> } {
+  const withAccount = logGroups.filter(isAccountLogGroup);
+  if (withAccount.length === 0)
+    return {
+      service: context.services.cloudWatchLogs,
+      names: logGroups.filter((logGroup) => typeof logGroup === 'string'),
+    };
+  if (withAccount.length !== logGroups.length) {
+    throw new Error(
+      `A read mixes log groups with and without their AWS account: ${logGroups.map(describeAccountLogGroup).join(', ')}`,
+    );
+  }
+  const port = context.services.awsAccounts;
+  if (port === undefined) throw new Error('the account port is required to read log groups of logical accounts');
+  const environment = port.environment();
+  const resolved = withAccount.map((logGroup) => {
+    const inEnvironment = resolveAccountLogGroup(logGroup, environment);
+    if (inEnvironment === undefined) {
+      throw new AwsAccountError(
+        'AWS_ACCOUNT_ENVIRONMENT_NOT_ALLOWED',
+        `Log group ${describeAccountLogGroup(logGroup)} has no name in ${environment}`,
+      );
+    }
+    return inEnvironment;
+  });
+  const accounts = new Set(resolved.map((logGroup) => logGroup.account));
+  const [account] = accounts;
+  if (account === undefined || accounts.size > 1) {
+    throw new Error(`A read reads one AWS account, not ${[...accounts].join(' and ')}`);
+  }
+  return { service: port.cloudWatchLogsFor(account), names: resolved.map((logGroup) => logGroup.name) };
 }
 
 /**

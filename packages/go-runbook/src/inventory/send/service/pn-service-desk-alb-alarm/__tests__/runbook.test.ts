@@ -6,6 +6,7 @@ import { RunbookEngine, type RunbookExecutionResult } from '../../../../../engin
 import { createTestServiceRegistry } from '../../../../../toolkits/send/index.js';
 import { buildRunbook } from '../runbook.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 const TRACE_ID = '1-6ac782cf-29dda2b21b4f9db14013b7a0';
 const HOST = 'http://internal-lb.example:8080';
@@ -37,31 +38,33 @@ async function execute(
       ['startTime', '2026-10-08T11:45:33Z'],
       ['endTime', '2026-10-08T11:55:33Z'],
     ]),
-    createTestServiceRegistry({
-      cloudWatchLogs: {
-        forTarget() {
-          assert.fail('Runbooks must use the injected service without replacing its execution target');
+    withSameReaderAccounts(
+      createTestServiceRegistry({
+        cloudWatchLogs: {
+          forTarget() {
+            assert.fail('Runbooks must use the injected service without replacing its execution target');
+          },
+          // eslint-disable-next-line @typescript-eslint/require-await
+          async queryWithStatistics(
+            groups: ReadonlyArray<string>,
+            query: string,
+            _range: unknown,
+            options: { logGroupResolutionMode?: string },
+          ) {
+            assert.deepStrictEqual(groups, ['/aws/ecs/pn-service-desk']);
+            assert.strictEqual(options.logGroupResolutionMode, 'search-configured-profiles');
+            if (denied) throw new Error('AccessDeniedException');
+            queries.push(query);
+            const rows = queries.length === 1 ? errors : flow;
+            return {
+              rows,
+              statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
+              queryExecutions: [],
+            };
+          },
         },
-        // eslint-disable-next-line @typescript-eslint/require-await
-        async queryWithStatistics(
-          groups: ReadonlyArray<string>,
-          query: string,
-          _range: unknown,
-          options: { logGroupResolutionMode?: string },
-        ) {
-          assert.deepStrictEqual(groups, ['/aws/ecs/pn-service-desk']);
-          assert.strictEqual(options.logGroupResolutionMode, 'search-configured-profiles');
-          if (denied) throw new Error('AccessDeniedException');
-          queries.push(query);
-          const rows = queries.length === 1 ? errors : flow;
-          return {
-            rows,
-            statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
-            queryExecutions: [],
-          };
-        },
-      },
-    }),
+      }),
+    ),
   );
   return { result, queries };
 }

@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "../..",
+    "declaration": false,
+    "declarationMap": false,
+    "isolatedDeclarations": false,
+    "sourceMap": false,
+    "types": ["node"]
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"],
+  "references": [
+    { "path": "../../packages/go-common" },
+    { "path": "../../packages/go-aws" },
+    { "path": "../../packages/go-runbook" },
+    { "path": "../../packages/go-watchtower-client" },
+    { "path": "../../packages/go-watchtower-runbook" }
+  ]
+}

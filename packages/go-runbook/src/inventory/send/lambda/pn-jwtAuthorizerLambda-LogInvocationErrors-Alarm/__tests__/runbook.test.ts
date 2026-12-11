@@ -9,6 +9,7 @@ import type { RunbookLogsExecution } from '../../../../../__tests__/helpers/Runb
 import { LAMBDA_FUNCTION } from '../knownServices.js';
 import { buildRunbook } from '../runbook.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 
 const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
 const IAM_DENIED =
@@ -47,7 +48,7 @@ async function execute(
     buildRunbook(),
     { startTime: '2026-10-13T05:35:04.285Z', endTime: '2026-10-13T05:45:04.285Z' },
     (query, [group = '']) => {
-      assert.strictEqual(group, LAMBDA_FUNCTION.logGroup);
+      assert.strictEqual(group, logGroupIn(LAMBDA_FUNCTION.logGroup));
       const isInvocation = query.includes(REQUEST_ID);
       return (isInvocation ? invocation : errors).map((message) =>
         logRow({

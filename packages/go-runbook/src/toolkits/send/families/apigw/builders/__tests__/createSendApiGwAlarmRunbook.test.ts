@@ -25,8 +25,13 @@ import type { ApiGwPipelineAnchor } from '../../types/ApiGwPipelineAnchor.js';
 import { createTestContext } from '../../../../../../__tests__/helpers/createTestContext.js';
 import { logRow } from '../../../../../../__tests__/helpers/logRow.js';
 import { TEST_TIME_RANGE_PARAMS } from '../../../../../../__tests__/helpers/TEST_TIME_RANGE_PARAMS.js';
+import { SameReaderAwsAccountsPort } from '../../../../../../__tests__/helpers/SameReaderAwsAccountsPort.js';
+import type { ServiceRegistry } from '../../../../../common/services/ServiceRegistry.js';
+import type { AccountLogGroup } from '../../../../../common/accounts/AccountLogGroup.js';
+import { SEND_ACCOUNTS } from '../../../../accounts/SEND_ACCOUNTS.js';
 
 const ACCESS_LOG = '/aws/apigw/main';
+const ACCESS_LOG_GROUP: AccountLogGroup = { account: SEND_ACCOUNTS.core, name: ACCESS_LOG };
 const EXECUTION_LOG = 'API-Gateway-Execution-Logs_default/prod';
 const AUTHORIZER_CHECK = { defaultAuthorizer: API_GW_AUTHORIZER_LAMBDAS['pn-ioAuthorizerLambda'] };
 
@@ -41,7 +46,7 @@ function baseConfig(overrides: Partial<ApiGwAlarmConfig> = {}): ApiGwAlarmConfig
       team: 'GO',
       tags: [],
     },
-    apiGwLogGroup: ACCESS_LOG,
+    apiGwLogGroup: ACCESS_LOG_GROUP,
     // The entry service has an execution log group, so the execution-log branch is wired by default.
     entryService: { name: 'pn-a', logGroup: '/aws/ecs/pn-a', executionLogGroup: EXECUTION_LOG, varPrefix: 'a' },
     services: [{ name: 'pn-b', logGroup: '/aws/ecs/pn-b', varPrefix: 'b' }],
@@ -116,8 +121,17 @@ async function run(
     },
   });
   const params = new Map(Object.entries(TEST_TIME_RANGE_PARAMS));
-  const result = await new RunbookEngine(new GOLogger()).execute(createSendApiGwAlarmRunbook(config), params, services);
+  const result = await new RunbookEngine(new GOLogger()).execute(
+    createSendApiGwAlarmRunbook(config),
+    params,
+    withAccounts(services),
+  );
   return { result, calls };
+}
+
+/** The services with an account port that reads the SEND accounts with the test's reader. */
+function withAccounts(services: ServiceRegistry): ServiceRegistry {
+  return { ...services, awsAccounts: new SameReaderAwsAccountsPort(services.cloudWatchLogs, 'prod') };
 }
 
 function groupsOf(calls: ReadonlyArray<LogsCall>): ReadonlyArray<string> {
@@ -190,7 +204,7 @@ describe('createSendApiGwAlarmRunbook structure', () => {
     const { runbookContext } = createSendApiGwAlarmRunbook(baseConfig());
 
     assert.ok(isApiGwRunbookContext(runbookContext));
-    assert.strictEqual(runbookContext.apiGwLogGroup, ACCESS_LOG);
+    assert.deepStrictEqual(runbookContext.apiGwLogGroup, ACCESS_LOG_GROUP);
     assert.strictEqual(runbookContext.queryProfileId, 'send');
     assert.deepStrictEqual(
       runbookContext.services.map((service) => service.name),
@@ -594,7 +608,7 @@ describe('createSendApiGwAlarmRunbook execution log per request', () => {
     const result = await new RunbookEngine(new GOLogger()).execute(
       createSendApiGwAlarmRunbook(config),
       new Map(Object.entries(TEST_TIME_RANGE_PARAMS)),
-      services,
+      withAccounts(services),
     );
     return { result, groups };
   }
