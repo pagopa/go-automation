@@ -17,3 +17,5 @@ export * as Dispatch from './dispatch/index.js';
 
 // Main SDK class for convenience
 export { SENDNotifications } from './SENDNotifications.js';
+
+export { extractIun } from './iun/iun.js';

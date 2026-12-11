@@ -1,65 +1,38 @@
-import type { GOScript } from '@go-automation/go-script';
+import path from 'node:path';
+import { extractIun, type SENDTimelineElement } from '@go-automation/go-send';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOJSONListExporter } from '@pagopa/go-common/exporters';
-import type { SendPaperRequestErrorCheckConfig } from '../types/index.js';
-import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import { extractIun, get } from '../utils/get.js';
+import { omitUndefined } from '@pagopa/go-common/utils';
+import type { FetchTimelinesResult, IunTimelineDocument, TimelineElement } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
+import { readRecord } from '../utils/get.js';
 import { processTimelines } from './verifyNotification.js';
-import type { PaperRequestReporter } from './reporter.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
-
-/** Nome della tabella DynamoDB delle timeline */
-const TIMELINES_TABLE_NAME = 'pn-Timelines';
 
 /**
- * Struttura di un elemento di timeline estratto.
+ * Riduce un evento di timeline ai campi salvati in `timelines.json`.
  */
-interface TimelineElement {
-  readonly timelineElementId: string;
-  readonly category: string;
-  readonly timestamp: string;
-  readonly details?: Record<string, unknown> | undefined;
-}
-
-/**
- * Struttura del documento timeline per una notifica IUN.
- */
-interface IunTimelineDocument {
-  readonly iun: string;
-  readonly paId?: string | undefined;
-  readonly notificationSentAt?: string | undefined;
-  readonly timeline: TimelineElement[];
+function toTimelineElement({ timelineElementId, category, timestamp, record }: SENDTimelineElement): TimelineElement {
+  return { timelineElementId, category, timestamp, ...omitUndefined({ details: readRecord(record, 'details') }) };
 }
 
 /**
  * Scarica le timeline da DynamoDB per una lista di IUN e salva il risultato in `timelines.json`.
  *
- * @param script - Istanza GOScript
- * @param reporter
+ * @param ctx - Contesto dell'esecuzione
  * @param iunsInput - Elenco di IUN o righe di file da elaborare
  * @returns Risultati dell'estrazione timeline
  */
 export async function fetchTimelines(
-  script: GOScript,
-  reporter: PaperRequestReporter,
-  iunsInput?: ReadonlyArray<string>,
-): Promise<{
-  totalIuns: number;
-  timelinesFetchedCount: number;
-  emptyTimelinesCount: number;
-  errorsCount: number;
-  filteredIuns: string[];
-}> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getCoreDynamoDBService(script, config);
-  const logger = script.logger;
+  ctx: PaperRequestRunContext,
+  iunsInput: ReadonlyArray<string>,
+): Promise<FetchTimelinesResult> {
+  const logger = ctx.script.logger;
 
   // Estrazione lista univoca di IUN
   const iunSet = new Set<string>();
-  if (iunsInput) {
-    for (const rawLine of iunsInput) {
-      const iun = extractIun(rawLine);
-      if (iun) iunSet.add(iun);
-    }
+  for (const rawLine of iunsInput) {
+    const iun = extractIun(rawLine);
+    if (iun) iunSet.add(iun);
   }
 
   const iuns = Array.from(iunSet);
@@ -91,73 +64,35 @@ export async function fetchTimelines(
     }
 
     try {
-      const items = await dynamoDbService.query(TIMELINES_TABLE_NAME, 'iun = :val', {
-        ':val': { S: iun },
-      });
+      const { paId, notificationSentAt, timeline } = await ctx.notifications.timeline(iun);
 
-      if (items.length === 0) {
+      if (timeline.length === 0) {
         emptyTimelinesCount++;
         timelinesResult.push({ iun, timeline: [] });
         continue;
       }
 
       timelinesFetchedCount++;
-      const firstItem = items[0];
-      if (!firstItem) continue;
-
-      const paId = get<string>(firstItem, 'paId');
-
-      let notificationSentAt: string | undefined;
-      const timelineElements: TimelineElement[] = [];
-
-      for (const itemObj of items) {
-        notificationSentAt ??= get<string>(itemObj, 'notificationSentAt');
-
-        const timelineElementId = get<string>(itemObj, 'timelineElementId', '');
-        const category = get<string>(itemObj, 'category', '');
-        const timestamp = get<string>(itemObj, 'timestamp', '');
-        const details = get<Record<string, unknown>>(itemObj, 'details');
-
-        if (timelineElementId) {
-          timelineElements.push({
-            timelineElementId,
-            category,
-            timestamp,
-            details,
-          });
-        }
-      }
-
-      // Ordina gli eventi di timeline per timestamp crescente
-      timelineElements.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-
       timelinesResult.push({
         iun,
-        paId,
-        notificationSentAt,
-        timeline: timelineElements,
+        ...omitUndefined({ paId: paId ?? undefined, notificationSentAt: notificationSentAt ?? undefined }),
+        timeline: timeline.map(toTimelineElement),
       });
     } catch (err: unknown) {
       errorsCount++;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.error(`Errore nel recupero della timeline per IUN ${iun}: ${errorMsg}`);
+      logger.error(`Errore nel recupero della timeline per IUN ${iun}: ${getErrorMessage(err)}`);
     }
   }
 
-  const dateTreshold = new Date();
-  dateTreshold.setDate(dateTreshold.getDate() - 120);
-  const tresholdIsoDate = dateTreshold.toISOString().substring(0, 10);
-
-  const filteredTimelines = await processTimelines(timelinesResult, tresholdIsoDate, script, reporter);
+  const filteredTimelines = await processTimelines(ctx, timelinesResult);
   const filteredIuns: string[] = filteredTimelines.map((item) => item.iun);
 
   // Scrittura del file JSON di output via GOJSONListExporter
-  const destinationFile = resolveOutputPath(script.paths, 'timelines.json', config.outputDir);
-  const exporter = new GOJSONListExporter({ outputPath: destinationFile, jsonl: false });
+  const exporter = new GOJSONListExporter({ outputPath: path.join(ctx.outputDir, 'timelines.json'), jsonl: false });
   await exporter.export(filteredTimelines as unknown as ReadonlyArray<Record<string, unknown>>);
 
   logger.info(
-    `Scaricamento timeline completato: ${timelinesFetchedCount} trovate (${filteredTimelines.length} mantenute post-filtro 120gg), ${emptyTimelinesCount} vuote, ${errorsCount} errori. File salvato in [${destinationFile}].`,
+    `Controllo timeline completato: ${timelinesFetchedCount} trovate (${filteredTimelines.length} mantenute post-filtro 120gg), ${emptyTimelinesCount} vuote, ${errorsCount} errori.`,
   );
 
   return {

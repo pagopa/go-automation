@@ -182,9 +182,21 @@ export declare class AWSDynamoDBService {
     updateItemIfExists(tableName: string, key: Record<string, unknown>, attribute: string, newValue: unknown, signal?: AbortSignal): Promise<boolean>;
     private updateIfConditionHolds;
     putItem(tableName: string, item: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
+    batchGetItems(tableName: string, keys: ReadonlyArray<Record<string, unknown>>, options?: BatchGetItemsOptions): Promise<ReadonlyArray<Record<string, unknown>>>;
     scanRaw(tableName: string, signal?: AbortSignal): Promise<ReadonlyArray<Record<string, unknown>>>;
     updateItemRaw(tableName: string, key: Record<string, unknown>, attributes: Record<string, unknown>, signal?: AbortSignal): Promise<void>;
     batchWriteItemRaw(tableName: string, items: ReadonlyArray<Record<string, unknown>>, options?: DynamoDBBatchWriteOptions): Promise<DynamoDBBatchWriteResult>;
+}
+```
+
+### `BatchGetItemsOptions` (type)
+
+```ts
+export interface BatchGetItemsOptions {
+    readonly projectionExpression?: string;
+    readonly expressionAttributeNames?: Record<string, string>;
+    readonly maxRetries?: number;
+    readonly signal?: AbortSignal;
 }
 ```
 

@@ -2,29 +2,29 @@
  * Send Paper Request Error Check - Step Runners
  */
 
-import type { GOScript } from '@go-automation/go-script';
+import { extractIun } from '@go-automation/go-send';
 
-import type {
-  CheckFeedbackResult,
-  RetrieveAttachmentsResult,
-  SendPaperRequestErrorCheckConfig,
-} from '../types/index.js';
+import type { CheckFeedbackResult, RetrieveAttachmentsResult } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 import { checkFeedbackFromRequestIds } from './checkFeedback.js';
 import { getNotificationAttachments } from './getNotificationAttachments.js';
 import { retrieveAttachmentsFromIun } from './retrieveAttachmentsFromIun.js';
 import { retrieveGlacierS3 } from './retrieveGlacierS3.js';
 import { validateS3Pdfs } from './s3PdfValidator.js';
 import { fetchTimelines } from './fetchTimelines.js';
-import type { PaperRequestReporter } from './reporter.js';
+import { verifyPcRetry } from './verifyPcRetry.js';
 
-async function runCheckFeedbackStep(
-  script: GOScript,
-  inputLines: string[],
-  reporter: PaperRequestReporter,
-): Promise<CheckFeedbackResult> {
-  script.logger.section('Step: Check Analog Feedback');
+/**
+ * Passo `check-feedback`: cerca in pn-Timelines il feedback analogico di ogni requestId.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ * @returns Esito della verifica dei feedback
+ */
+async function runCheckFeedbackStep(ctx: PaperRequestRunContext, inputLines: string[]): Promise<CheckFeedbackResult> {
+  ctx.script.logger.section('Step: Check Analog Feedback');
   if (inputLines.length === 0) {
-    script.logger.warning(
+    ctx.script.logger.warning(
       'Nessun file di input fornito (--inputFile / -f) o il file è vuoto. Fornire un file con i requestId da verificare.',
     );
     return {
@@ -37,119 +37,161 @@ async function runCheckFeedbackStep(
       failedRequestIds: [],
     };
   }
-  const result = await checkFeedbackFromRequestIds(script, inputLines);
-  reporter.recordCheckFeedback(result);
+  const result = await checkFeedbackFromRequestIds(ctx, inputLines);
+  ctx.reporter.recordCheckFeedback(result);
   const failedMsg = result.failedCount > 0 ? `, ${result.failedCount} falliti` : '';
-  script.logger.info(
-    `Risultato Check Feedback: ${result.foundCount}/${result.totalChecked} trovati, ${result.notFoundCount} non trovati${failedMsg}.`,
+  ctx.script.logger.info(
+    `Verifica feedback completata: ${result.foundCount}/${result.totalChecked} con feedback, ${result.notFoundCount} senza feedback${failedMsg}.`,
   );
   return result;
 }
 
-async function runGetAttachmentsStep(
-  script: GOScript,
-  inputLines: string[],
-  reporter: PaperRequestReporter,
-): Promise<void> {
-  script.logger.section('Step: Check Notification Attachments');
+/**
+ * Passo `get-attachments`: verifica su S3 e su pn-SsDocumenti gli allegati delle notifiche.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ */
+async function runGetAttachmentsStep(ctx: PaperRequestRunContext, inputLines: string[]): Promise<void> {
+  ctx.script.logger.section('Step: Check Notification Attachments');
   if (inputLines.length === 0) {
-    script.logger.warning('Nessun attachment da scaricare.');
+    ctx.script.logger.warning('Nessun attachment da scaricare.');
     return;
   }
-  const result = await getNotificationAttachments(script, inputLines);
-  reporter.recordGetNotificationAttachments(result);
-  script.logger.info(
-    `Risultato Get Attachments: ${result.attachmentsFound}/${result.totalProcessed} allegati trovati, ${result.deleteMarkersFound} con delete marker.`,
+  const result = await getNotificationAttachments(ctx, inputLines);
+  ctx.reporter.recordGetNotificationAttachments(result);
+  ctx.script.logger.info(
+    `Risultato Get Attachments: ${result.attachmentsFound} allegati trovati in ${result.totalProcessed} notifiche, di cui ${result.deleteMarkersFound} con delete marker.`,
   );
 }
 
+/**
+ * Passo `retrieve-attachments`: recupera le chiavi di allegati e AAR e le divide fra ripristino Glacier e validazione PDF.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ * @returns Chiavi estratte e classificate
+ */
 async function runRetrieveAttachmentsStep(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   inputLines: string[],
-  reporter: PaperRequestReporter,
 ): Promise<RetrieveAttachmentsResult> {
-  script.logger.section('Step: Retrieve Attachments key & AARs key from IUN');
+  ctx.script.logger.section('Step: Retrieve Attachments key & AARs key from IUN');
   if (inputLines.length === 0) {
-    script.logger.warning('Nessuna notifica rimasta da verificare.');
+    ctx.script.logger.warning('Nessuna notifica rimasta da verificare.');
     return {
       totalIuns: 0,
       attachmentsExtractedCount: 0,
       aarsExtractedCount: 0,
       errorsCount: 0,
-      extractedKeys: [],
+      glacierEligibleAarKeys: [],
+      validPdfAttachmentKeys: [],
+      skippedAttachmentsDeleteMarkerCount: 0,
+      skippedAarActiveTierCount: 0,
     };
   }
-  const result = await retrieveAttachmentsFromIun(script, inputLines);
-  reporter.recordRetrieveAttachments(result);
-  script.logger.info(
+  const result = await retrieveAttachmentsFromIun(ctx, inputLines);
+  ctx.reporter.recordRetrieveAttachments(result);
+  ctx.script.logger.info(
     `Risultato Retrieve Attachments: ${result.attachmentsExtractedCount} allegati e ${result.aarsExtractedCount} AAR estratti da ${result.totalIuns} IUN.`,
   );
   return result;
 }
 
-async function runRetrieveGlacierStep(
-  script: GOScript,
-  inputLines: string[],
-  reporter: PaperRequestReporter,
-): Promise<void> {
-  script.logger.section('Step: Retrieve Glacier S3');
-  const result = await retrieveGlacierS3(script, inputLines);
-  reporter.recordGlacierRestore(result);
+/**
+ * Passo `retrieve-glacier`: avvia il ripristino da Glacier degli AAR di notifiche più vecchie di un anno.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ */
+async function runRetrieveGlacierStep(ctx: PaperRequestRunContext, inputLines: string[]): Promise<void> {
+  ctx.script.logger.section('Step: Retrieve Glacier S3');
+  const result = await retrieveGlacierS3(ctx, inputLines);
+  ctx.reporter.recordGlacierRestore(result);
   if (result.skippedByUser) {
-    script.logger.info("Restore da Glacier saltato su scelta dell'utente. Proseguimento al passaggio successivo.");
+    ctx.script.logger.info("Restore da Glacier saltato su scelta dell'utente. Proseguimento al passaggio successivo.");
   } else {
-    script.logger.info(
+    ctx.script.logger.info(
       `Risultato Restore Glacier: ${result.restoredCount} avviati, ${result.alreadyInProgressCount} in corso, ${result.alreadyAvailableCount} già disponibili, ${result.errorsCount} errori su ${result.totalItems} totali.`,
     );
   }
 }
 
-async function runValidatePdfStep(
-  script: GOScript,
-  inputLines: string[],
-  reporter: PaperRequestReporter,
-): Promise<void> {
-  script.logger.section('Step: Validate S3 PDFs (Magic Bytes)');
-  const result = await validateS3Pdfs(script, inputLines);
-  reporter.recordPdfValidation(result);
-  script.logger.info(
+/**
+ * Passo `validate-pdf`: controlla i magic bytes dei PDF su S3.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ */
+async function runValidatePdfStep(ctx: PaperRequestRunContext, inputLines: string[]): Promise<void> {
+  ctx.script.logger.section('Step: Validate S3 PDFs (Magic Bytes)');
+  const result = await validateS3Pdfs(ctx, inputLines);
+  ctx.reporter.recordPdfValidation(result);
+  ctx.script.logger.info(
     `Risultato Validazione PDF: ${result.validPdfCount}/${result.totalChecked} validi, ${result.invalidPdfCount} non validi, ${result.errorCount} errori.`,
   );
 }
 
-async function runFetchTimelinesStep(
-  script: GOScript,
-  inputLines: string[],
-  reporter: PaperRequestReporter,
-): Promise<string[]> {
-  script.logger.section('Step: Check notification status (REFINEMENT, VIEWED, CANCELLED)');
+/**
+ * Passo `fetch-timelines`: scarica le timeline e scarta le notifiche annullate, visualizzate o perfezionate.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ * @returns IUN delle notifiche mantenute
+ */
+async function runFetchTimelinesStep(ctx: PaperRequestRunContext, inputLines: string[]): Promise<string[]> {
+  ctx.script.logger.section('Step: Check notification status (REFINEMENT, VIEWED, CANCELLED)');
   if (inputLines.length === 0) {
-    script.logger.warning(
+    ctx.script.logger.warning(
       'Nessun file di input fornito (--inputFile / -f) o il file è vuoto. Fornire un file con gli IUN per scaricare le timeline.',
     );
     return [];
   }
-  const result = await fetchTimelines(script, reporter, inputLines);
-  reporter.recordFetchTimelines(result);
-  script.logger.info(
+  const result = await fetchTimelines(ctx, inputLines);
+  ctx.reporter.recordFetchTimelines(result);
+  ctx.script.logger.info(
     `Risultato Fetch Timelines: ${result.timelinesFetchedCount}/${result.totalIuns} timeline scaricate, ${result.emptyTimelinesCount} vuote, ${result.errorsCount} errori.`,
   );
-  return result.filteredIuns;
+  return [...result.filteredIuns];
 }
 
-export async function executeStepByMode(
-  script: GOScript,
-  config: SendPaperRequestErrorCheckConfig,
-  inputLines: string[],
-  reporter: PaperRequestReporter,
-): Promise<void> {
+/**
+ * Passo `verify-pcretry`: individua su pn-EcRichiesteMetadati i PCRETRY da risottomettere.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe di input del passo
+ */
+async function runVerifyPcRetryStep(ctx: PaperRequestRunContext, inputLines: string[]): Promise<void> {
+  ctx.script.logger.section('Step: Verify PCRETRY on pn-EcRichiesteMetadati (Confinfo)');
+  if (inputLines.length === 0) {
+    ctx.script.logger.warning('Nessun requestId disponibile per la verifica PCRETRY. Step saltato.');
+    return;
+  }
+  const result = await verifyPcRetry(ctx, inputLines);
+  ctx.reporter.recordVerifyPcRetry(result);
+  ctx.script.logger.info(
+    `Risultato Verifica PCRETRY: ${result.toResubmitCount} da risottomettere, ${result.discardedCount} scartati (senza errori), ${result.errorsCount} errori su ${result.totalChecked} verificati.`,
+  );
+}
+
+/**
+ * Esegue i passi previsti dalla modalità: un solo passo, oppure in `all` tutta la pipeline,
+ * in cui ogni passo lavora solo sugli elementi rimasti dal precedente.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param inputLines - Righe del file di input
+ */
+export async function executeStepByMode(ctx: PaperRequestRunContext, inputLines: string[]): Promise<void> {
+  const { script, config } = ctx;
   const isAll = config.mode === 'all';
   let currentLines = inputLines;
+  let pendingRequestIdsForPcRetry = inputLines;
 
   if (config.mode === 'check-feedback' || isAll) {
-    const feedbackResult = await runCheckFeedbackStep(script, currentLines, reporter);
+    const feedbackResult = await runCheckFeedbackStep(ctx, currentLines);
     if (isAll) {
       currentLines = [...feedbackResult.notFoundRequestIds];
+      pendingRequestIdsForPcRetry = [...feedbackResult.notFoundRequestIds];
       if (currentLines.length === 0) {
         script.logger.info(
           'Tutti i requestId presentano un feedback in pn-Timelines (salvati in found.json). Nessun requestId non trovato da verificare per i passaggi successivi.',
@@ -163,16 +205,20 @@ export async function executeStepByMode(
   }
 
   if (config.mode === 'fetch-timelines' || isAll) {
-    currentLines = await runFetchTimelinesStep(script, currentLines, reporter);
+    currentLines = await runFetchTimelinesStep(ctx, currentLines);
+    if (isAll) {
+      const survivedIunSet = new Set(currentLines);
+      pendingRequestIdsForPcRetry = pendingRequestIdsForPcRetry.filter((rid) => survivedIunSet.has(extractIun(rid)));
+    }
   }
 
   let retrieveResult: RetrieveAttachmentsResult | undefined;
   if (config.mode === 'retrieve-attachments' || isAll) {
-    retrieveResult = await runRetrieveAttachmentsStep(script, currentLines, reporter);
+    retrieveResult = await runRetrieveAttachmentsStep(ctx, currentLines);
   }
 
   if (config.mode === 'get-attachments' || isAll) {
-    await runGetAttachmentsStep(script, currentLines, reporter);
+    await runGetAttachmentsStep(ctx, currentLines);
   }
 
   if (config.mode === 'retrieve-glacier' || isAll) {
@@ -183,10 +229,10 @@ export async function executeStepByMode(
           'Nessun file AAR con notifica più vecchia di 1 anno per il ripristino da Glacier. Step saltato.',
         );
       } else {
-        await runRetrieveGlacierStep(script, glacierLines, reporter);
+        await runRetrieveGlacierStep(ctx, glacierLines);
       }
     } else {
-      await runRetrieveGlacierStep(script, currentLines, reporter);
+      await runRetrieveGlacierStep(ctx, currentLines);
     }
   }
 
@@ -198,10 +244,15 @@ export async function executeStepByMode(
           'Nessun allegato idoneo per la validazione PDF (notifiche con delete marker/annullate o nessun allegato). Step saltato.',
         );
       } else {
-        await runValidatePdfStep(script, pdfLines, reporter);
+        await runValidatePdfStep(ctx, pdfLines);
       }
     } else {
-      await runValidatePdfStep(script, currentLines, reporter);
+      await runValidatePdfStep(ctx, currentLines);
     }
+  }
+
+  if (config.mode === 'verify-pcretry' || isAll) {
+    const pcRetryLines = isAll ? pendingRequestIdsForPcRetry : currentLines;
+    await runVerifyPcRetryStep(ctx, pcRetryLines);
   }
 }
