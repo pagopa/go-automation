@@ -1,10 +1,9 @@
 import path from 'node:path';
-import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOFileListExporter } from '@pagopa/go-common/exporters';
 import { omitUndefined } from '@pagopa/go-common/utils';
 import type { ExclusionCheckResult, IunTimelineDocument, TimelineEvent } from '../types/index.js';
-import type { PaperRequestReporter } from './reporter.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 
 /**
  * Calcola se una data (in formato ISO string o Date) è più vecchia di 1 anno (365 giorni) rispetto a oggi.
@@ -114,18 +113,15 @@ export function isNotificationExcluded(
  * Elabora un array di oggetti timeline in memoria, estrae le notifiche scartate su file
  * e restituisce l'elenco delle notifiche NON scartate (mantenute per i controlli).
  *
+ * @param ctx - Contesto dell'esecuzione
  * @param data - Array di documenti timeline
- * @param script - Istanza GOScript
- * @param reporter - Raccoglitore delle metriche dell'esecuzione
- * @param outputDir - Cartella di output dell'esecuzione
  * @returns Array con i soli documenti che non sono stati scartati dal filtro
  */
 export async function processTimelines(
+  ctx: PaperRequestRunContext,
   data: ReadonlyArray<IunTimelineDocument>,
-  script: GOScript,
-  reporter: PaperRequestReporter,
-  outputDir: string,
 ): Promise<IunTimelineDocument[]> {
+  const { script, reporter, outputDir } = ctx;
   const cancelledOutput: string[] = [];
   const viewedOutput: string[] = [];
   const refinementOutput: string[] = [];

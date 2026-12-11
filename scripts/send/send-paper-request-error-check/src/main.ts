@@ -8,9 +8,11 @@ import type { GOScript } from '@go-automation/go-script';
 import { GOPathType } from '@pagopa/go-common/files';
 
 import type { SendPaperRequestErrorCheckConfig } from './types/index.js';
+import { NotificationDataCache } from './libs/notificationDataCache.js';
 import { readInputLines } from './libs/readInputLines.js';
 import { executeStepByMode } from './libs/stepRunners.js';
 import { PaperRequestReporter } from './libs/reporter.js';
+import { PaperRequestAwsServices } from './utils/awsClients.js';
 
 /**
  * Main script execution function
@@ -34,7 +36,18 @@ export async function main(script: GOScript): Promise<void> {
   const inputLines = await readInputLines(script.paths.resolvePath(config.inputFile, GOPathType.INPUT));
   reporter.setInitialTotal(inputLines.length);
 
-  await executeStepByMode(script, config, inputLines, reporter, outputPathInfo.path);
+  const aws = new PaperRequestAwsServices(script, config);
+  await executeStepByMode(
+    {
+      script,
+      config,
+      outputDir: outputPathInfo.path,
+      reporter,
+      aws,
+      notifications: new NotificationDataCache(aws),
+    },
+    inputLines,
+  );
 
   // Report finale con metriche
   const metrics = await reporter.generateReport(outputPathInfo.path, script);

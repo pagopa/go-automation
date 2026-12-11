@@ -1,33 +1,26 @@
 import path from 'node:path';
-import type { GOScript } from '@go-automation/go-script';
+import { extractIun } from '@go-automation/go-send';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOFileListExporter, GOJSONListExporter } from '@pagopa/go-common/exporters';
-import type { SendPaperRequestErrorCheckConfig, CheckFeedbackResult } from '../types/index.js';
-import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import { extractIun, readString } from '../utils/get.js';
-
-/** Nome della tabella DynamoDB delle timeline */
-const TIMELINES_TABLE_NAME = 'pn-Timelines';
+import type { CheckFeedbackResult, FeedbackMatch } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 
 /**
  * Verifica per ciascun requestId l'esistenza di un evento di feedback in DynamoDB (pn-Timelines).
  * Raggruppa per IUN per minimizzare le query a DynamoDB e indicizza gli eventi con Map (O(1)).
  *
- * @param script - Istanza di GOScript per accedere ai client e logger
+ * @param ctx - Contesto dell'esecuzione
  * @param requestIds - Lista dei requestId da verificare
- * @param outputDir - Cartella di output dell'esecuzione
  * @returns Oggetto CheckFeedbackResult con l'esito delle verifiche
  */
 export async function checkFeedbackFromRequestIds(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   requestIds: ReadonlyArray<string>,
-  outputDir: string,
 ): Promise<CheckFeedbackResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getCoreDynamoDBService(script, config);
-  const logger = script.logger;
+  const { outputDir } = ctx;
+  const logger = ctx.script.logger;
 
-  const foundRequestIds: { requestId: string; event: Record<string, unknown> }[] = [];
+  const foundRequestIds: FeedbackMatch[] = [];
   const notFoundRequestIds: string[] = [];
   const failedRequestIds: string[] = [];
 
@@ -73,17 +66,14 @@ export async function checkFeedbackFromRequestIds(
       logger.text(`[${iunIndex}/${totalIuns}] Query timeline per IUN: ${iun} (${groupedRequestIds.length} requestId)`);
 
       try {
-        const items = await dynamoDbService.query(TIMELINES_TABLE_NAME, 'iun = :val', {
-          ':val': { S: iun },
-        });
+        const { timeline } = await ctx.notifications.timeline(iun);
 
-        if (items.length > 0) {
+        if (timeline.length > 0) {
           // 3️⃣ Indicizza gli eventi della timeline per timelineElementId (lookup O(1))
-          const eventsById = new Map<string, Record<string, unknown>>();
-          for (const item of items) {
-            const elementId = readString(item, 'timelineElementId');
-            if (elementId) {
-              eventsById.set(elementId, item);
+          const eventsById = new Map<string, Readonly<Record<string, unknown>>>();
+          for (const element of timeline) {
+            if (element.record) {
+              eventsById.set(element.timelineElementId, element.record);
             }
           }
 

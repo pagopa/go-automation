@@ -4,19 +4,11 @@ import { getErrorMessage, hasErrorName } from '@pagopa/go-common/errors';
 import { GOCSVListExporter } from '@pagopa/go-common/exporters';
 import { navigateFieldPath } from '@pagopa/go-common/json';
 import { omitUndefined } from '@pagopa/go-common/utils';
-import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClients.js';
-import type {
-  FilterGlacierResult,
-  GlacierItem,
-  RetrieveGlacierResult,
-  SendPaperRequestErrorCheckConfig,
-} from '../types/index.js';
+import type { FilterGlacierResult, GlacierItem, RetrieveGlacierResult } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
 import { readString } from '../utils/get.js';
 import { isAarFileKey } from '../utils/notificationDocuments.js';
-import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
-
-const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
 
 /**
  * Legge ed estrae l'elenco degli elementi (IUN, fileKey, sentAt) da file o da array.
@@ -65,11 +57,10 @@ async function promptUserConfirmation(script: GOScript, count: number): Promise<
  * Filtra gli elementi Glacier ammettendo SOLO file denominati AAR e con notifica più vecchia di 1 anno.
  */
 async function filterGlacierEligibleItems(
-  script: GOScript,
-  config: SendPaperRequestErrorCheckConfig,
+  ctx: PaperRequestRunContext,
   items: GlacierItem[],
 ): Promise<FilterGlacierResult> {
-  const logger = script.logger;
+  const logger = ctx.script.logger;
   const eligibleItems: GlacierItem[] = [];
   const failedItems: GlacierItem[] = [];
   let errorCount = 0;
@@ -85,20 +76,12 @@ async function filterGlacierEligibleItems(
     let sentAt = item.sentAt;
     if (!sentAt && item.iun && item.iun !== 'N/A') {
       try {
-        const dynamoDbService = getCoreDynamoDBService(script, config);
-        const notifItems = await dynamoDbService.query(NOTIFICATIONS_TABLE_NAME, 'iun = :val', {
-          ':val': { S: item.iun },
-        });
-        if (notifItems.length > 0 && notifItems[0]) {
-          sentAt = readString(notifItems[0], 'sentAt');
-        }
+        sentAt = readString(await ctx.notifications.notification(item.iun), 'sentAt');
       } catch (err: unknown) {
         // 🔥 PROPAGAZIONE / CONTEGGIO ERRORE DYNAMODB:
         errorCount++;
         failedItems.push(item);
-        logger.error(
-          `❌ IUN ${item.iun}: Errore DynamoDB durante query ${NOTIFICATIONS_TABLE_NAME}: ${getErrorMessage(err)}`,
-        );
+        logger.error(`❌ IUN ${item.iun}: Errore DynamoDB durante query pn-Notifications: ${getErrorMessage(err)}`);
         continue;
       }
     }
@@ -144,19 +127,16 @@ async function saveFailedGlacierItems(script: GOScript, outputDir: string, faile
 /**
  * Avvia il ripristino da Glacier degli AAR di notifiche più vecchie di un anno, dopo la conferma dell'utente.
  *
- * @param script - Istanza GOScript per logging, prompt e client AWS
+ * @param ctx - Contesto dell'esecuzione
  * @param rawItems - Righe `IUN,fileKey[,sentAt]`
- * @param outputDir - Cartella di output dell'esecuzione
  * @returns Esito dei ripristini
  */
 export async function retrieveGlacierS3(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   rawItems: ReadonlyArray<string>,
-  outputDir: string,
 ): Promise<RetrieveGlacierResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
+  const { script, config, outputDir } = ctx;
   const logger = script.logger;
-  const s3Service = getConfinfoS3Service(script, config);
 
   const parsedItems = parseGlacierItems(rawItems, script);
 
@@ -177,7 +157,7 @@ export async function retrieveGlacierS3(
     eligibleItems,
     failedItems: filterFailedItems,
     errorCount: filterErrors,
-  } = await filterGlacierEligibleItems(script, config, parsedItems);
+  } = await filterGlacierEligibleItems(ctx, parsedItems);
 
   let errorsCount = filterErrors;
   const failedItems: GlacierItem[] = [...filterFailedItems];
@@ -218,7 +198,8 @@ export async function retrieveGlacierS3(
     }
   }
 
-  const bucketName = await resolveSafestorageBucket(script, config, config.bucket);
+  const s3Service = ctx.aws.confinfoS3();
+  const bucketName = await ctx.aws.safestorageBucket();
   const expirationDays = config.glacierExpirationDays ?? 7;
   const tier = config.glacierTier ?? 'Standard';
 

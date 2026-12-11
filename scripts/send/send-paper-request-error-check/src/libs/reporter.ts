@@ -1,7 +1,8 @@
 import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
+import { extractIun } from '@go-automation/go-send';
 import { GOCSVListExporter, GOJSONFileExporter } from '@pagopa/go-common/exporters';
-import { extractIun, readRecord, readString } from '../utils/get.js';
+import { readRecord, readString } from '../utils/get.js';
 import type {
   CheckFeedbackResult,
   FetchTimelinesResult,

@@ -1,20 +1,14 @@
 import path from 'node:path';
-import type { GOScript } from '@go-automation/go-script';
+import { extractIun } from '@go-automation/go-send';
 import type { AWSS3Service } from '@pagopa/go-aws/s3';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOCSVListExporter, GOFileListExporter } from '@pagopa/go-common/exporters';
-import { getConfinfoS3Service, getConfinfoDynamoDBService, getCoreDynamoDBService } from '../utils/awsClients.js';
-import type {
-  GetNotificationAttachmentsResult,
-  S3ObjectState,
-  SendPaperRequestErrorCheckConfig,
-} from '../types/index.js';
-import { extractIun, readString } from '../utils/get.js';
+import type { GetNotificationAttachmentsResult, S3ObjectState } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
+import { readString } from '../utils/get.js';
 import { extractAttachmentKeys } from '../utils/notificationDocuments.js';
-import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 
-/** Tabelle DynamoDB coinvolte */
-const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
+/** Tabella DynamoDB dei documenti SafeStorage */
 const SS_DOCUMENTI_TABLE_NAME = 'pn-SsDocumenti';
 
 /**
@@ -50,25 +44,22 @@ async function checkS3ObjectState(
 /**
  * Esegue la verifica e il ripristino opzionale degli allegati di notifica via IUN.
  *
- * @param script - Istanza di GOScript per logging e client AWS
+ * @param ctx - Contesto dell'esecuzione
  * @param iuns - Elenco degli IUN da elaborare
- * @param outputDir - Cartella di output dell'esecuzione
  * @returns Risultati dell'elaborazione
  */
 export async function getNotificationAttachments(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   iuns: ReadonlyArray<string>,
-  outputDir: string,
 ): Promise<GetNotificationAttachmentsResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getCoreDynamoDBService(script, config);
-  const s3Service = getConfinfoS3Service(script, config);
-  const logger = script.logger;
+  const { outputDir } = ctx;
+  const s3Service = ctx.aws.confinfoS3();
+  const confinfoDynamoDBService = ctx.aws.confinfoDynamoDB();
+  const logger = ctx.script.logger;
 
   const timestamp = new Date().toISOString().replace(/:/g, '-').replace('.', '-');
 
-  // Risoluzione bucket di destinazione tramite servizio S3 di common
-  const bucket = await resolveSafestorageBucket(script, config, config.bucket);
+  const bucket = await ctx.aws.safestorageBucket();
   logger.info(`Bucket SafeStorage di riferimento: ${bucket}`);
 
   const csvStream = await new GOCSVListExporter<Record<string, unknown>>({
@@ -99,12 +90,9 @@ export async function getNotificationAttachments(
     logger.info(`[${i + 1}/${iuns.length}] Elaborazione IUN: ${iun}`);
 
     try {
-      // 1. Query notifica via DynamoDB Service
-      const items = await dynamoDbService.query(NOTIFICATIONS_TABLE_NAME, 'iun = :val', {
-        ':val': { S: iun },
-      });
-
-      if (items.length === 0) {
+      // 1. Notifica da pn-Notifications
+      const notif = await ctx.notifications.notification(iun);
+      if (!notif) {
         notificationsNotFound++;
         await notFoundNotificationsStream.append(iun);
         logger.warning(`Notifica non trovata per IUN ${iun}`);
@@ -112,8 +100,6 @@ export async function getNotificationAttachments(
       }
 
       notificationsFound++;
-      const notif = items[0];
-      if (!notif) continue;
 
       // 1. Allegati della notifica (documents + pagoPaForm), senza chiavi ripetute
       const uniqueAttachmentKeys = [...new Set(extractAttachmentKeys(notif))];
@@ -123,7 +109,6 @@ export async function getNotificationAttachments(
         logger.warning(`Nessun allegato trovato (documents o pagoPaForm) per IUN ${iun}`);
         continue;
       }
-      const confinfoDynamoDBService = getConfinfoDynamoDBService(script, config);
       // 2. Loop di verifica per ciascun allegato (S3 + pn-SsDocumenti)
       for (const documentKey of uniqueAttachmentKeys) {
         // Controllo S3

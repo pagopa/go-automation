@@ -1,29 +1,30 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { extractIun } from '../get.js';
+import { extractIun } from '../iun.js';
 
 describe('extractIun', () => {
-  const iun = 'ABCD-EFGH-1234';
+  const iun = 'ABCD-EFGH-IJKL-202401-X-1';
 
-  it('estrae lo IUN dai requestId con prefisso IUN_', () => {
+  it('extracts the IUN after an IUN_ prefix', () => {
     assert.equal(extractIun(`PREPARE_ANALOG_DOMICILE.IUN_${iun}.ATTEMPT_1`), iun);
     assert.equal(extractIun(`IUN_${iun}.PCRETRY_0`), iun);
+    assert.equal(extractIun(`IUN_${iun}.RECINDEX_0.xml`), iun);
     assert.equal(extractIun(`IUN_${iun}`), iun);
   });
 
-  it('ignora il prefisso di errore prima del requestId', () => {
+  it('ignores an error prefix before the requestId', () => {
     assert.equal(extractIun(`SAFE_STORAGE_ERROR - PREPARE_ANALOG_DOMICILE.IUN_${iun}.ATTEMPT_1`), iun);
   });
 
-  it('accetta lo IUN puro, anche seguito da altri campi', () => {
+  it('accepts a bare IUN, also followed by other fields', () => {
     assert.equal(extractIun(iun), iun);
     assert.equal(extractIun(`  ${iun}  `), iun);
-    assert.equal(extractIun(`${iun}|extra`), iun);
+    assert.equal(extractIun(`${iun}|2024-01-15`), iun);
     assert.equal(extractIun(`${iun},PN_AAR-uuid.pdf`), iun);
   });
 
-  it('restituisce una stringa vuota per righe vuote o di commento', () => {
+  it('returns an empty string for empty input and comment lines', () => {
     assert.equal(extractIun(undefined), '');
     assert.equal(extractIun(''), '');
     assert.equal(extractIun('   '), '');

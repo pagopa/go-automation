@@ -1,9 +1,8 @@
 import path from 'node:path';
-import type { GOScript } from '@go-automation/go-script';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOCSVListExporter, GOFileListExporter, GOJSONFileExporter } from '@pagopa/go-common/exporters';
-import type { SendPaperRequestErrorCheckConfig, VerifyPcRetryResult } from '../types/index.js';
-import { getConfinfoDynamoDBService } from '../utils/awsClients.js';
+import type { VerifyPcRetryResult } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 import { readString } from '../utils/get.js';
 
 const EC_RICHIESTE_METADATI_TABLE = 'pn-EcRichiesteMetadati';
@@ -33,19 +32,17 @@ export function normalizeBaseRequestId(rawRequestId: string): string {
  * - Se trovato e in stato oggetto di pulizia (`error` / `internalError`): incrementa idx e continua.
  * - Se trovato e in altro stato (senza errori): già gestito/in corso/completato -> scarta (`discarded`).
  *
- * @param script - Istanza GOScript
+ * @param ctx - Contesto dell'esecuzione
  * @param requestIds - Elenco dei requestId da verificare
- * @param outputDir - Cartella di output dell'esecuzione
  * @returns Esito della verifica PCRETRY
  */
 export async function verifyPcRetry(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   requestIds: ReadonlyArray<string>,
-  outputDir: string,
 ): Promise<VerifyPcRetryResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getConfinfoDynamoDBService(script, config);
-  const logger = script.logger;
+  const { outputDir } = ctx;
+  const dynamoDbService = ctx.aws.confinfoDynamoDB();
+  const logger = ctx.script.logger;
 
   const uniqueBaseIds = new Set<string>();
   for (const raw of requestIds) {

@@ -1,48 +1,38 @@
 import path from 'node:path';
-import type { GOScript } from '@go-automation/go-script';
+import { extractIun, type SENDTimelineElement } from '@go-automation/go-send';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOJSONListExporter } from '@pagopa/go-common/exporters';
 import { omitUndefined } from '@pagopa/go-common/utils';
-import type {
-  FetchTimelinesResult,
-  IunTimelineDocument,
-  SendPaperRequestErrorCheckConfig,
-  TimelineElement,
-} from '../types/index.js';
-import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import { extractIun, readRecord, readString } from '../utils/get.js';
+import type { FetchTimelinesResult, IunTimelineDocument, TimelineElement } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
+import { readRecord } from '../utils/get.js';
 import { processTimelines } from './verifyNotification.js';
-import type { PaperRequestReporter } from './reporter.js';
 
-/** Nome della tabella DynamoDB delle timeline */
-const TIMELINES_TABLE_NAME = 'pn-Timelines';
+/**
+ * Riduce un evento di timeline ai campi salvati in `timelines.json`.
+ */
+function toTimelineElement({ timelineElementId, category, timestamp, record }: SENDTimelineElement): TimelineElement {
+  return { timelineElementId, category, timestamp, ...omitUndefined({ details: readRecord(record, 'details') }) };
+}
 
 /**
  * Scarica le timeline da DynamoDB per una lista di IUN e salva il risultato in `timelines.json`.
  *
- * @param script - Istanza GOScript
- * @param reporter - Raccoglitore delle metriche dell'esecuzione
- * @param outputDir - Cartella di output dell'esecuzione
+ * @param ctx - Contesto dell'esecuzione
  * @param iunsInput - Elenco di IUN o righe di file da elaborare
  * @returns Risultati dell'estrazione timeline
  */
 export async function fetchTimelines(
-  script: GOScript,
-  reporter: PaperRequestReporter,
-  outputDir: string,
-  iunsInput?: ReadonlyArray<string>,
+  ctx: PaperRequestRunContext,
+  iunsInput: ReadonlyArray<string>,
 ): Promise<FetchTimelinesResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getCoreDynamoDBService(script, config);
-  const logger = script.logger;
+  const logger = ctx.script.logger;
 
   // Estrazione lista univoca di IUN
   const iunSet = new Set<string>();
-  if (iunsInput) {
-    for (const rawLine of iunsInput) {
-      const iun = extractIun(rawLine);
-      if (iun) iunSet.add(iun);
-    }
+  for (const rawLine of iunsInput) {
+    const iun = extractIun(rawLine);
+    if (iun) iunSet.add(iun);
   }
 
   const iuns = Array.from(iunSet);
@@ -74,45 +64,19 @@ export async function fetchTimelines(
     }
 
     try {
-      const items = await dynamoDbService.query(TIMELINES_TABLE_NAME, 'iun = :val', {
-        ':val': { S: iun },
-      });
+      const { paId, notificationSentAt, timeline } = await ctx.notifications.timeline(iun);
 
-      if (items.length === 0) {
+      if (timeline.length === 0) {
         emptyTimelinesCount++;
         timelinesResult.push({ iun, timeline: [] });
         continue;
       }
 
       timelinesFetchedCount++;
-      const firstItem = items[0];
-      if (!firstItem) continue;
-
-      const paId = readString(firstItem, 'paId');
-
-      let notificationSentAt: string | undefined;
-      const timelineElements: TimelineElement[] = [];
-
-      for (const itemObj of items) {
-        notificationSentAt ??= readString(itemObj, 'notificationSentAt');
-
-        const timelineElementId = readString(itemObj, 'timelineElementId') ?? '';
-        const category = readString(itemObj, 'category') ?? '';
-        const timestamp = readString(itemObj, 'timestamp') ?? '';
-        const details = readRecord(itemObj, 'details');
-
-        if (timelineElementId) {
-          timelineElements.push({ timelineElementId, category, timestamp, ...omitUndefined({ details }) });
-        }
-      }
-
-      // Ordina gli eventi di timeline per timestamp crescente
-      timelineElements.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-
       timelinesResult.push({
         iun,
-        ...omitUndefined({ paId, notificationSentAt }),
-        timeline: timelineElements,
+        ...omitUndefined({ paId: paId ?? undefined, notificationSentAt: notificationSentAt ?? undefined }),
+        timeline: timeline.map(toTimelineElement),
       });
     } catch (err: unknown) {
       errorsCount++;
@@ -120,11 +84,11 @@ export async function fetchTimelines(
     }
   }
 
-  const filteredTimelines = await processTimelines(timelinesResult, script, reporter, outputDir);
+  const filteredTimelines = await processTimelines(ctx, timelinesResult);
   const filteredIuns: string[] = filteredTimelines.map((item) => item.iun);
 
   // Scrittura del file JSON di output via GOJSONListExporter
-  const exporter = new GOJSONListExporter({ outputPath: path.join(outputDir, 'timelines.json'), jsonl: false });
+  const exporter = new GOJSONListExporter({ outputPath: path.join(ctx.outputDir, 'timelines.json'), jsonl: false });
   await exporter.export(filteredTimelines as unknown as ReadonlyArray<Record<string, unknown>>);
 
   logger.info(

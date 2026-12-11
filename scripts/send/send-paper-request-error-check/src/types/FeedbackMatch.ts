@@ -3,5 +3,5 @@
  */
 export interface FeedbackMatch {
   readonly requestId: string;
-  readonly event: Record<string, unknown>;
+  readonly event: Readonly<Record<string, unknown>>;
 }

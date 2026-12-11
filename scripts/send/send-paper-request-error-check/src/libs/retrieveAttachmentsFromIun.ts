@@ -1,42 +1,24 @@
 import path from 'node:path';
-import type { GOScript } from '@go-automation/go-script';
-import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
+import { extractIun } from '@go-automation/go-send';
 import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOCSVListExporter, GOJSONListExporter, type GOListExporterStreamWriter } from '@pagopa/go-common/exporters';
 import { omitUndefined } from '@pagopa/go-common/utils';
-import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import type {
-  NotificationAarData,
-  NotificationAttachmentsData,
-  RetrieveAttachmentsResult,
-  SendPaperRequestErrorCheckConfig,
-  TimelineEvent,
-} from '../types/index.js';
-import { extractIun, readString } from '../utils/get.js';
+import type { NotificationAarData, NotificationAttachmentsData, RetrieveAttachmentsResult } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
+import { readString } from '../utils/get.js';
 import { extractAttachmentKeys } from '../utils/notificationDocuments.js';
+import type { NotificationDataCache } from './notificationDataCache.js';
 import { isNotificationOlderThanOneYear, isNotificationExcluded } from './verifyNotification.js';
-
-/** Tabelle DynamoDB coinvolte */
-const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
-const TIMELINES_TABLE_NAME = 'pn-Timelines';
 
 /**
  * Recupera le chiavi S3 degli allegati e la data di invio (sentAt) per una notifica da pn-Notifications.
  */
 async function retrieveNotificationAttachments(
-  dynamoDbService: AWSDynamoDBService,
+  notifications: NotificationDataCache,
   iun: string,
   attachmentsStream: GOListExporterStreamWriter<Record<string, unknown>>,
 ): Promise<NotificationAttachmentsData> {
-  const items = await dynamoDbService.query(NOTIFICATIONS_TABLE_NAME, 'iun = :val', {
-    ':val': { S: iun },
-  });
-
-  if (items.length === 0) {
-    return { attachmentKeys: [] };
-  }
-
-  const notif = items[0];
+  const notif = await notifications.notification(iun);
   if (!notif) {
     return { attachmentKeys: [] };
   }
@@ -53,59 +35,43 @@ async function retrieveNotificationAttachments(
  * Recupera i documenti AAR (AAR_GENERATION) e la lista eventi timeline per un IUN da pn-Timelines.
  */
 async function retrieveAARs(
-  dynamoDbService: AWSDynamoDBService,
+  notifications: NotificationDataCache,
   iun: string,
   aarStream: GOListExporterStreamWriter<Record<string, unknown>>,
 ): Promise<NotificationAarData> {
-  const items = await dynamoDbService.query(TIMELINES_TABLE_NAME, 'iun = :val', {
-    ':val': { S: iun },
-  });
+  const { notificationSentAt, timeline } = await notifications.timeline(iun);
 
   const aarKeys: string[] = [];
-  const timelineEvents: TimelineEvent[] = [];
-  let notificationSentAt: string | undefined;
-
-  for (const item of items) {
-    notificationSentAt ??= readString(item, 'notificationSentAt');
-
-    const category = readString(item, 'category');
-    const timestamp = readString(item, 'timestamp');
-    const timelineElementId = readString(item, 'timelineElementId');
-
-    if (category) {
-      timelineEvents.push({ category, ...omitUndefined({ timestamp, timelineElementId }) });
-    }
-
-    if (category === 'AAR_GENERATION') {
-      const generatedAarUrl = readString(item, 'details.generatedAarUrl');
-
-      if (generatedAarUrl) {
-        const legalFactKey = generatedAarUrl.replace('safestorage://', '');
-        await aarStream.append({ IUN: iun, fileKey: legalFactKey });
-        aarKeys.push(legalFactKey);
-      }
+  for (const element of timeline) {
+    if (element.category !== 'AAR_GENERATION') continue;
+    const generatedAarUrl = readString(element.record, 'details.generatedAarUrl');
+    if (generatedAarUrl) {
+      const legalFactKey = generatedAarUrl.replace('safestorage://', '');
+      await aarStream.append({ IUN: iun, fileKey: legalFactKey });
+      aarKeys.push(legalFactKey);
     }
   }
 
-  return { aarKeys, timelineEvents, ...omitUndefined({ notificationSentAt }) };
+  return {
+    aarKeys,
+    timelineEvents: timeline,
+    ...omitUndefined({ notificationSentAt: notificationSentAt ?? undefined }),
+  };
 }
 
 /**
  * Modulo per il recupero massivo e classificazione di allegati ed AAR via IUN.
  *
- * @param script - Istanza di GOScript per accedere ai client ed al logger
+ * @param ctx - Contesto dell'esecuzione
  * @param iuns - Elenco degli IUN da elaborare
- * @param outputDir - Cartella di output dell'esecuzione
  * @returns Risultati dell'estrazione (allegati ed AAR con separazione Glacier e Validazione PDF)
  */
 export async function retrieveAttachmentsFromIun(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   iuns: ReadonlyArray<string>,
-  outputDir: string,
 ): Promise<RetrieveAttachmentsResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getCoreDynamoDBService(script, config);
-  const logger = script.logger;
+  const { outputDir, notifications } = ctx;
+  const logger = ctx.script.logger;
 
   const csvStream = async (fileName: string): Promise<GOListExporterStreamWriter<Record<string, unknown>>> =>
     new GOCSVListExporter<Record<string, unknown>>({ outputPath: path.join(outputDir, fileName) }).exportStream();
@@ -137,8 +103,8 @@ export async function retrieveAttachmentsFromIun(
     logger.info(`[${i + 1}/${iuns.length}] Recupero per IUN: ${iun}`);
 
     try {
-      const attData = await retrieveNotificationAttachments(dynamoDbService, iun, attachmentsStream);
-      const aarData = await retrieveAARs(dynamoDbService, iun, aarStream);
+      const attData = await retrieveNotificationAttachments(notifications, iun, attachmentsStream);
+      const aarData = await retrieveAARs(notifications, iun, aarStream);
 
       const effectiveSentAt = attData.sentAt ?? aarData.notificationSentAt;
       const isOlder1Y = isNotificationOlderThanOneYear(effectiveSentAt);

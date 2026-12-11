@@ -2,7 +2,7 @@
  * IUN Parser - Parses IUNs from various input formats
  */
 
-import type { SENDParsedIun } from '@go-automation/go-send';
+import { extractIun, type SENDParsedIun } from '@go-automation/go-send';
 
 /**
  * Parses a raw line into a SENDParsedIun object
@@ -22,33 +22,8 @@ import type { SENDParsedIun } from '@go-automation/go-send';
  * ```
  */
 function parseIunLine(line: string): SENDParsedIun {
-  const trimmed = line.trim();
-
-  // Handle IUN embedded in filename format: IUN_xxx.RECINDEX_yyy
-  let iunValue = trimmed;
-  if (trimmed.includes('IUN_')) {
-    const afterIun = trimmed.split('IUN_')[1];
-    if (afterIun) {
-      iunValue = afterIun.split('.RECINDEX')[0] ?? afterIun;
-    }
-  }
-
-  // Check for date filter (format: IUN|DATE)
-  if (iunValue.includes('|')) {
-    const parts = iunValue.split('|');
-    const iun = parts[0]?.trim() ?? '';
-    const dateFilter = parts[1]?.trim() ?? null;
-
-    return {
-      iun,
-      dateFilter,
-    };
-  }
-
-  return {
-    iun: iunValue.trim(),
-    dateFilter: null,
-  };
+  const [iunField = '', dateField] = line.trim().split('|');
+  return { iun: extractIun(iunField), dateFilter: dateField?.trim() ?? null };
 }
 
 /**
@@ -72,18 +47,13 @@ export function parseIunLines(lines: ReadonlyArray<string>): ReadonlyArray<SENDP
   const result: SENDParsedIun[] = [];
 
   for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed === '') {
+    const parsed = parseIunLine(line);
+    const key = `${parsed.iun}|${parsed.dateFilter ?? ''}`;
+    if (parsed.iun === '' || seen.has(key)) {
       continue;
     }
-
-    // Use the original trimmed line as the key for deduplication
-    if (seen.has(trimmed)) {
-      continue;
-    }
-    seen.add(trimmed);
-
-    result.push(parseIunLine(trimmed));
+    seen.add(key);
+    result.push(parsed);
   }
 
   return result;
