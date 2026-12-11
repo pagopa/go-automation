@@ -1,5 +1,40 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.11
+
+### Major Changes
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`1a91762`](https://github.com/pagopa/go-automation/commit/1a9176218f5dfdf04dae66c1734187662489d1e9) - Ogni log group dei runbook SEND dichiara il suo account AWS logico (`send/core` o `send/confinfo`) e il suo nome per
+  ambiente, con il nuovo tipo `AccountLogGroup`. L'occorrenza dà solo l'ambiente: un runbook legge ogni log group
+  nell'account che dichiara, anche quando l'allarme è scattato nell'altro account dello stesso ambiente.
+
+  - Nuovo modo di selezione `environment` in `AwsAccountSelection`, con i log group che la giustificano; un'occorrenza di
+    un altro prodotto si rifiuta prima di leggere (`AWS_OCCURRENCE_ACCOUNT_MISMATCH`).
+  - `AwsAccountsPort` ha il metodo nuovo `isOccurrenceOf(product)`: chi implementa la porta deve aggiungerlo.
+  - Gli step e i lettori dichiarano i log group che leggono con `logTargets()`; quelli con un `AccountLogGroup` chiedono
+    il servizio `awsAccounts`.
+  - Il motore aggiunge il parametro `awsAccountEnvironment`; output, variabili e riepilogo riportano il nome del log
+    group dell'ambiente dell'esecuzione.
+  - I log di esecuzione del runbook `pn-delivery-B2B-ApiGwAlarm` sono quelli della sua API.
+  - `Lambda-DailyExport-DynamoDbTable-LogInvocationErrors-Alarm` legge `send/core` e `send/confinfo` dell'ambiente
+    dell'esecuzione, non più tutti i profili configurati.
+
+### Minor Changes
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`09b5547`](https://github.com/pagopa/go-automation/commit/09b554757490a64d64848b635a8ea5558498fab5) - Nuovo runbook interop-api-1.0-apigw-5xx per gli allarmi 5xx dell'API Gateway M2M 1.0 INTEROP: riconosce i casi documentati, il socket hang up di interop-be-api-gateway e il 504 restituito dal backend.
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`7dc729b`](https://github.com/pagopa/go-automation/commit/7dc729b4e06920c255451430725ebaa4fd7ee74b) - Nuovo runbook `pn-oidcLambda-LogInvocationErrors-Alarm`: legge i log della Lambda pn-oidcLambda nell'account core e riconosce le richieste con un origin non consentito (`Origin: <origin> is not allowed`).
+
+### Patch Changes
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`737120a`](https://github.com/pagopa/go-automation/commit/737120af92f6290533600028e3d20d5c46f4ee28) - Aggiorna i client AWS SDK alla 3.1189.0 in go-aws e go-runbook.
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`1a91762`](https://github.com/pagopa/go-automation/commit/1a9176218f5dfdf04dae66c1734187662489d1e9) - Aggiorna il README e il commento di testa dei manifest SEND e INTEROP: un runbook nuovo si crea copiandone uno della stessa famiglia con `pnpm gor2 scaffold`, che lo registra anche nel manifest, e il codice di un errore noto si calcola con `pnpm known-error:code`. Nessun cambiamento al codice.
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`7dc729b`](https://github.com/pagopa/go-automation/commit/7dc729b4e06920c255451430725ebaa4fd7ee74b) - Nel runbook interop-selfcare-1.0-apigw-5xx riconosce il contratto non disponibile per l'agreement in Produzione e il 504 restituito dal backend ad API Gateway senza errore di integrazione; allinea alcune risoluzioni al runbook originale.
+- Updated dependencies [[`737120a`](https://github.com/pagopa/go-automation/commit/737120af92f6290533600028e3d20d5c46f4ee28)]:
+  - @pagopa/go-aws@1.0.0-next.9
+
 ## 1.0.0-next.10
 
 ### Patch Changes
