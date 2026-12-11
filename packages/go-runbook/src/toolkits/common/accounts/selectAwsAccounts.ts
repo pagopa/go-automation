@@ -1,4 +1,5 @@
 import type { AwsAccountsPort } from '../services/ports/AwsAccountsPort.js';
+import { describeAccountLogGroup, resolveAccountLogGroup } from './accountLogGroups.js';
 import type { AwsAccountSelection } from './AwsAccountSelection.js';
 import type { AwsLogicalAccount } from './AwsLogicalAccount.js';
 import { AwsAccountError } from './AwsAccountError.js';
@@ -31,8 +32,11 @@ export function selectAwsAccounts(
     );
   }
 
+  const accounts =
+    selection.scope === 'environment' ? accountsInEnvironment(selection, environment) : selection.accounts;
+
   const owners = new Map<string, string>();
-  for (const account of selection.accounts) {
+  for (const account of accounts) {
     const accountId = tryResolve(port, account)?.accountId;
     if (accountId === undefined) continue;
     const owner = owners.get(accountId);
@@ -43,6 +47,17 @@ export function selectAwsAccounts(
       );
     }
     owners.set(accountId, account);
+  }
+
+  if (selection.scope === 'environment') {
+    const products = [...new Set(selection.accounts.map((account) => account.slice(0, account.indexOf('/'))))];
+    if (!products.some((product) => port.isOccurrenceOf(product))) {
+      throw new AwsAccountError(
+        'AWS_OCCURRENCE_ACCOUNT_MISMATCH',
+        `The occurrence account is not an account of ${products.join(', ')}, which ${selection.subject} reads, in ${environment}`,
+      );
+    }
+    return accounts.map((account) => port.resolve(account));
   }
 
   if (port.hasOccurrence()) {
@@ -58,6 +73,27 @@ export function selectAwsAccounts(
     if (selection.scope === 'occurrence-account') return [port.resolve(account)];
   }
   return selection.accounts.map((account) => port.resolve(account));
+}
+
+/**
+ * Logical accounts of an `environment` selection in one environment: those of its log groups there, once each.
+ *
+ * @throws AwsAccountError (`AWS_ACCOUNT_ENVIRONMENT_NOT_ALLOWED`) when a log group does not list the environment
+ */
+function accountsInEnvironment(selection: AwsAccountSelection, environment: string): ReadonlyArray<AwsLogicalAccount> {
+  if (selection.logGroups === undefined) return selection.accounts;
+  const accounts = new Set<AwsLogicalAccount>();
+  for (const logGroup of selection.logGroups) {
+    const resolved = resolveAccountLogGroup(logGroup, environment);
+    if (resolved === undefined) {
+      throw new AwsAccountError(
+        'AWS_ACCOUNT_ENVIRONMENT_NOT_ALLOWED',
+        `${selection.subject} has no log group ${describeAccountLogGroup(logGroup)} in ${environment}`,
+      );
+    }
+    accounts.add(resolved.account);
+  }
+  return [...accounts];
 }
 
 function tryResolve(port: AwsAccountsPort, account: AwsLogicalAccount): ResolvedAwsAccount | undefined {

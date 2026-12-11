@@ -1,5 +1,7 @@
 import type { RunbookContext, Step, StepKind, StepResult } from '../../../../../engine/index.js';
 import { ApiGwReporter } from '../reporting/ApiGwReporter.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Configuration for {@link PrepareApiGwSectionStep}.
@@ -10,7 +12,7 @@ export interface PrepareApiGwSectionConfig {
   /** Human-readable label */
   readonly label: string;
   /** API Gateway log group displayed in the section header */
-  readonly apiGwLogGroup: string;
+  readonly apiGwLogGroup: string | AccountLogGroup;
 }
 
 /**
@@ -21,7 +23,7 @@ export class PrepareApiGwSectionStep implements Step<undefined> {
   readonly label: string;
   readonly kind: StepKind = 'control';
 
-  private readonly apiGwLogGroup: string;
+  private readonly apiGwLogGroup: string | AccountLogGroup;
 
   constructor(config: PrepareApiGwSectionConfig) {
     this.id = config.id;
@@ -31,7 +33,7 @@ export class PrepareApiGwSectionStep implements Step<undefined> {
 
   // eslint-disable-next-line @typescript-eslint/require-await
   async execute(context: RunbookContext): Promise<StepResult<undefined>> {
-    new ApiGwReporter(context.services.reporter).sectionPrepare(this.apiGwLogGroup);
+    new ApiGwReporter(context.services.reporter).sectionPrepare(logGroupNameIn(this.apiGwLogGroup, context.params));
     return { success: true };
   }
 }

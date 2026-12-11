@@ -1,3 +1,4 @@
+import type { AccountLogGroup } from './AccountLogGroup.js';
 import type { AwsLogicalAccount } from './AwsLogicalAccount.js';
 
 /**
@@ -13,7 +14,8 @@ export interface AwsAccountSelection {
    * - `every-account`: every logical account, in the execution environment;
    * - `occurrence-account`: only the logical account of the occurrence (all of them without an occurrence).
    */
-  readonly scope: 'every-account' | 'occurrence-account';
+  readonly scope: 'every-account' | 'occurrence-account' | 'environment';
   /** Environments in which the step may read; absent means every environment. */
   readonly environments?: ReadonlyArray<string>;
+  readonly logGroups?: ReadonlyArray<AccountLogGroup>;
 }

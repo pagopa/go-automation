@@ -13,6 +13,15 @@ export interface AccountLogDiagnostics {
 }
 ```
 
+### `AccountLogGroup` (type)
+
+```ts
+export interface AccountLogGroup {
+    readonly account: AwsLogicalAccount | Readonly<Record<string, AwsLogicalAccount>>;
+    readonly name: string | Readonly<Record<string, string>>;
+}
+```
+
 ### `AccountLogQuery` (type)
 
 ```ts
@@ -46,6 +55,18 @@ export interface AccountScopedContext {
 
 ```ts
 export declare function accountScopedContexts(context: OperationalContext, selection: AwsAccountSelection): ReadonlyArray<AccountScopedContext>;
+```
+
+### `accountSelectionOf` (value)
+
+```ts
+export declare function accountSelectionOf(subject: string, logGroups: ReadonlyArray<string | AccountLogGroup>): AwsAccountSelection | undefined;
+```
+
+### `accountSelectionsOf` (value)
+
+```ts
+export declare function accountSelectionsOf(subject: string, logGroups: ReadonlyArray<string | AccountLogGroup>): ReadonlyArray<AwsAccountSelection>;
 ```
 
 ### `ALARM_TIME_RANGE` (value)
@@ -356,7 +377,7 @@ export interface ApiGwRunbookContext {
     readonly kind: 'apigw';
     readonly product: RunbookProduct;
     readonly services: ReadonlyArray<ApiGwService>;
-    readonly apiGwLogGroup: string;
+    readonly apiGwLogGroup: string | AccountLogGroup;
     readonly queryProfileId: string;
     readonly traceIdVar?: string;
     readonly traceIdLabel?: string;
@@ -368,8 +389,8 @@ export interface ApiGwRunbookContext {
 ```ts
 export interface ApiGwService {
     readonly name: string;
-    readonly logGroup: string;
-    readonly executionLogGroup?: string;
+    readonly logGroup: string | AccountLogGroup;
+    readonly executionLogGroup?: string | AccountLogGroup;
     readonly varPrefix: string;
     readonly queryOverride?: string;
     readonly exclusions?: ReadonlyArray<TreeExclusion>;
@@ -547,7 +568,7 @@ export declare class ParseApiGwErrorsStep implements Step<ApiGwErrorInfo> {
 export interface PrepareApiGwSectionConfig {
     readonly id: string;
     readonly label: string;
-    readonly apiGwLogGroup: string;
+    readonly apiGwLogGroup: string | AccountLogGroup;
 }
 ```
 
@@ -571,7 +592,7 @@ export interface QueryApiGwExecutionLogsConfig {
     readonly id: string;
     readonly label: string;
     readonly fromStep: string;
-    readonly executionLogGroup?: string;
+    readonly executionLogGroup?: string | AccountLogGroup;
     readonly minStatusCode?: number;
     readonly timeRangeFromParams: TimeRangeFromParams;
     readonly spec: ExecutionLogSpec;
@@ -599,7 +620,10 @@ export declare class QueryApiGwExecutionLogsStep extends OperationalStep<CloudWa
     constructor(config: QueryApiGwExecutionLogsConfig);
     getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
+    private readLogGroups;
     private buildUnavailableResult;
     private buildExecutionLogQuery;
 }
@@ -655,6 +679,12 @@ export declare function assertAnalysisAnnotations(runbook: Runbook, product: Run
 export declare function assertCloudExecutableRunbook(runbook: Runbook): void;
 ```
 
+### `AWS_ACCOUNT_ENVIRONMENT_PARAM` (value)
+
+```ts
+const AWS_ACCOUNT_ENVIRONMENT_PARAM = "awsAccountEnvironment";
+```
+
 ### `AwsAccountError` (value)
 
 ```ts
@@ -688,8 +718,9 @@ export interface AwsAccountsDirectoryPortOptions {
 export interface AwsAccountSelection {
     readonly subject: string;
     readonly accounts: ReadonlyArray<AwsLogicalAccount>;
-    readonly scope: 'every-account' | 'occurrence-account';
+    readonly scope: 'every-account' | 'occurrence-account' | 'environment';
     readonly environments?: ReadonlyArray<string>;
+    readonly logGroups?: ReadonlyArray<AccountLogGroup>;
 }
 ```
 
@@ -710,6 +741,7 @@ export interface AwsAccountsPort {
     hasOccurrence(): boolean;
     resolve(account: AwsLogicalAccount): ResolvedAwsAccount;
     accountOfOccurrence(accounts: ReadonlyArray<AwsLogicalAccount>): AwsLogicalAccount | undefined;
+    isOccurrenceOf(product: string): boolean;
     prepare(accounts: ReadonlyArray<AwsLogicalAccount>): Promise<void>;
     cloudWatchLogsFor(account: AwsLogicalAccount): AWSCloudWatchLogsQueryService;
     resolvedAccounts(): ReadonlyArray<ResolvedAwsAccount>;
@@ -798,9 +830,11 @@ export declare abstract class CloudWatchLogsLevelReader<TConfig extends CloudWat
     readonly kind: StepKind;
     constructor(config: TConfig);
     requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     batches(identifiers: ReadonlyArray<EvidenceIdentifier>, maxIdentifiers?: number): ReadonlyArray<ReadonlyArray<EvidenceIdentifier>>;
     read(context: OperationalContext, identifiers: ReadonlyArray<EvidenceIdentifier>, rules?: TreeLevelRowRules): Promise<TreeLevelReadResult>;
-    protected abstract logGroups(): ReadonlyArray<string>;
+    protected abstract logGroups(): ReadonlyArray<string | AccountLogGroup>;
     protected abstract query(identifiers: ReadonlyArray<EvidenceIdentifier>): string;
     protected abstract rowsOf(rows: CloudWatchLogsRows, identifiers: ReadonlyArray<EvidenceIdentifier>): CloudWatchLogsRows;
     protected abstract report(context: OperationalContext, rowCount: number, identifiers: ReadonlyArray<EvidenceIdentifier>): void;
@@ -823,7 +857,7 @@ export interface CloudWatchLogsLevelReaderConfig {
 export interface CloudWatchLogsQueryConfig {
     readonly id: string;
     readonly label: string;
-    readonly logGroups: ReadonlyArray<string>;
+    readonly logGroups: ReadonlyArray<string | AccountLogGroup>;
     readonly query: string;
     readonly emptyResultFallbackQuery?: string;
     readonly timeRangeFromParams: TimeRangeFromParams;
@@ -850,6 +884,8 @@ export declare class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchL
     constructor(config: CloudWatchLogsQueryConfig);
     getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
 }
 ```
@@ -858,7 +894,7 @@ export declare class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchL
 
 ```ts
 export interface CloudWatchLogsRead {
-    readonly logGroups: ReadonlyArray<string>;
+    readonly logGroups: ReadonlyArray<string | AccountLogGroup>;
     readonly query: string;
     readonly timeRange: TimeRange;
     readonly options: Omit<AWSCloudWatchLogsQueryOptions, 'signal'>;
@@ -903,6 +939,12 @@ export interface CloudWatchLogsStepDiagnostics {
 export declare function createTestServiceRegistry(overrides?: TestServiceOverrides): ServiceRegistry;
 ```
 
+### `describeAccountLogGroup` (value)
+
+```ts
+export declare function describeAccountLogGroup(logGroup: string | AccountLogGroup): string;
+```
+
 ### `DownstreamCatalogs` (type)
 
 ```ts
@@ -924,7 +966,7 @@ export declare function escapeSqlString(value: string): string;
 ### `executeCloudWatchLogsQuery` (value)
 
 ```ts
-export declare function executeCloudWatchLogsQuery(context: OperationalContext, logGroups: ReadonlyArray<string>, query: string, timeRange: TimeRange, options: Omit<AWSCloudWatchLogsQueryOptions, 'signal'>): Promise<ExecutedCloudWatchLogsQuery>;
+export declare function executeCloudWatchLogsQuery(context: OperationalContext, logGroups: ReadonlyArray<string | AccountLogGroup>, query: string, timeRange: TimeRange, options: Omit<AWSCloudWatchLogsQueryOptions, 'signal'>): Promise<ExecutedCloudWatchLogsQuery>;
 ```
 
 ### `ExecutedCloudWatchLogsQuery` (type)
@@ -965,10 +1007,28 @@ export interface InMemoryAwsAccountsPortOptions extends AwsAccountsDirectoryPort
 }
 ```
 
+### `isAccountLogGroup` (value)
+
+```ts
+export declare function isAccountLogGroup(logGroup: string | AccountLogGroup): logGroup is AccountLogGroup;
+```
+
 ### `isAwsAccountError` (value)
 
 ```ts
 export declare function isAwsAccountError(error: unknown): error is AwsAccountError;
+```
+
+### `isBlankLogGroup` (value)
+
+```ts
+export declare function isBlankLogGroup(logGroup: string | AccountLogGroup): boolean;
+```
+
+### `isLogGroupValue` (value)
+
+```ts
+export declare function isLogGroupValue(value: unknown): value is string | AccountLogGroup;
 ```
 
 ### `isRunbookKind` (value)
@@ -1153,7 +1213,7 @@ export interface LambdaAlarmConfig {
 ```ts
 export interface LambdaDownstream {
     readonly name: string;
-    readonly logGroup?: string;
+    readonly logGroup?: string | AccountLogGroup;
     readonly varPrefix: string;
 }
 ```
@@ -1199,7 +1259,7 @@ export type LambdaEventSource = 'api-gateway-authorizer' | 'cloudwatch-logs' | '
 ```ts
 export interface LambdaFunction {
     readonly name: string;
-    readonly logGroup: string;
+    readonly logGroup: string | AccountLogGroup;
     readonly varPrefix: string;
     readonly eventSource?: LambdaEventSource;
     readonly configuredTimeoutMs?: number;
@@ -1350,7 +1410,7 @@ export interface PrepareLambdaSectionConfig {
     readonly id: string;
     readonly label: string;
     readonly lambdaName: string;
-    readonly logGroup: string;
+    readonly logGroup: string | AccountLogGroup;
     readonly eventSource?: string;
     readonly configuredTimeoutMs?: number;
 }
@@ -1407,6 +1467,7 @@ export declare class QueryLambdaAcrossAccountsStep extends OperationalStep<Cloud
     getTraceInfo(context: OperationalContext): Readonly<Record<string, unknown>>;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
     accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
     private queryRows;
     private requestIdsBySource;
@@ -1422,7 +1483,7 @@ export declare class QueryLambdaAcrossAccountsStep extends OperationalStep<Cloud
 export interface QueryLambdaInvocationConfig {
     readonly id: string;
     readonly label: string;
-    readonly lambdaLogGroup: string;
+    readonly lambdaLogGroup: string | AccountLogGroup;
     readonly queryTemplate: string;
     readonly timeRangeFromParams: TimeRangeFromParams;
     readonly fromStep?: string;
@@ -1439,8 +1500,10 @@ export declare class QueryLambdaInvocationStep extends OperationalStep<CloudWatc
     readonly kind: StepKind;
     private readonly fromStep;
     constructor(config: QueryLambdaInvocationConfig);
-    getTraceInfo(): Readonly<Record<string, unknown>>;
+    getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
 }
 ```
@@ -1457,6 +1520,12 @@ export declare function resolveLambdaAlarmBuildContext(config: LambdaAlarmConfig
 export declare function scanLambdaLogs(rows: CloudWatchLogsRows, downstreamSignatures: ReadonlyArray<RegExp>): LambdaErrorScan | undefined;
 ```
 
+### `logGroupNameIn` (value)
+
+```ts
+export declare function logGroupNameIn(logGroup: string | AccountLogGroup, params: ReadonlyMap<string, string>): string;
+```
+
 ### `LogLine` (type)
 
 ```ts
@@ -1464,6 +1533,12 @@ export interface LogLine {
     readonly timestamp: string;
     readonly message: string;
 }
+```
+
+### `logReadServices` (value)
+
+```ts
+export declare function logReadServices(logGroups: ReadonlyArray<string | AccountLogGroup>): ReadonlyArray<OperationalServiceName>;
 ```
 
 ### `logRowIdentity` (value)
@@ -1478,6 +1553,21 @@ export declare function logRowIdentity(row: unknown): string;
 export interface LogSampleOptions {
     readonly maxRecentLogs?: number;
 }
+```
+
+### `LogTarget` (type)
+
+```ts
+export interface LogTarget {
+    readonly logGroup: string | AccountLogGroup;
+    readonly selection?: AwsAccountSelection;
+}
+```
+
+### `logTargetsOf` (value)
+
+```ts
+export declare function logTargetsOf(subject: string, logGroups: ReadonlyArray<string | AccountLogGroup>): ReadonlyArray<LogTarget>;
 ```
 
 ### `mergeCloudWatchLogsDiagnostics` (value)
@@ -1539,6 +1629,7 @@ export type OperationalServiceName = Exclude<keyof ServiceRegistry, keyof Workfl
 export declare abstract class OperationalStep<TOutput = unknown> {
     abstract requiredServices(): ReadonlyArray<OperationalServiceName>;
     accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     abstract execute(context: OperationalContext): Promise<StepResult<TOutput>>;
 }
 ```
@@ -1547,6 +1638,12 @@ export declare abstract class OperationalStep<TOutput = unknown> {
 
 ```ts
 export declare function parseAwsLogicalAccount(value: string): AwsLogicalAccount;
+```
+
+### `possibleAccounts` (value)
+
+```ts
+export declare function possibleAccounts(logGroup: AccountLogGroup): ReadonlyArray<AwsLogicalAccount>;
 ```
 
 ### `QueryAccountLogDiagnosticsStep` (value)
@@ -1558,6 +1655,7 @@ export declare abstract class QueryAccountLogDiagnosticsStep extends Operational
     readonly kind: StepKind;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
     accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
     protected checkOccurrence(_context: OperationalContext): void;
     protected abstract diagnostics(): AccountLogDiagnostics;
@@ -1584,10 +1682,25 @@ export declare function readCloudWatchResultRows(value: unknown): CloudWatchLogs
 export declare function recordedServiceCalls(service: unknown): ReadonlyArray<TestServiceCall>;
 ```
 
+### `resolveAccountLogGroup` (value)
+
+```ts
+export declare function resolveAccountLogGroup(logGroup: AccountLogGroup, environment: string): ResolvedAccountLogGroup | undefined;
+```
+
 ### `resolveAwsAccountSelection` (value)
 
 ```ts
 export declare function resolveAwsAccountSelection(context: OperationalContext, selection: AwsAccountSelection): ReadonlyArray<ResolvedAwsAccount>;
+```
+
+### `ResolvedAccountLogGroup` (type)
+
+```ts
+export interface ResolvedAccountLogGroup {
+    readonly account: AwsLogicalAccount;
+    readonly name: string;
+}
 ```
 
 ### `ResolvedAwsAccount` (type)
@@ -1839,6 +1952,12 @@ export interface RunbookRegistration {
 const SEARCH_CONFIGURED_PROFILES_QUERY_OPTIONS: Readonly<Omit<AWSCloudWatchLogsQueryOptions, 'signal'>>;
 ```
 
+### `selectAwsAccounts` (value)
+
+```ts
+export declare function selectAwsAccounts(port: AwsAccountsPort, selection: AwsAccountSelection): ReadonlyArray<ResolvedAwsAccount>;
+```
+
 ## namespace `service` (value)
 
 ### `service.ApplicationLogsScan` (type)
@@ -1882,7 +2001,7 @@ export interface PrepareServiceSectionConfig {
     readonly id: string;
     readonly label: string;
     readonly serviceName: string;
-    readonly logGroup: string;
+    readonly logGroup: string | AccountLogGroup;
 }
 ```
 
@@ -1929,7 +2048,7 @@ export interface ServiceAlarmConfig {
 ```ts
 export interface ServiceDescriptor {
     readonly name: string;
-    readonly logGroup: string;
+    readonly logGroup: string | AccountLogGroup;
     readonly varPrefix: string;
     readonly queryOverride?: string;
     readonly traceQueryOverride?: string;
@@ -2020,6 +2139,12 @@ export interface ServiceRegistry extends WorkflowServices {
 
 ```ts
 export type ServiceRegistryResolverFn = (target: AWSExecutionTarget, activeOperations?: AWSActiveOperationRegistry) => Promise<ResolvedServiceRegistry>;
+```
+
+### `supportedEnvironments` (value)
+
+```ts
+export declare function supportedEnvironments(logGroup: AccountLogGroup): ReadonlyArray<string> | undefined;
 ```
 
 ### `TestServiceCall` (type)
@@ -2116,6 +2241,7 @@ export declare abstract class AwsAccountsDirectoryPort implements AwsAccountsPor
     hasOccurrence(): boolean;
     resolve(account: AwsLogicalAccount): ResolvedAwsAccount;
     accountOfOccurrence(accounts: ReadonlyArray<AwsLogicalAccount>): AwsLogicalAccount | undefined;
+    isOccurrenceOf(product: string): boolean;
     prepare(accounts: ReadonlyArray<AwsLogicalAccount>): Promise<void>;
     cloudWatchLogsFor(account: AwsLogicalAccount): AWSCloudWatchLogsQueryService;
     resolvedAccounts(): ReadonlyArray<ResolvedAwsAccount>;

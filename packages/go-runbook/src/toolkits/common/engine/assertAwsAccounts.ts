@@ -20,13 +20,14 @@ interface AccountSelectingStep {
  * @param runbook - Runbook about to run
  * @param services - Services of the execution
  * @throws RunbookMissingServicesError when selections exist but the account port is missing
+ * @returns The environment of the execution, or `undefined` for a runbook without selections
  * @throws AwsAccountError when the execution cannot serve a selection
  */
-export async function assertAwsAccounts(runbook: Runbook, services: ServiceRegistry): Promise<void> {
+export async function assertAwsAccounts(runbook: Runbook, services: ServiceRegistry): Promise<string | undefined> {
   const selections = collectRunbookSteps(runbook).flatMap(
     (step) => (step as AccountSelectingStep).accountSelections?.() ?? [],
   );
-  if (selections.length === 0) return;
+  if (selections.length === 0) return undefined;
 
   const port = services.awsAccounts;
   if (port === undefined) throw new RunbookMissingServicesError(runbook.metadata.id, ['awsAccounts']);
@@ -36,4 +37,5 @@ export async function assertAwsAccounts(runbook: Runbook, services: ServiceRegis
     for (const resolved of selectAwsAccounts(port, selection)) effective.add(resolved.account);
   }
   await port.prepare([...effective]);
+  return port.environment();
 }

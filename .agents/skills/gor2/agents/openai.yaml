@@ -1,0 +1,6 @@
+interface:
+  display_name: 'Runbook gor2'
+  short_description: 'Crea o aggiorna un runbook da Confluence o da go-runbooks'
+  default_prompt: 'Usa $gor2 per creare o aggiornare questo runbook: URL_O_PERCORSO'
+policy:
+  allow_implicit_invocation: true

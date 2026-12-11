@@ -38,6 +38,10 @@ export class UnavailableAwsAccountsPort implements AwsAccountsPort {
     return undefined;
   }
 
+  isOccurrenceOf(): boolean {
+    return true;
+  }
+
   /** @throws AwsAccountError (`AWS_ACCOUNT_DIRECTORY_INVALID`) */
   async prepare(): Promise<void> {
     await Promise.resolve();

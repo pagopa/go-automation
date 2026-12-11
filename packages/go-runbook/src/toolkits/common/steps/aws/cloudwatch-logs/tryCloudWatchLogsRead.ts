@@ -5,6 +5,7 @@ import type { CloudWatchLogsRead } from './CloudWatchLogsRead.js';
 import type { CloudWatchLogsReadAttempt } from './CloudWatchLogsReadAttempt.js';
 import { endsCloudWatchLogsRead } from './endsCloudWatchLogsRead.js';
 import { executeCloudWatchLogsQuery } from './executeCloudWatchLogsQuery.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Runs a Logs Insights read that may fail without failing the step: the rows of the read, or, when it fails, no rows
@@ -42,7 +43,7 @@ export async function tryCloudWatchLogsRead(
       failure,
       coverage: [
         {
-          source: read.source ?? read.logGroups.join(', '),
+          source: read.source ?? read.logGroups.map((logGroup) => logGroupNameIn(logGroup, context.params)).join(', '),
           complete: false,
           reason: 'unavailable',
           detail: failure.message,

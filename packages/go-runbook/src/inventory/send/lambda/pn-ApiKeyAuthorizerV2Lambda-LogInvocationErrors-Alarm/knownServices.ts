@@ -2,12 +2,12 @@
  * Known services for the pn-ApiKeyAuthorizerV2Lambda-LogInvocationErrors-Alarm runbook.
  */
 
-import type { lambda } from '../../../../toolkits/send/index.js';
+import { type lambda, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /** Entry Lambda whose log group is the primary source. */
 export const LAMBDA_FUNCTION: lambda.LambdaFunction = {
   name: 'pn-ApiKeyAuthorizerV2Lambda',
-  logGroup: '/aws/lambda/pn-ApiKeyAuthorizerV2Lambda',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/pn-ApiKeyAuthorizerV2Lambda' },
   varPrefix: 'apiKeyAuthorizerV2',
 };
 

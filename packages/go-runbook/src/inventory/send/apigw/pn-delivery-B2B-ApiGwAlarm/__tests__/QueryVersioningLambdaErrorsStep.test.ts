@@ -16,6 +16,8 @@ import {
 } from '../versioningLambdaProbe.js';
 import type { OperationalContext } from '../../../../../toolkits/common/services/OperationalContext.js';
 import { EMPTY_RUNBOOK_READS } from '../../../../../engine/reads/EMPTY_RUNBOOK_READS.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 
 type CloudWatchQueryFn = (
   logGroups: ReadonlyArray<string>,
@@ -40,7 +42,7 @@ function buildContext(
       ['startTime', '2026-09-01T09:55:00.000Z'],
       ['endTime', '2026-09-01T10:05:00.000Z'],
     ]),
-    services: createTestServiceRegistry({ cloudWatchLogs: { query } }),
+    services: withSameReaderAccounts(createTestServiceRegistry({ cloudWatchLogs: { query } })),
     recoveredErrors: [],
     reads: EMPTY_RUNBOOK_READS,
     ...(sharedReads !== undefined ? { sharedReads } : {}),
@@ -124,7 +126,7 @@ describe('QueryVersioningLambdaErrorsStep', () => {
 
     assert.strictEqual(result.success, true);
     assert.strictEqual(result.next, undefined);
-    assert.deepStrictEqual(calls[0]?.logGroups, [VERSIONING_LAMBDA_LOG_GROUP]);
+    assert.deepStrictEqual(calls[0]?.logGroups, [logGroupIn(VERSIONING_LAMBDA_LOG_GROUP)]);
     assert.match(calls[0]?.query ?? '', /Status:\\s\*error/);
     assert.strictEqual(result.vars?.[VERSIONING_LAMBDA_PROBE_STATE_VAR], 'queried');
     assert.strictEqual(result.vars?.[VERSIONING_LAMBDA_ERROR_COUNT_VAR], '0');

@@ -43,6 +43,14 @@ export interface AwsAccountsPort {
   accountOfOccurrence(accounts: ReadonlyArray<AwsLogicalAccount>): AwsLogicalAccount | undefined;
 
   /**
+   * Whether the occurrence account is, in the account directory, an account of the product.
+   *
+   * @param product - Product, the part of a logical account before `/`
+   * @returns `true` when it is, or without an occurrence
+   */
+  isOccurrenceOf(product: string): boolean;
+
+  /**
    * Prepares the readers of the logical accounts, without querying logs.
    *
    * @param accounts - Logical accounts the execution will read

@@ -19,7 +19,7 @@ export function buildRunbook(): Runbook {
     id: 'Lambda-DailyExport-DynamoDbTable-LogInvocationErrors-Alarm',
     metadata: {
       name: 'Lambda-DailyExport-DynamoDbTable-LogInvocationErrors-Alarm',
-      description: 'Analizza gli errori della Lambda DailyExport DynamoDB nelle sorgenti configurate.',
+      description: 'Analizza gli errori della Lambda DailyExport DynamoDB negli account core e confinfo.',
       version: '1.0.0',
       type: 'alarm-resolution',
       team: 'GO',

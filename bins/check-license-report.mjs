@@ -11,6 +11,7 @@ const ALLOWED_LICENSES = new Set([
   '0BSD',
   'CC0-1.0',
   'Unlicense',
+  'EUPL-1.2',
 ]);
 
 /**

@@ -55,8 +55,9 @@ cartella contiene `runbook.ts` (con `buildRunbook()`), `registration.ts` e di
 solito `knownErrors.ts` e `knownServices.ts`. Le registrazioni di ogni prodotto
 sono raccolte in `src/inventory/<prodotto>/manifest.ts`.
 
-Per crearne uno nuovo: `pnpm create:runbook` (vedi
-[bins/create-runbook/README.md](../../bins/create-runbook/README.md)).
+Per crearne uno nuovo si copia un runbook della stessa famiglia con `pnpm gor2 scaffold`, che
+registra anche nel manifest (vedi [bins/gor2/README.md](../../bins/gor2/README.md)); il codice di
+un errore noto nuovo si calcola con `pnpm known-error:code`.
 
 ## Il codice di un errore noto
 

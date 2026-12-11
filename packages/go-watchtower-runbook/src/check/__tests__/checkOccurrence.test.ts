@@ -22,7 +22,7 @@ import type { RunbookCheckCache } from '../../cache/RunbookCheckCache.js';
 import type { AnalysisMatch } from '../../types/RtaCheckReport.js';
 
 /** An alarm with a registered runbook, so execution reaches the AWS binding. */
-const ALARM_NAME = 'pn-delivery-B2B-ApiGwAlarm';
+const ALARM_NAME = 'interop-selfcare-1.0-prod-apigw-5xx';
 
 const UAT_ACCOUNT = '222222222222';
 const PROD_ACCOUNT = '111111111111';
@@ -232,6 +232,38 @@ describe('checkOccurrence — logical AWS accounts', () => {
     assert.match(row.runbook.error ?? '', /not in the account directory/u);
     assert.strictEqual(servicesResolved, 0);
     assert.deepStrictEqual(reads, []);
+  });
+
+  it('resolves only the accounts the occurrence reads: a core Logsaver occurrence needs no confinfo entry', async () => {
+    const reader = {
+      query: async (): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> => {
+        await Promise.resolve();
+        return [];
+      },
+    };
+    const context = checkContext({
+      servicesFor: async (): Promise<ResolvedServiceRegistry> => {
+        await Promise.resolve();
+        return { services: createTestServiceRegistry(), awsProfiles: ['profile-a'] };
+      },
+      alarmName: 'pn-logsaver-be-FailedInvocation-Alarm',
+      awsProfiles: ['profile-a'],
+      runbook: resolveRunbookCacheDescriptor('pn-logsaver-be-FailedInvocation-Alarm'),
+      accounts: {
+        port: new InMemoryAwsAccountsPort({
+          directory: parseAwsAccountDirectory(['send/core/prod=000000000101']),
+          region: 'eu-south-1',
+          readers: { 'send/core': createTestServiceRegistry({ cloudWatchLogs: reader }).cloudWatchLogs },
+        }),
+        binding: 'profiles',
+        permissionSets: [],
+      },
+    });
+
+    const row = await checkOccurrence({ context, occurrence: { ...OCCURRENCE, awsAccountId: '000000000101' } });
+
+    assert.notStrictEqual(row.runbook.status, 'CONFIG-ERROR', row.runbook.error ?? '');
+    assert.notStrictEqual(row.runbook.status, 'EXECUTION-ERROR', row.runbook.error ?? '');
   });
 
   it('does not cache an output that failed because CloudWatch Logs denied access', async () => {

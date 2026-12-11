@@ -14,6 +14,16 @@ import type { CloudWatchLogsRows } from './CloudWatchLogsRows.js';
 
 export type { TimeRangeFromParams } from '../../../time/TimeRangeFromParams.js';
 
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import type { AwsAccountSelection } from '../../../accounts/AwsAccountSelection.js';
+import type { LogTarget } from '../../../accounts/LogTarget.js';
+import {
+  accountSelectionOf,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
+} from '../../../accounts/accountLogGroups.js';
 /**
  * Configuration for the CloudWatch Logs Insights query step.
  */
@@ -23,7 +33,7 @@ export interface CloudWatchLogsQueryConfig {
   /** Human-readable label for logs and UI */
   readonly label: string;
   /** Log group names to query */
-  readonly logGroups: ReadonlyArray<string>;
+  readonly logGroups: ReadonlyArray<string | AccountLogGroup>;
   /** CloudWatch Logs Insights query string (supports {{params.xxx}} and {{vars.xxx}} templates) */
   readonly query: string;
   /** Query used only after a successful first query returns no rows. */
@@ -74,7 +84,7 @@ export class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchLogsRows>
   readonly label: string;
   readonly kind: StepKind = 'data';
 
-  private readonly logGroups: ReadonlyArray<string>;
+  private readonly logGroups: ReadonlyArray<string | AccountLogGroup>;
   private readonly query: string;
   private readonly emptyResultFallbackQuery: string | undefined;
   private readonly timeRangeFromParams: TimeRangeFromParams;
@@ -86,6 +96,7 @@ export class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchLogsRows>
     super();
     this.id = config.id;
     this.label = config.label;
+    accountSelectionOf(config.id, config.logGroups);
     this.logGroups = config.logGroups;
     this.query = config.query;
     this.emptyResultFallbackQuery = config.emptyResultFallbackQuery;
@@ -115,7 +126,7 @@ export class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchLogsRows>
       ...(this.emptyResultFallbackQuery !== undefined
         ? { emptyResultFallbackQuery: interpolatePlaceholders(this.emptyResultFallbackQuery, context) }
         : {}),
-      logGroups: [...this.logGroups],
+      logGroups: this.logGroups.map((logGroup) => logGroupNameIn(logGroup, context.params)),
       timeRange: { start: startStr ?? null, end: endStr ?? null },
     };
   }
@@ -126,7 +137,15 @@ export class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchLogsRows>
    * @returns The required service names
    */
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices(this.logGroups);
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, this.logGroups);
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, this.logGroups);
   }
 
   /**

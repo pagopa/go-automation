@@ -16,6 +16,7 @@ export const OPERATIONAL_SERVICE_METHODS: Readonly<Record<OperationalServiceName
     'hasOccurrence',
     'resolve',
     'accountOfOccurrence',
+    'isOccurrenceOf',
     'prepare',
     'cloudWatchLogsFor',
     'resolvedAccounts',

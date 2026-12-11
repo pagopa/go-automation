@@ -15,6 +15,7 @@ import type { ServiceOutputContext } from './ServiceOutputContext.js';
 import { isServiceRunbookContext } from './ServiceRunbookContext.js';
 import { representativeContext } from '../../../output/resultContexts.js';
 import { ErrorTreeView } from '../../../output/tree/ErrorTreeView.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Builds the output context of a service runbook: the service, its errors and its trace.
@@ -56,7 +57,7 @@ export function buildServiceOutputContext(
     alarm: buildAlarmOutput(params),
     service: {
       name: service.name,
-      logGroup: service.logGroup,
+      logGroup: logGroupNameIn(service.logGroup, params),
       ...optionalNumber('errorCount', parseInteger(vars.get(`${service.varPrefix}LogCount`))),
       ...optionalString('traceId', vars.get(`${service.varPrefix}TraceId`)),
       ...optionalString('fallbackUuid', vars.get(`${service.varPrefix}FallbackUuid`)),

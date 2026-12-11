@@ -1,5 +1,7 @@
 import type { ApiGwAlarmConfig } from '../types/ApiGwAlarmConfig.js';
 import type { ApiGwQueryProfile } from '../profiles/ApiGwQueryProfile.js';
+import type { AccountLogGroup } from '../../../../common/accounts/AccountLogGroup.js';
+import { isBlankLogGroup } from '../../../../common/accounts/accountLogGroups.js';
 
 /**
  * Restituisce il log group degli execution log "effettivo": trimmato e
@@ -14,11 +16,10 @@ import type { ApiGwQueryProfile } from '../profiles/ApiGwQueryProfile.js';
  * @param config - configurazione del runbook
  * @returns il log group trimmato, oppure `undefined` se assente/vuoto
  */
-export function getEffectiveExecutionLogGroup(config: ApiGwAlarmConfig): string | undefined {
+export function getEffectiveExecutionLogGroup(config: ApiGwAlarmConfig): string | AccountLogGroup | undefined {
   const raw = config.entryService.executionLogGroup;
-  if (raw === undefined) return undefined;
-  const trimmed = raw.trim();
-  return trimmed === '' ? undefined : trimmed;
+  if (raw === undefined || isBlankLogGroup(raw)) return undefined;
+  return typeof raw === 'string' ? raw.trim() : raw;
 }
 
 /**

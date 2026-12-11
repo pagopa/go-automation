@@ -1,6 +1,7 @@
 import type { TimeRangeFromParams } from '../../../time/TimeRangeFromParams.js';
 import type { AccessLogSchema } from '../accessLog/AccessLogSchema.js';
 import type { ExecutionLogSpec } from '../executionLog/ExecutionLogSpec.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
 
 /**
  * Configuration for {@link QueryApiGwExecutionLogsStep}.
@@ -13,7 +14,7 @@ export interface QueryApiGwExecutionLogsConfig {
   /** Step id of the API Gateway AccessLog query. */
   readonly fromStep: string;
   /** API Gateway execution log group to query when requestIds are found. */
-  readonly executionLogGroup?: string;
+  readonly executionLogGroup?: string | AccountLogGroup;
   /** Minimum HTTP status code to include (default: 500). */
   readonly minStatusCode?: number;
   /** Mapping for the time-range parameters in the runbook context. */

@@ -4,13 +4,13 @@
 
 /** Application service whose logs contain the OneTrust downstream errors. */
 
-import { type downstream, SEND_DOWNSTREAMS } from '../../../../toolkits/send/index.js';
+import { type downstream, type service, SEND_DOWNSTREAMS, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /** Application service whose logs carry the downstream markers. */
-export const SERVICE = {
+export const SERVICE: service.ServiceDescriptor = {
   name: 'pn-external-registries',
   varPrefix: 'externalRegistries',
-  logGroup: '/aws/ecs/pn-external-registries',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/ecs/pn-external-registries' },
 };
 
 /** Downstream this runbook diagnoses. */

@@ -12,6 +12,8 @@ import { executeWithLogs } from '../../../../../__tests__/helpers/executeWithLog
 import { caseMatches, knownErrorById } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import { logRow } from '../../../../../__tests__/helpers/logRow.js';
 import type { RunbookLogsExecution } from '../../../../../__tests__/helpers/RunbookLogsExecution.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 type Rows = ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>;
 const TRACE = '1-6ad1eae3-493a74b231f3e345492729e9';
@@ -37,7 +39,7 @@ async function execute(
       endTime: '2026-10-16T09:20:05Z',
     },
     (query, [group = '']) => {
-      if (group === API_GW_LOG_GROUP) {
+      if (group === logGroupIn(API_GW_LOG_GROUP)) {
         return [logRow({ '@timestamp': '2026-10-16 09:14:11.382', ...GATEWAY_504, errorMessage })];
       }
       return query.includes('Checking [INFO CAMERE] legal institutions passed') ? completion : [];
@@ -81,40 +83,42 @@ describe('PNPG national registries diagnosis', () => {
     const output = await executeRunbookForOccurrence(
       {
         logger: new GOLogger(),
-        services: createTestServiceRegistry({
-          cloudWatchLogs: {
-            // eslint-disable-next-line @typescript-eslint/require-await
-            async queryWithStatistics(groups: ReadonlyArray<string>, query: string) {
-              queries.push(query);
-              const resultRows: Rows =
-                groups[0] === API_GW_LOG_GROUP
-                  ? [
-                      [
-                        { field: '@timestamp', value: '2026-10-16T09:14:11Z' },
-                        { field: 'xrayTraceId', value: `Root=${TRACE}` },
-                        { field: 'status', value: '504' },
-                        { field: 'httpMethod', value: 'POST' },
-                        { field: 'path', value: '/national-registries-private/infocamere/legal-institutions' },
-                        { field: 'errorMessage', value: 'Endpoint request timed out' },
-                        { field: '@message', value: JSON.stringify({ status: 504, xrayTraceId: `Root=${TRACE}` }) },
-                      ],
-                    ]
-                  : query.includes('Checking [INFO CAMERE] legal institutions passed')
-                    ? completion.map(({ timestamp, message }) => [
-                        { field: '@timestamp', value: timestamp },
-                        { field: 'level', value: 'INFO' },
-                        { field: 'message', value: message },
-                        { field: 'trace_id', value: TRACE },
-                      ])
-                    : [];
-              return {
-                rows: resultRows,
-                statistics: { bytesScanned: 1, recordsMatched: resultRows.length, recordsScanned: resultRows.length },
-                queryExecutions: [],
-              };
+        services: withSameReaderAccounts(
+          createTestServiceRegistry({
+            cloudWatchLogs: {
+              // eslint-disable-next-line @typescript-eslint/require-await
+              async queryWithStatistics(groups: ReadonlyArray<string>, query: string) {
+                queries.push(query);
+                const resultRows: Rows =
+                  groups[0] === logGroupIn(API_GW_LOG_GROUP)
+                    ? [
+                        [
+                          { field: '@timestamp', value: '2026-10-16T09:14:11Z' },
+                          { field: 'xrayTraceId', value: `Root=${TRACE}` },
+                          { field: 'status', value: '504' },
+                          { field: 'httpMethod', value: 'POST' },
+                          { field: 'path', value: '/national-registries-private/infocamere/legal-institutions' },
+                          { field: 'errorMessage', value: 'Endpoint request timed out' },
+                          { field: '@message', value: JSON.stringify({ status: 504, xrayTraceId: `Root=${TRACE}` }) },
+                        ],
+                      ]
+                    : query.includes('Checking [INFO CAMERE] legal institutions passed')
+                      ? completion.map(({ timestamp, message }) => [
+                          { field: '@timestamp', value: timestamp },
+                          { field: 'level', value: 'INFO' },
+                          { field: 'message', value: message },
+                          { field: 'trace_id', value: TRACE },
+                        ])
+                      : [];
+                return {
+                  rows: resultRows,
+                  statistics: { bytesScanned: 1, recordsMatched: resultRows.length, recordsScanned: resultRows.length },
+                  queryExecutions: [],
+                };
+              },
             },
-          },
-        }),
+          }),
+        ),
       },
       {
         alarmName: 'pn-national-registries-PNPG-ApiGwAlarm',
