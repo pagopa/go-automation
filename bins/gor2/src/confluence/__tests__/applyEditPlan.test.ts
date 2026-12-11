@@ -32,6 +32,59 @@ describe('applyEditPlan', () => {
     assert.throws(() => apply([{ op: 'replace', node: 'p9', find: 'x', replace: 'y' }]), /0 matches/);
   });
 
+  it('points a link copied from another page to a section of the same page', () => {
+    const page = PAGE.replace(
+      '<p local-id="p3">Nota finale</p>',
+      '<p local-id="p3">Vedi <ac:link ac:local-id="l1" ac:anchor="Casi-noti"><ri:page ri:content-title="Altra pagina" />' +
+        '<ac:link-body><u>Casi noti</u></ac:link-body></ac:link> e <ac:link><ri:page ri:content-title="Altra" />' +
+        '<ac:link-body>Altra</ac:link-body></ac:link>.</p>',
+    );
+    const plan = (operation: Record<string, string>): ReturnType<typeof parseEditPlan> =>
+      parseEditPlan({ operations: [{ op: 'link-to-section', node: 'p3', ...operation }], revision: 'x' });
+    const kept = applyEditPlan(page, plan({ link: 'Casi noti', section: 'Casi noti' }), AUTHOR, []);
+    assert.ok(
+      kept.body.includes(
+        'Vedi <ac:link ac:local-id="l1" ac:anchor="Casi-noti"><ac:link-body><u>Casi noti</u></ac:link-body></ac:link> e <ac:link><ri:page ri:content-title="Altra" />',
+      ),
+    );
+    const renamed = applyEditPlan(
+      page,
+      plan({ link: 'Altra', section: 'Revisioni', text: 'Le revisioni' }),
+      AUTHOR,
+      [],
+    );
+    assert.ok(
+      renamed.body.includes(' e <ac:link ac:anchor="Revisioni"><ac:link-body>Le revisioni</ac:link-body></ac:link>.'),
+    );
+    assert.throws(() => applyEditPlan(page, plan({ link: 'Casi noti', section: 'Assente' }), AUTHOR, []), /0 headings/);
+    assert.throws(() => applyEditPlan(page, plan({ link: 'Nessuno', section: 'Casi noti' }), AUTHOR, []), /0 matches/);
+  });
+
+  it('replaces the text of a code block as it is, without escaping it', () => {
+    const code =
+      '<ac:structured-macro ac:name="code" ac:local-id="q1"><ac:parameter ac:name="language">graphql</ac:parameter>' +
+      "<ac:plain-text-body><![CDATA[# LG: /aws/ecs/pn-x\nfilter @message like 'ERROR' & @x < 2]]></ac:plain-text-body></ac:structured-macro>";
+    const page = PAGE.replace('<p local-id="p3">', `${code}<p local-id="p3">`);
+    const plan = (replace: string): ReturnType<typeof parseEditPlan> =>
+      parseEditPlan({ operations: [{ op: 'replace', node: 'q1', find: '/aws/ecs/pn-x', replace }], revision: 'x' });
+    const result = applyEditPlan(page, plan('/aws/lambda/pn-x & <y>'), AUTHOR, []);
+    assert.ok(result.body.includes("<![CDATA[# LG: /aws/lambda/pn-x & <y>\nfilter @message like 'ERROR' & @x < 2]]>"));
+    assert.throws(() => applyEditPlan(page, plan('a]]>b'), AUTHOR, []), /code block/);
+    assert.throws(
+      () =>
+        applyEditPlan(
+          page,
+          parseEditPlan({
+            operations: [{ op: 'replace', node: 'q1', find: 'graphql# LG', replace: 'x' }],
+            revision: 'x',
+          }),
+          AUTHOR,
+          [],
+        ),
+      /crosses/,
+    );
+  });
+
   it('sets a cell by header after checking its text, and appends a row with the table columns', () => {
     const result = apply([
       {

@@ -4,6 +4,7 @@ import type { ChangelogOutcome } from '../types/ChangelogOutcome.js';
 import type { ChangelogAuthor } from '../types/ChangelogAuthor.js';
 import type { EditOperation } from '../types/EditOperation.js';
 import type { EditPlan } from '../types/EditPlan.js';
+import type { LinkToSectionOperation } from '../types/LinkToSectionOperation.js';
 import type { MarkupPiece } from '../types/MarkupPiece.js';
 import type { StorageNode } from '../types/StorageNode.js';
 import { contentChecks, rowCells, structuralChecks, tableHeaders, tableRows } from './structure.js';
@@ -16,6 +17,9 @@ const INSERT_ANCHORS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', '
 const MAX_REVISION = 300;
 const ACCOUNT_ID = /^[\w:-]+$/;
 const ENTITY = /&(#x[\da-f]+|#\d+|\w+);/gi;
+const CDATA_OPEN = '<![CDATA[';
+const LINK = /<ac:link\b([^>]*)>((?:(?!<\/ac:link>)[\s\S])*?)<ac:link-body>([\s\S]*?)<\/ac:link-body>\s*<\/ac:link>/g;
+const CDATA_CLOSE = ']]>';
 
 /**
  * Reads `plan.json`, checking its shape.
@@ -89,8 +93,15 @@ function applyOperation(
     case 'replace': {
       const node = nodeById(html, operation.node);
       const before = storageText(innerHtml(html, node));
-      const [start, end] = locateText(html, node, operation.find);
-      const next = splice(html, start, end, inlineToStorage(operation.replace));
+      const [start, end, inCode] = locateText(html, node, operation.find);
+      const next = splice(html, start, end, inCode ? codeText(operation.replace) : inlineToStorage(operation.replace));
+      return { html: next, change: change(operation, next, nodeById(next, operation.node), before) };
+    }
+    case 'link-to-section': {
+      const node = nodeById(html, operation.node);
+      const before = storageText(innerHtml(html, node));
+      const [start, end, replacement] = sectionLink(html, node, operation);
+      const next = splice(html, start, end, replacement);
       return { html: next, change: change(operation, next, nodeById(next, operation.node), before) };
     }
     case 'set-cell': {
@@ -230,15 +241,17 @@ function cellOf(html: string, ref: string, row: number, column: string | number)
 }
 
 /**
- * Finds the one occurrence of a text inside a node and returns its source offsets. The text is compared as the
- * agent reads it (entities decoded, whitespace as single spaces) and must not cross a tag.
+ * Finds the one occurrence of a text inside a node and returns its source offsets, and whether it is the text of a
+ * code block (a CDATA section). The text is compared as the agent reads it (entities decoded, whitespace as single
+ * spaces) and must not cross a tag.
  */
-function locateText(html: string, node: StorageNode, find: string): readonly [number, number] {
+function locateText(html: string, node: StorageNode, find: string): readonly [number, number, boolean] {
   if (find === '') throw new Error('find is empty');
   const chars: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
   const runs: number[] = [];
+  const code = new Set<number>();
   let run = 0;
   let offset = node.openEnd;
   const pushText = (text: string, from: number): void => {
@@ -253,7 +266,13 @@ function locateText(html: string, node: StorageNode, find: string): readonly [nu
   for (const piece of markupAndEntities(inner)) {
     pushText(inner.slice(offset - node.openEnd, piece.index), offset);
     const at = node.openEnd + piece.index;
-    if (piece.entity === undefined) {
+    if (piece.entity === undefined && piece.text.startsWith(CDATA_OPEN)) {
+      run += 1;
+      const from = chars.length;
+      pushText(piece.text.slice(CDATA_OPEN.length, -CDATA_CLOSE.length), at + CDATA_OPEN.length);
+      for (let i = from; i < chars.length; i += 1) code.add(i);
+      run += 1;
+    } else if (piece.entity === undefined) {
       run += 1;
     } else {
       const decoded = decodeEntity(piece.text, piece.entity);
@@ -279,7 +298,13 @@ function locateText(html: string, node: StorageNode, find: string): readonly [nu
   const start = starts[first];
   const end = ends[last];
   if (start === undefined || end === undefined) throw new Error(`"${find.slice(0, 80)}" is outside the node`);
-  return [start, end];
+  return [start, end, code.has(first)];
+}
+
+/** The replacement text of a code block, written as it is: a CDATA section cannot hold its own end marker. */
+function codeText(text: string): string {
+  if (text.includes(CDATA_CLOSE)) throw new Error(`the text of a code block cannot contain "${CDATA_CLOSE}"`);
+  return text;
 }
 
 /** The markup of a fragment and the entities of its text, in order: an entity inside a tag is part of the tag. */
@@ -298,6 +323,33 @@ function markupAndEntities(inner: string): ReadonlyArray<MarkupPiece> {
     gap = token.index + token.text.length;
   }
   return pieces;
+}
+
+/**
+ * Finds the one link of a node whose text is `operation.link` and rewrites it as a link to a heading of the same page,
+ * keeping its local id and, without a new text, its text markup.
+ */
+function sectionLink(
+  html: string,
+  node: StorageNode,
+  operation: LinkToSectionOperation,
+): readonly [number, number, string] {
+  const headings = parseStorage(html).nodes.filter(
+    (candidate) => HEADING.test(candidate.tag) && storageText(innerHtml(html, candidate)) === operation.section,
+  );
+  if (headings.length !== 1) throw new Error(`section "${operation.section}": ${String(headings.length)} headings`);
+  const inner = innerHtml(html, node);
+  const links = [...inner.matchAll(LINK)].filter((match) => storageText(match[3] ?? '') === operation.link);
+  const [link] = links;
+  if (links.length !== 1 || link === undefined) {
+    throw new Error(`link "${operation.link}": ${String(links.length)} matches in the node`);
+  }
+  const localId = /\bac:local-id="([^"]*)"/.exec(link[1] ?? '')?.[1];
+  const body = operation.text === undefined ? (link[3] ?? '') : escapeStorage(operation.text);
+  const anchor = escapeStorage(operation.section.trim().replace(/\s+/g, '-'));
+  const replacement = `<ac:link${localId === undefined ? '' : ` ac:local-id="${localId}"`} ac:anchor="${anchor}"><ac:link-body>${body}</ac:link-body></ac:link>`;
+  const start = node.openEnd + link.index;
+  return [start, start + link[0].length, replacement];
 }
 
 function splice(html: string, start: number, end: number, replacement: string): string {
@@ -336,7 +388,15 @@ function checkOperation(value: unknown, index: number): EditOperation {
       return { op: 'insert-after', node: text('node'), expect: text('expect', true), text: text('text') };
     case 'remove-node':
       return { op: 'remove-node', node: text('node'), expect: text('expect', true) };
+    case 'link-to-section':
+      return {
+        op: 'link-to-section',
+        node: text('node'),
+        link: text('link'),
+        section: text('section'),
+        ...(op['text'] === undefined ? {} : { text: text('text') }),
+      };
     default:
-      throw new Error(`${at}.op: replace, set-cell, append-row, insert-after or remove-node`);
+      throw new Error(`${at}.op: replace, set-cell, append-row, insert-after, remove-node or link-to-section`);
   }
 }

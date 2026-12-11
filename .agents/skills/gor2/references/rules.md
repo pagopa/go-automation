@@ -34,6 +34,10 @@ Valgono per il codice del runbook, per la pagina Confluence e per il YAML. Preva
 
   `patch` rifiuta quello che riesce a riconoscere. Sul resto decide l'agente.
 
+- **Si corregge tutto, in una revisione:** refusi, doppi spazi, grammatica, nomi verificati anche dentro le query dei
+  blocchi di codice, e i link copiati da un'altra pagina (`ri:page` di un altro runbook verso una sezione che esiste
+  anche qui), che con `link-to-section` puntano alla sezione di questa pagina. Mai lasciare una correzione a mano al
+  committente: se gor2 non la sa fare, si estende gor2 con il suo test.
 - **Struttura congelata:** titoli (salvo refusi), tabelle, colonne standard dei casi noti, larghezze, numerazione,
   macro. Un nodo si toglie solo con `remove-node` (una rimozione dichiarata), e solo se è senza fonte.
 - **Contenuti senza fonte.** Casi senza riscontro e aggiunte operative senza fonte si tolgono. Restano le informazioni
