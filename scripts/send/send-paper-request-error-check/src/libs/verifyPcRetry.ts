@@ -1,9 +1,10 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
-import { GOFileListExporter, GOJSONListExporter } from '@pagopa/go-common/exporters';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import { GOCSVListExporter, GOFileListExporter, GOJSONFileExporter } from '@pagopa/go-common/exporters';
 import type { SendPaperRequestErrorCheckConfig, VerifyPcRetryResult } from '../types/index.js';
 import { getConfinfoDynamoDBService } from '../utils/awsClients.js';
-import { get } from '../utils/get.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
+import { readString } from '../utils/get.js';
 
 const EC_RICHIESTE_METADATI_TABLE = 'pn-EcRichiesteMetadati';
 const CLIENT_ID_PREFIX = 'pn-cons-000~';
@@ -34,9 +35,14 @@ function normalizeBaseRequestId(rawRequestId: string): string {
  *
  * @param script - Istanza GOScript
  * @param requestIds - Elenco dei requestId da verificare
+ * @param outputDir - Cartella di output dell'esecuzione
  * @returns Esito della verifica PCRETRY
  */
-export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<string>): Promise<VerifyPcRetryResult> {
+export async function verifyPcRetry(
+  script: GOScript,
+  requestIds: ReadonlyArray<string>,
+  outputDir: string,
+): Promise<VerifyPcRetryResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const dynamoDbService = getConfinfoDynamoDBService(script, config);
   const logger = script.logger;
@@ -91,14 +97,15 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
       });
     } catch (err: unknown) {
       errorsCount++;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.error(`❌ Errore DynamoDB durante batchGet PCRETRY_${idx} su ${EC_RICHIESTE_METADATI_TABLE}: ${errorMsg}`);
+      logger.error(
+        `❌ Errore DynamoDB durante batchGet PCRETRY_${idx} su ${EC_RICHIESTE_METADATI_TABLE}: ${getErrorMessage(err)}`,
+      );
       break;
     }
 
     const itemsByRequestId = new Map<string, Record<string, unknown>>();
     for (const item of items) {
-      const rid = get<string>(item, 'requestId', '');
+      const rid = readString(item, 'requestId');
       if (rid) {
         itemsByRequestId.set(rid, item);
       }
@@ -115,7 +122,7 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
         continue;
       }
 
-      const statusRequest = get<string>(metadata, 'statusRequest', 'UNKNOWN');
+      const statusRequest = readString(metadata, 'statusRequest') ?? 'UNKNOWN';
       statusCounters[statusRequest] = (statusCounters[statusRequest] ?? 0) + 1;
 
       if (DEFAULT_CLEANUP_STATUSES.has(statusRequest)) {
@@ -137,29 +144,27 @@ export async function verifyPcRetry(script: GOScript, requestIds: ReadonlyArray<
   }
 
   // Esportazione file di output
-  const toResubmitPath = resolveOutputPath(script.paths, 'pcretry_to_resubmit.txt', config.outputDir);
-  const toResubmitExporter = new GOFileListExporter({ outputPath: toResubmitPath });
-  await toResubmitExporter.export(toResubmitRequestIds);
+  await new GOFileListExporter({ outputPath: path.join(outputDir, 'pcretry_to_resubmit.txt') }).export(
+    toResubmitRequestIds,
+  );
 
-  const discardedPath = resolveOutputPath(script.paths, 'pcretry_discarded.csv', config.outputDir);
-  const discardedLines = [
-    'baseRequestId,checkedRequestId,statusRequest',
-    ...discardedItems.map((item) => `"${item.requestId}","${item.checkedRequestId}","${item.status}"`),
-  ];
-  const discardedExporter = new GOFileListExporter({ outputPath: discardedPath });
-  await discardedExporter.export(discardedLines);
+  await new GOCSVListExporter<Record<string, unknown>>({
+    outputPath: path.join(outputDir, 'pcretry_discarded.csv'),
+  }).export(
+    discardedItems.map((item) => ({
+      baseRequestId: item.requestId,
+      checkedRequestId: item.checkedRequestId,
+      statusRequest: item.status,
+    })),
+  );
 
-  const statsPath = resolveOutputPath(script.paths, 'pcretry_stats.json', config.outputDir);
-  const statsExporter = new GOJSONListExporter({ outputPath: statsPath, jsonl: false });
-  await statsExporter.export([
-    {
-      totalChecked: baseIdList.length,
-      toResubmitCount: toResubmitRequestIds.length,
-      discardedCount: discardedItems.length,
-      errorsCount,
-      statusCounters,
-    },
-  ]);
+  await new GOJSONFileExporter({ outputPath: path.join(outputDir, 'pcretry_stats.json') }).export({
+    totalChecked: baseIdList.length,
+    toResubmitCount: toResubmitRequestIds.length,
+    discardedCount: discardedItems.length,
+    errorsCount,
+    statusCounters,
+  });
 
   logger.info(`Verifica PCRETRY completata.`);
 

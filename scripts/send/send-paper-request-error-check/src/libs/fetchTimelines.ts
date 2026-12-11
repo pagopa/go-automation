@@ -1,11 +1,12 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOJSONListExporter } from '@pagopa/go-common/exporters';
 import type { SendPaperRequestErrorCheckConfig } from '../types/index.js';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import { extractIun, get } from '../utils/get.js';
+import { extractIun, readRecord, readString } from '../utils/get.js';
 import { processTimelines } from './verifyNotification.js';
 import type { PaperRequestReporter } from './reporter.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
 
 /** Nome della tabella DynamoDB delle timeline */
 const TIMELINES_TABLE_NAME = 'pn-Timelines';
@@ -34,13 +35,15 @@ interface IunTimelineDocument {
  * Scarica le timeline da DynamoDB per una lista di IUN e salva il risultato in `timelines.json`.
  *
  * @param script - Istanza GOScript
- * @param reporter
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
  * @param iunsInput - Elenco di IUN o righe di file da elaborare
  * @returns Risultati dell'estrazione timeline
  */
 export async function fetchTimelines(
   script: GOScript,
   reporter: PaperRequestReporter,
+  outputDir: string,
   iunsInput?: ReadonlyArray<string>,
 ): Promise<{
   totalIuns: number;
@@ -105,18 +108,18 @@ export async function fetchTimelines(
       const firstItem = items[0];
       if (!firstItem) continue;
 
-      const paId = get<string>(firstItem, 'paId');
+      const paId = readString(firstItem, 'paId');
 
       let notificationSentAt: string | undefined;
       const timelineElements: TimelineElement[] = [];
 
       for (const itemObj of items) {
-        notificationSentAt ??= get<string>(itemObj, 'notificationSentAt');
+        notificationSentAt ??= readString(itemObj, 'notificationSentAt');
 
-        const timelineElementId = get<string>(itemObj, 'timelineElementId', '');
-        const category = get<string>(itemObj, 'category', '');
-        const timestamp = get<string>(itemObj, 'timestamp', '');
-        const details = get<Record<string, unknown>>(itemObj, 'details');
+        const timelineElementId = readString(itemObj, 'timelineElementId') ?? '';
+        const category = readString(itemObj, 'category') ?? '';
+        const timestamp = readString(itemObj, 'timestamp') ?? '';
+        const details = readRecord(itemObj, 'details');
 
         if (timelineElementId) {
           timelineElements.push({
@@ -139,8 +142,7 @@ export async function fetchTimelines(
       });
     } catch (err: unknown) {
       errorsCount++;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.error(`Errore nel recupero della timeline per IUN ${iun}: ${errorMsg}`);
+      logger.error(`Errore nel recupero della timeline per IUN ${iun}: ${getErrorMessage(err)}`);
     }
   }
 
@@ -148,12 +150,11 @@ export async function fetchTimelines(
   dateTreshold.setDate(dateTreshold.getDate() - 120);
   const tresholdIsoDate = dateTreshold.toISOString().substring(0, 10);
 
-  const filteredTimelines = await processTimelines(timelinesResult, tresholdIsoDate, script, reporter);
+  const filteredTimelines = await processTimelines(timelinesResult, tresholdIsoDate, script, reporter, outputDir);
   const filteredIuns: string[] = filteredTimelines.map((item) => item.iun);
 
   // Scrittura del file JSON di output via GOJSONListExporter
-  const destinationFile = resolveOutputPath(script.paths, 'timelines.json', config.outputDir);
-  const exporter = new GOJSONListExporter({ outputPath: destinationFile, jsonl: false });
+  const exporter = new GOJSONListExporter({ outputPath: path.join(outputDir, 'timelines.json'), jsonl: false });
   await exporter.export(filteredTimelines as unknown as ReadonlyArray<Record<string, unknown>>);
 
   logger.info(

@@ -1,10 +1,11 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
 import type { AWSS3Service } from '@pagopa/go-aws/s3';
-import { GOFileListExporter } from '@pagopa/go-common/exporters';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import { GOCSVListExporter, GOFileListExporter } from '@pagopa/go-common/exporters';
 import { getConfinfoS3Service, getConfinfoDynamoDBService, getCoreDynamoDBService } from '../utils/awsClients.js';
 import type { SendPaperRequestErrorCheckConfig, GetNotificationAttachmentsResult } from '../types/index.js';
-import { get, iunFromRid } from '../utils/get.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
+import { iunFromRid, readRecords, readString } from '../utils/get.js';
 import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 
 /** Tabelle DynamoDB coinvolte */
@@ -52,11 +53,13 @@ async function checkS3ObjectState(
  *
  * @param script - Istanza di GOScript per logging e client AWS
  * @param iuns - Elenco degli IUN da elaborare
+ * @param outputDir - Cartella di output dell'esecuzione
  * @returns Risultati dell'elaborazione
  */
 export async function getNotificationAttachments(
   script: GOScript,
   iuns: ReadonlyArray<string>,
+  outputDir: string,
 ): Promise<GetNotificationAttachmentsResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const dynamoDbService = getCoreDynamoDBService(script, config);
@@ -71,31 +74,18 @@ export async function getNotificationAttachments(
 
   logger.info(`Bucket SafeStorage di riferimento: ${bucket}`);
 
-  const csvFile = resolveOutputPath(script.paths, `notification_attachments_${timestamp}.csv`, config.outputDir);
-  const notFoundNotificationsFile = resolveOutputPath(
-    script.paths,
-    `not_found_notifications_${timestamp}.txt`,
-    config.outputDir,
-  );
-  const notFoundAttachmentsFile = resolveOutputPath(
-    script.paths,
-    `not_found_attachments_${timestamp}.csv`,
-    config.outputDir,
-  );
-  const errorAttachmentsFile = resolveOutputPath(script.paths, `error_attachments_${timestamp}.csv`, config.outputDir);
-
-  const csvExporter = new GOFileListExporter({ outputPath: csvFile });
-  const notFoundNotificationsExporter = new GOFileListExporter({ outputPath: notFoundNotificationsFile });
-  const notFoundAttachmentsExporter = new GOFileListExporter({ outputPath: notFoundAttachmentsFile });
-  const errorAttachmentsExporter = new GOFileListExporter({ outputPath: errorAttachmentsFile });
-
-  const csvStream = await csvExporter.exportStream();
-  const notFoundNotificationsStream = await notFoundNotificationsExporter.exportStream();
-  const notFoundAttachmentsStream = await notFoundAttachmentsExporter.exportStream();
-  const errorAttachmentsStream = await errorAttachmentsExporter.exportStream();
-
-  await csvStream.append('IUN,Attachment,documentLogicalState,documentState,hasDeleteMarker');
-  await notFoundAttachmentsStream.append('IUN,Attachment');
+  const csvStream = await new GOCSVListExporter<Record<string, unknown>>({
+    outputPath: path.join(outputDir, `notification_attachments_${timestamp}.csv`),
+  }).exportStream();
+  const notFoundNotificationsStream = await new GOFileListExporter({
+    outputPath: path.join(outputDir, `not_found_notifications_${timestamp}.txt`),
+  }).exportStream();
+  const notFoundAttachmentsStream = await new GOCSVListExporter<Record<string, unknown>>({
+    outputPath: path.join(outputDir, `not_found_attachments_${timestamp}.csv`),
+  }).exportStream();
+  const errorAttachmentsStream = await new GOCSVListExporter<Record<string, unknown>>({
+    outputPath: path.join(outputDir, `error_attachments_${timestamp}.csv`),
+  }).exportStream();
 
   let notificationsFound = 0;
   let notificationsNotFound = 0;
@@ -132,22 +122,16 @@ export async function getNotificationAttachments(
       // 1. Estrazione di tutti gli allegati: documents + recipients[].payments[].pagoPaForm
       const attachmentKeys: string[] = [];
       // Allegati principali (documents)
-      const documents = get<Record<string, unknown>[]>(notif, 'documents', []);
-      for (const doc of documents) {
-        const docRef = get<Record<string, unknown>>(doc, 'ref');
-        const documentKey = get<string>(docRef, 'key');
+      for (const doc of readRecords(notif, 'documents')) {
+        const documentKey = readString(doc, 'ref.key');
         if (documentKey) {
           attachmentKeys.push(documentKey);
         }
       }
       // Modelli PagoPA dei destinatari (recipients -> payments -> pagoPaForm)
-      const recipients = get<Record<string, unknown>[]>(notif, 'recipients', []);
-      for (const recipient of recipients) {
-        const payments = get<Record<string, unknown>[]>(recipient, 'payments', []);
-        for (const payment of payments) {
-          const pagoPaForm = get<Record<string, unknown>>(payment, 'pagoPaForm');
-          const ref = get<Record<string, unknown>>(pagoPaForm, 'ref');
-          const key = get<string>(ref, 'key');
+      for (const recipient of readRecords(notif, 'recipients')) {
+        for (const payment of readRecords(recipient, 'payments')) {
+          const key = readString(payment, 'pagoPaForm.ref.key');
           if (key) {
             attachmentKeys.push(key);
           }
@@ -157,7 +141,7 @@ export async function getNotificationAttachments(
       const uniqueAttachmentKeys = [...new Set(attachmentKeys)];
       if (uniqueAttachmentKeys.length === 0) {
         attachmentsNotFound++;
-        await notFoundAttachmentsStream.append(`${iun},`);
+        await notFoundAttachmentsStream.append({ IUN: iun, Attachment: '' });
         logger.warning(`Nessun allegato trovato (documents o pagoPaForm) per IUN ${iun}`);
         continue;
       }
@@ -168,30 +152,21 @@ export async function getNotificationAttachments(
         const s3State = await checkS3ObjectState(s3Service, bucket, documentKey);
         if (s3State.error) {
           errorsCount++;
-          let errorMessage = 'Errore Sconosciuto';
-          if (s3State.error instanceof Error) {
-            errorMessage = s3State.error.message;
-          } else if (typeof s3State.error === 'object') {
-            if ('message' in s3State.error && typeof s3State.error.message === 'string') {
-              errorMessage = s3State.error.message;
-            } else {
-              errorMessage = JSON.stringify(s3State.error);
-            }
-          }
+          const errorMessage = getErrorMessage(s3State.error);
           logger.error(`Errore S3 per IUN ${iun} (Key: ${documentKey}): ${errorMessage}`);
-          await errorAttachmentsStream.append(`${iun},${documentKey},${errorMessage}`);
+          await errorAttachmentsStream.append({ IUN: iun, Attachment: documentKey, error: errorMessage });
           continue;
         }
         if (!s3State.found) {
           attachmentsNotFound++;
-          await notFoundAttachmentsStream.append(`${iun},${documentKey}`);
+          await notFoundAttachmentsStream.append({ IUN: iun, Attachment: documentKey });
           logger.warning(`Allegato non trovato su S3 per IUN ${iun} (Key: ${documentKey})`);
           continue;
         }
         if (s3State.hasDeleteMarker) {
           deleteMarkersFound++;
           attachmentsNotFound++;
-          await notFoundAttachmentsStream.append(`${iun},${documentKey}`);
+          await notFoundAttachmentsStream.append({ IUN: iun, Attachment: documentKey });
           logger.warning(`Allegato con Delete Marker su S3 per IUN ${iun} (Key: ${documentKey})`);
           continue;
         }
@@ -204,19 +179,22 @@ export async function getNotificationAttachments(
         if (docItems.length > 0) {
           const docObj = docItems[0];
           if (docObj) {
-            documentLogicalState = get<string>(docObj, 'documentLogicalState', 'UNKNOWN');
-            documentState = get<string>(docObj, 'documentState', 'UNKNOWN');
+            documentLogicalState = readString(docObj, 'documentLogicalState') ?? 'UNKNOWN';
+            documentState = readString(docObj, 'documentState') ?? 'UNKNOWN';
           }
         }
         attachmentsFound++;
-        await csvStream.append(
-          `${iun},${documentKey},${documentLogicalState},${documentState},${s3State.hasDeleteMarker}`,
-        );
+        await csvStream.append({
+          IUN: iun,
+          Attachment: documentKey,
+          documentLogicalState,
+          documentState,
+          hasDeleteMarker: s3State.hasDeleteMarker,
+        });
       }
     } catch (err: unknown) {
       errorsCount++;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.error(`Errore nell'elaborazione dell'IUN ${iun}: ${errorMsg}`);
+      logger.error(`Errore nell'elaborazione dell'IUN ${iun}: ${getErrorMessage(err)}`);
     }
   }
 

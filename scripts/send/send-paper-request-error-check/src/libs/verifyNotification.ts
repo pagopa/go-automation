@@ -1,8 +1,8 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
+import { getErrorMessage } from '@pagopa/go-common/errors';
 import { GOFileListExporter } from '@pagopa/go-common/exporters';
-import type { SendPaperRequestErrorCheckConfig } from '../types/index.js';
 import type { PaperRequestReporter } from './reporter.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
 
 export interface TimelineEvent {
   category?: string;
@@ -129,14 +129,20 @@ export function isNotificationExcluded(
  *
  * @param data - Array di documenti timeline
  * @param timestampThreshold - Limite temporale ISO (es. 120 giorni fa)
- * @param script
- * @param reporter
+ * @param script - Istanza GOScript
+ * @param reporter - Raccoglitore delle metriche dell'esecuzione
+ * @param outputDir - Cartella di output dell'esecuzione
  * @returns Array con i soli documenti che non sono stati scartati dal filtro
  */
 export async function processTimelines<
   T extends { readonly iun?: string | undefined; readonly timeline?: ReadonlyArray<TimelineEvent> | undefined },
->(data: ReadonlyArray<T>, timestampThreshold: string, script: GOScript, reporter: PaperRequestReporter): Promise<T[]> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
+>(
+  data: ReadonlyArray<T>,
+  timestampThreshold: string,
+  script: GOScript,
+  reporter: PaperRequestReporter,
+  outputDir: string,
+): Promise<T[]> {
   const cancelledOutput: string[] = [];
   const viewedOutput: string[] = [];
   const refinementOutput: string[] = [];
@@ -177,13 +183,11 @@ export async function processTimelines<
   }
 
   try {
-    const notificationCancelledPath = resolveOutputPath(script.paths, 'NOTIFICATION_CANCELLED.txt', config.outputDir);
-    const notificationViewedPath = resolveOutputPath(script.paths, 'NOTIFICATION_VIEWED.txt', config.outputDir);
-    const refinementPath = resolveOutputPath(script.paths, 'REFINEMENT.txt', config.outputDir);
-
-    const cancelledExporter = new GOFileListExporter({ outputPath: notificationCancelledPath });
-    const viewedExporter = new GOFileListExporter({ outputPath: notificationViewedPath });
-    const refinementExporter = new GOFileListExporter({ outputPath: refinementPath });
+    const cancelledExporter = new GOFileListExporter({
+      outputPath: path.join(outputDir, 'NOTIFICATION_CANCELLED.txt'),
+    });
+    const viewedExporter = new GOFileListExporter({ outputPath: path.join(outputDir, 'NOTIFICATION_VIEWED.txt') });
+    const refinementExporter = new GOFileListExporter({ outputPath: path.join(outputDir, 'REFINEMENT.txt') });
 
     await cancelledExporter.export(cancelledOutput);
     await viewedExporter.export(viewedOutput);
@@ -201,8 +205,7 @@ export async function processTimelines<
       `Filtro completato: ${cancelledOutput.length} CANCELLED, ${viewedOutput.length} VIEWED (>120gg), ${refinementOutput.length} REFINEMENT (>120gg) scartate. Mantenute: ${keptItems.length}.`,
     );
   } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : String(error);
-    logger.error(`Errore durante il salvataggio dei file di report filtro: ${errorMsg}`);
+    logger.error(`Errore durante il salvataggio dei file di report filtro: ${getErrorMessage(error)}`);
     throw error;
   }
 

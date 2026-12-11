@@ -1,9 +1,10 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
-import { GOFileListExporter } from '@pagopa/go-common/exporters';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import { GOFileListExporter, GOJSONListExporter } from '@pagopa/go-common/exporters';
 import type { SendPaperRequestErrorCheckConfig, CheckFeedbackResult } from '../types/index.js';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import { extractIun, get } from '../utils/get.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
+import { extractIun, readString } from '../utils/get.js';
 
 /** Nome della tabella DynamoDB delle timeline */
 const TIMELINES_TABLE_NAME = 'pn-Timelines';
@@ -14,11 +15,13 @@ const TIMELINES_TABLE_NAME = 'pn-Timelines';
  *
  * @param script - Istanza di GOScript per accedere ai client e logger
  * @param requestIds - Lista dei requestId da verificare
+ * @param outputDir - Cartella di output dell'esecuzione
  * @returns Oggetto CheckFeedbackResult con l'esito delle verifiche
  */
 export async function checkFeedbackFromRequestIds(
   script: GOScript,
   requestIds: ReadonlyArray<string>,
+  outputDir: string,
 ): Promise<CheckFeedbackResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const dynamoDbService = getCoreDynamoDBService(script, config);
@@ -28,13 +31,9 @@ export async function checkFeedbackFromRequestIds(
   const notFoundRequestIds: string[] = [];
   const failedRequestIds: string[] = [];
 
-  const foundFilePath = resolveOutputPath(script.paths, 'found.jsonl', config.outputDir);
-  const notFoundFilePath = resolveOutputPath(script.paths, 'not_found.txt', config.outputDir);
-  const failedFilePath = resolveOutputPath(script.paths, 'failed.txt', config.outputDir);
-
-  const foundExporter = new GOFileListExporter({ outputPath: foundFilePath });
-  const notFoundExporter = new GOFileListExporter({ outputPath: notFoundFilePath });
-  const failedExporter = new GOFileListExporter({ outputPath: failedFilePath });
+  const foundExporter = new GOJSONListExporter({ outputPath: path.join(outputDir, 'found.jsonl'), jsonl: true });
+  const notFoundExporter = new GOFileListExporter({ outputPath: path.join(outputDir, 'not_found.txt') });
+  const failedExporter = new GOFileListExporter({ outputPath: path.join(outputDir, 'failed.txt') });
   const foundStream = await foundExporter.exportStream();
   const notFoundStream = await notFoundExporter.exportStream();
   const failedStream = await failedExporter.exportStream();
@@ -82,7 +81,7 @@ export async function checkFeedbackFromRequestIds(
           // 3️⃣ Indicizza gli eventi della timeline per timelineElementId (lookup O(1))
           const eventsById = new Map<string, Record<string, unknown>>();
           for (const item of items) {
-            const elementId = get<string>(item, 'timelineElementId');
+            const elementId = readString(item, 'timelineElementId');
             if (elementId) {
               eventsById.set(elementId, item);
             }
@@ -102,7 +101,7 @@ export async function checkFeedbackFromRequestIds(
             if (feedbackEvent) {
               logger.info(`✅ Trovato feedback per ${requestId}`);
               foundRequestIds.push({ requestId, event: feedbackEvent });
-              await foundStream.append(JSON.stringify({ [requestId]: feedbackEvent }));
+              await foundStream.append({ [requestId]: feedbackEvent });
             } else {
               logger.warning(`❌ Feedback non trovato per ${requestId}`);
               notFoundRequestIds.push(requestId);
@@ -117,8 +116,7 @@ export async function checkFeedbackFromRequestIds(
           }
         }
       } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        logger.error(`❌ Errore durante la query per IUN ${iun}: ${errorMsg}`);
+        logger.error(`❌ Errore durante la query per IUN ${iun}: ${getErrorMessage(error)}`);
         for (const requestId of groupedRequestIds) {
           failedRequestIds.push(requestId);
           await failedStream.append(requestId);

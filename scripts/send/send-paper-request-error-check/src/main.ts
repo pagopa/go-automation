@@ -34,7 +34,7 @@ export async function main(script: GOScript): Promise<void> {
   const inputLines = await readInputLines(script.paths.resolvePath(config.inputFile, GOPathType.INPUT));
   reporter.setInitialTotal(inputLines.length);
 
-  await executeStepByMode(script, config, inputLines, reporter);
+  await executeStepByMode(script, config, inputLines, reporter, outputPathInfo.path);
 
   // Report finale con metriche
   const metrics = await reporter.generateReport(outputPathInfo.path, script);

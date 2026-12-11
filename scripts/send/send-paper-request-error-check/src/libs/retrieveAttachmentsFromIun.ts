@@ -1,11 +1,13 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
-import { GOFileListExporter, type GOListExporterStreamWriter } from '@pagopa/go-common/exporters';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import { GOCSVListExporter, GOJSONListExporter, type GOListExporterStreamWriter } from '@pagopa/go-common/exporters';
+import { omitUndefined } from '@pagopa/go-common/utils';
 import { getCoreDynamoDBService } from '../utils/awsClients.js';
 import type { SendPaperRequestErrorCheckConfig, RetrieveAttachmentsResult } from '../types/index.js';
-import { get, iunFromRid } from '../utils/get.js';
+import { iunFromRid, readRecords, readString } from '../utils/get.js';
 import { isNotificationOlderThanOneYear, isNotificationExcluded, type TimelineEvent } from './verifyNotification.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
 
 /** Tabelle DynamoDB coinvolte */
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
@@ -28,7 +30,7 @@ interface NotificationAarData {
 async function retrieveNotificationAttachments(
   dynamoDbService: AWSDynamoDBService,
   iun: string,
-  attachmentsStream: GOListExporterStreamWriter<string>,
+  attachmentsStream: GOListExporterStreamWriter<Record<string, unknown>>,
 ): Promise<NotificationAttachmentsData> {
   const items = await dynamoDbService.query(NOTIFICATIONS_TABLE_NAME, 'iun = :val', {
     ':val': { S: iun },
@@ -43,40 +45,28 @@ async function retrieveNotificationAttachments(
     return { attachmentKeys: [] };
   }
 
-  const sentAt = get<string>(notif, 'sentAt');
+  const sentAt = readString(notif, 'sentAt');
   const attachmentKeys: string[] = [];
 
   // Documenti notifica
-  const documents = get<Record<string, unknown>[]>(notif, 'documents', []);
-  for (const doc of documents) {
-    const ref = get<Record<string, unknown>>(doc, 'ref');
-    const key = get<string>(ref, 'key');
+  for (const doc of readRecords(notif, 'documents')) {
+    const key = readString(doc, 'ref.key');
     if (key) {
       attachmentKeys.push(key);
     }
   }
 
   // Modelli PagoPA dei destinatari
-  const recipients = get<Record<string, unknown>[]>(notif, 'recipients', []);
-  for (const recipient of recipients) {
-    const payments = get<Record<string, unknown>[]>(recipient, 'payments', []);
-    for (const payment of payments) {
-      const pagoPaForm = get<Record<string, unknown>>(payment, 'pagoPaForm');
-      const ref = get<Record<string, unknown>>(pagoPaForm, 'ref');
-      const key = get<string>(ref, 'key');
+  for (const recipient of readRecords(notif, 'recipients')) {
+    for (const payment of readRecords(recipient, 'payments')) {
+      const key = readString(payment, 'pagoPaForm.ref.key');
       if (key) {
         attachmentKeys.push(key);
       }
     }
   }
 
-  const resultPayload = {
-    iun,
-    sentAt,
-    attachments: attachmentKeys,
-  };
-
-  await attachmentsStream.append(JSON.stringify(resultPayload));
+  await attachmentsStream.append({ iun, sentAt, attachments: attachmentKeys });
 
   return {
     attachmentKeys,
@@ -90,7 +80,7 @@ async function retrieveNotificationAttachments(
 async function retrieveAARs(
   dynamoDbService: AWSDynamoDBService,
   iun: string,
-  aarStream: GOListExporterStreamWriter<string>,
+  aarStream: GOListExporterStreamWriter<Record<string, unknown>>,
 ): Promise<NotificationAarData> {
   const items = await dynamoDbService.query(TIMELINES_TABLE_NAME, 'iun = :val', {
     ':val': { S: iun },
@@ -101,27 +91,22 @@ async function retrieveAARs(
   let notificationSentAt: string | undefined;
 
   for (const item of items) {
-    notificationSentAt ??= get<string>(item, 'notificationSentAt');
+    notificationSentAt ??= readString(item, 'notificationSentAt');
 
-    const category = get<string>(item, 'category');
-    const timestamp = get<string>(item, 'timestamp');
-    const timelineElementId = get<string>(item, 'timelineElementId');
+    const category = readString(item, 'category');
+    const timestamp = readString(item, 'timestamp');
+    const timelineElementId = readString(item, 'timelineElementId');
 
     if (category) {
-      timelineEvents.push({
-        category,
-        timestamp,
-        timelineElementId,
-      });
+      timelineEvents.push({ category, ...omitUndefined({ timestamp, timelineElementId }) });
     }
 
     if (category === 'AAR_GENERATION') {
-      const details = get<Record<string, unknown>>(item, 'details');
-      const generatedAarUrl = get<string>(details, 'generatedAarUrl', '');
+      const generatedAarUrl = readString(item, 'details.generatedAarUrl');
 
       if (generatedAarUrl) {
         const legalFactKey = generatedAarUrl.replace('safestorage://', '');
-        await aarStream.append(`${iun},${legalFactKey}`);
+        await aarStream.append({ IUN: iun, fileKey: legalFactKey });
         aarKeys.push(legalFactKey);
       }
     }
@@ -139,46 +124,29 @@ async function retrieveAARs(
  *
  * @param script - Istanza di GOScript per accedere ai client ed al logger
  * @param iuns - Elenco degli IUN da elaborare
+ * @param outputDir - Cartella di output dell'esecuzione
  * @returns Risultati dell'estrazione (allegati ed AAR con separazione Glacier e Validazione PDF)
  */
 export async function retrieveAttachmentsFromIun(
   script: GOScript,
   iuns: ReadonlyArray<string>,
+  outputDir: string,
 ): Promise<RetrieveAttachmentsResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const dynamoDbService = getCoreDynamoDBService(script, config);
   const logger = script.logger;
 
-  const attachmentsFilePath = resolveOutputPath(script.paths, 'attachments.jsonl', config.outputDir);
-  const aarFilePath = resolveOutputPath(script.paths, 'aar.csv', config.outputDir);
-  const glacierEligibleFilePath = resolveOutputPath(script.paths, 'glacier_eligible_aar.csv', config.outputDir);
-  const validPdfAttachmentsFilePath = resolveOutputPath(
-    script.paths,
-    'pdf_validation_eligible_attachments.csv',
-    config.outputDir,
-  );
-  const skippedAttachmentsFilePath = resolveOutputPath(
-    script.paths,
-    'skipped_attachments_delete_marker.csv',
-    config.outputDir,
-  );
+  const csvStream = async (fileName: string): Promise<GOListExporterStreamWriter<Record<string, unknown>>> =>
+    new GOCSVListExporter<Record<string, unknown>>({ outputPath: path.join(outputDir, fileName) }).exportStream();
 
-  const attachmentsExporter = new GOFileListExporter({ outputPath: attachmentsFilePath });
-  const aarExporter = new GOFileListExporter({ outputPath: aarFilePath });
-  const glacierEligibleExporter = new GOFileListExporter({ outputPath: glacierEligibleFilePath });
-  const validPdfAttachmentsExporter = new GOFileListExporter({ outputPath: validPdfAttachmentsFilePath });
-  const skippedAttachmentsExporter = new GOFileListExporter({ outputPath: skippedAttachmentsFilePath });
-
-  const attachmentsStream = await attachmentsExporter.exportStream();
-  const aarStream = await aarExporter.exportStream();
-  const glacierEligibleStream = await glacierEligibleExporter.exportStream();
-  const validPdfAttachmentsStream = await validPdfAttachmentsExporter.exportStream();
-  const skippedAttachmentsStream = await skippedAttachmentsExporter.exportStream();
-
-  await aarStream.append('IUN,fileKey');
-  await glacierEligibleStream.append('IUN,fileKey,sentAt');
-  await validPdfAttachmentsStream.append('IUN,fileKey');
-  await skippedAttachmentsStream.append('IUN,fileKey,reason');
+  const attachmentsStream = await new GOJSONListExporter<Record<string, unknown>>({
+    outputPath: path.join(outputDir, 'attachments.jsonl'),
+    jsonl: true,
+  }).exportStream();
+  const aarStream = await csvStream('aar.csv');
+  const glacierEligibleStream = await csvStream('glacier_eligible_aar.csv');
+  const validPdfAttachmentsStream = await csvStream('pdf_validation_eligible_attachments.csv');
+  const skippedAttachmentsStream = await csvStream('skipped_attachments_delete_marker.csv');
 
   let attachmentsExtractedCount = 0;
   let aarsExtractedCount = 0;
@@ -219,12 +187,12 @@ export async function retrieveAttachmentsFromIun(
 
         if (isOlder1Y) {
           glacierEligibleAarKeys.push(`${itemLine},${effectiveSentAt ?? 'UNKNOWN'}`);
-          await glacierEligibleStream.append(`${iun},${k},${effectiveSentAt ?? 'UNKNOWN'}`);
+          await glacierEligibleStream.append({ IUN: iun, fileKey: k, sentAt: effectiveSentAt ?? 'UNKNOWN' });
         } else {
           skippedAarActiveTierCount++;
           if (!exclusionResult.excluded) {
             validPdfAttachmentKeys.push(itemLine);
-            await validPdfAttachmentsStream.append(`${iun},${k}`);
+            await validPdfAttachmentsStream.append({ IUN: iun, fileKey: k });
           }
         }
       }
@@ -237,16 +205,15 @@ export async function retrieveAttachmentsFromIun(
 
         if (!exclusionResult.excluded) {
           validPdfAttachmentKeys.push(itemLine);
-          await validPdfAttachmentsStream.append(`${iun},${k}`);
+          await validPdfAttachmentsStream.append({ IUN: iun, fileKey: k });
         } else {
           skippedAttachmentsDeleteMarkerCount++;
-          await skippedAttachmentsStream.append(`${iun},${k},${exclusionResult.reason ?? 'EXCLUDED'}`);
+          await skippedAttachmentsStream.append({ IUN: iun, fileKey: k, reason: exclusionResult.reason ?? 'EXCLUDED' });
         }
       }
     } catch (err) {
       errorsCount++;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      logger.error(`Errore durante il recupero per IUN ${iun}: ${errorMsg}`);
+      logger.error(`Errore durante il recupero per IUN ${iun}: ${getErrorMessage(err)}`);
     }
   }
 

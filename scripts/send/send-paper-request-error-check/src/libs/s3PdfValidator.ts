@@ -1,12 +1,14 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
 import type { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import type { AWSS3Service } from '@pagopa/go-aws/s3';
-import { GOFileListExporter } from '@pagopa/go-common/exporters';
+import { GOConcurrencyPool } from '@pagopa/go-common/concurrency';
+import { GOCSVListExporter, type GOListExporterStreamWriter } from '@pagopa/go-common/exporters';
+import { isError } from '@pagopa/go-common/utils';
 import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClients.js';
 import type { SendPaperRequestErrorCheckConfig, PdfValidationResult } from '../types/index.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
-import { get } from '../utils/get.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
+import { readString } from '../utils/get.js';
 import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
 
 const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
@@ -55,12 +57,10 @@ async function validatePDFMagicBytes(
       error: isPdf ? undefined : 'InvalidMagicBytes',
     };
   } catch (err: unknown) {
-    const errorObj = err as { name?: string; message?: string };
-    const errorType = errorObj.name ?? 'UnknownError';
     return {
       fileKey,
       valid: false,
-      error: errorType,
+      error: isError(err) ? err.name : 'UnknownError',
     };
   }
 }
@@ -70,11 +70,13 @@ async function validatePDFMagicBytes(
  *
  * @param script - Istanza GOScript
  * @param inputKeys - Elenco delle chiavi S3 o righe CSV da validare
+ * @param outputDir - Cartella di output dell'esecuzione
  * @returns Risultati aggregati della validazione PDF
  */
 export async function validateS3Pdfs(
   script: GOScript,
-  inputKeys?: ReadonlyArray<string>,
+  inputKeys: ReadonlyArray<string> | undefined,
+  outputDir: string,
 ): Promise<PdfValidationResult> {
   const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
   const s3Service = getConfinfoS3Service(script, config);
@@ -118,7 +120,7 @@ export async function validateS3Pdfs(
               const notifItems = await dynamoDbService.query(NOTIFICATIONS_TABLE_NAME, 'iun = :val', {
                 ':val': { S: iun },
               });
-              const retrievedSentAt = notifItems[0] ? get<string>(notifItems[0], 'sentAt') : undefined;
+              const retrievedSentAt = readString(notifItems[0], 'sentAt');
               sentAtCache.set(iun, retrievedSentAt);
             } catch {
               sentAtCache.set(iun, undefined);
@@ -158,53 +160,40 @@ export async function validateS3Pdfs(
     `Inizio validazione magic bytes su ${fileKeys.length} oggetti S3 nel bucket [${bucket}] (Concorrenza: ${concurrency})...`,
   );
 
-  const validPdfsFile = resolveOutputPath(script.paths, 'valid_pdfs.csv', config.outputDir);
-  const invalidPdfsFile = resolveOutputPath(script.paths, 'invalid_pdfs.csv', config.outputDir);
-  const errorsFile = resolveOutputPath(script.paths, 'pdf_validation_errors.csv', config.outputDir);
+  const csvStream = async (fileName: string): Promise<GOListExporterStreamWriter<Record<string, unknown>>> =>
+    new GOCSVListExporter<Record<string, unknown>>({ outputPath: path.join(outputDir, fileName) }).exportStream();
 
-  const validExporter = new GOFileListExporter({ outputPath: validPdfsFile });
-  const invalidExporter = new GOFileListExporter({ outputPath: invalidPdfsFile });
-  const errorsExporter = new GOFileListExporter({ outputPath: errorsFile });
-
-  const validStream = await validExporter.exportStream();
-  const invalidStream = await invalidExporter.exportStream();
-  const errorsStream = await errorsExporter.exportStream();
-
-  await validStream.append('fileKey');
-  await invalidStream.append('fileKey,reason');
-  await errorsStream.append('fileKey,error');
+  const validStream = await csvStream('valid_pdfs.csv');
+  const invalidStream = await csvStream('invalid_pdfs.csv');
+  const errorsStream = await csvStream('pdf_validation_errors.csv');
 
   let validPdfCount = 0;
   let invalidPdfCount = 0;
   let errorCount = 0;
 
-  // Elaborazione a blocchi di concorrenza
-  for (let i = 0; i < fileKeys.length; i += concurrency) {
-    const batch = fileKeys.slice(i, i + concurrency);
-    logger.info(`Validazione batch [${i + 1}-${Math.min(i + concurrency, fileKeys.length)}/${fileKeys.length}]...`);
-
-    const promises = batch.map(async (fileKey) => validatePDFMagicBytes(s3Service, bucket, fileKey));
-    const results = await Promise.all(promises);
-
-    for (const res of results) {
-      if (res.valid) {
-        validPdfCount++;
-        await validStream.append(res.fileKey);
-      } else if (res.error === 'InvalidObjectState' && isAarFileKey(res.fileKey)) {
-        logger.info(
-          `ℹ️ File AAR ${res.fileKey} è in tier Glacier (non accessibile immediatamente), escluso dalla validazione PDF.`,
-        );
-      } else if (res.error === 'InvalidMagicBytes') {
-        invalidPdfCount++;
-        logger.warning(`❌ PDF Non Valido (Magic Bytes errati): ${res.fileKey}`);
-        await invalidStream.append(`${res.fileKey},InvalidMagicBytes`);
-      } else {
-        errorCount++;
-        logger.error(`⚠️ Errore durante il check del file ${res.fileKey}: ${res.error}`);
-        await errorsStream.append(`${res.fileKey},${res.error ?? 'Unknown'}`);
-      }
+  await new GOConcurrencyPool(concurrency).runEach(fileKeys, async (fileKey, index) => {
+    if (index % concurrency === 0) {
+      logger.info(`Validazione [${index + 1}/${fileKeys.length}]...`);
     }
-  }
+
+    const res = await validatePDFMagicBytes(s3Service, bucket, fileKey);
+    if (res.valid) {
+      validPdfCount++;
+      await validStream.append({ fileKey: res.fileKey });
+    } else if (res.error === 'InvalidObjectState' && isAarFileKey(res.fileKey)) {
+      logger.info(
+        `ℹ️ File AAR ${res.fileKey} è in tier Glacier (non accessibile immediatamente), escluso dalla validazione PDF.`,
+      );
+    } else if (res.error === 'InvalidMagicBytes') {
+      invalidPdfCount++;
+      logger.warning(`❌ PDF Non Valido (Magic Bytes errati): ${res.fileKey}`);
+      await invalidStream.append({ fileKey: res.fileKey, reason: 'InvalidMagicBytes' });
+    } else {
+      errorCount++;
+      logger.error(`⚠️ Errore durante il check del file ${res.fileKey}: ${res.error}`);
+      await errorsStream.append({ fileKey: res.fileKey, error: res.error ?? 'Unknown' });
+    }
+  });
 
   logger.info(`Validazione PDF completata.`);
 

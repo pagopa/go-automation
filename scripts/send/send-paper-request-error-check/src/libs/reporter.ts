@@ -1,8 +1,7 @@
-import { mkdir } from 'node:fs/promises';
-import path from 'path';
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
-import { GOFileListExporter, GOJSONListExporter } from '@pagopa/go-common/exporters';
-import { extractIun, get } from '../utils/get.js';
+import { GOCSVListExporter, GOJSONFileExporter } from '@pagopa/go-common/exporters';
+import { extractIun, readRecord, readString } from '../utils/get.js';
 import type {
   CheckFeedbackResult,
   GetNotificationAttachmentsResult,
@@ -12,7 +11,30 @@ import type {
   RetrieveGlacierResult,
   VerifyPcRetryResult,
 } from '../types/index.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
+
+/** Metriche scritte in `summary_report.csv`, nell'ordine delle righe */
+const SUMMARY_CSV_METRICS: ReadonlyArray<keyof PaperRequestMetrics> = [
+  'totalInitialRequestIds',
+  'canceledCount',
+  'perfectedCount',
+  'viewedCount',
+  'refinedCount',
+  'invalidAttachmentsCount',
+  'toResubmitCount',
+  'withFeedback',
+  'withoutFeedback',
+  'failedFeedbackCount',
+  'glacierRestoredCount',
+  'glacierEligibleAarCount',
+  'pdfEligibleAttachmentsCount',
+  'skippedAttachmentsDeleteMarkerCount',
+  'skippedAarActiveTierCount',
+  'attachmentsFoundCount',
+  'validPdfCount',
+  'invalidPdfCount',
+  'timelinesFetchedCount',
+  'errorsCount',
+];
 
 /**
  * Gestore delle metriche e della generazione del report finale di elaborazione.
@@ -162,7 +184,7 @@ export class PaperRequestReporter {
    * Genera i report finali (`summary_report.json` e `summary_report.csv`) e stampa la tabella riepilogativa su console.
    *
    * @param outputDir - Cartella di destinazione dei file di report
-   * @param script
+   * @param script - Istanza GOScript per il logging
    */
   public async generateReport(outputDir: string, script: GOScript): Promise<PaperRequestMetrics> {
     const timestamp = new Date().toISOString();
@@ -175,30 +197,26 @@ export class PaperRequestReporter {
       const cf = this.checkFeedbackResult;
 
       // 1. with_feedback.csv
-      withFeedbackPath = resolveOutputPath(script.paths, 'with_feedback.csv', outputDir);
-      const withFeedbackLines = [
-        'requestId,iun,feedbackType,timelineElementId,timestamp,details',
-        ...cf.foundRequestIds.map((item) => {
-          const iun = extractIun(item.requestId);
-          const category = get<string>(item.event, 'category', 'UNKNOWN');
-          const elementId = get<string>(item.event, 'timelineElementId', '');
-          const eventTimestamp = get<string>(item.event, 'timestamp', '');
-          const detailsObj = get<Record<string, unknown> | undefined>(item.event, 'details');
-          const detailsStr = detailsObj ? `"${JSON.stringify(detailsObj).replace(/"/g, '""')}"` : '';
-          return `"${item.requestId}","${iun}","${category}","${elementId}","${eventTimestamp}",${detailsStr}`;
+      withFeedbackPath = path.join(outputDir, 'with_feedback.csv');
+      await new GOCSVListExporter<Record<string, unknown>>({ outputPath: withFeedbackPath }).export(
+        cf.foundRequestIds.map((item) => {
+          const details = readRecord(item.event, 'details');
+          return {
+            requestId: item.requestId,
+            iun: extractIun(item.requestId),
+            feedbackType: readString(item.event, 'category') ?? 'UNKNOWN',
+            timelineElementId: readString(item.event, 'timelineElementId') ?? '',
+            timestamp: readString(item.event, 'timestamp') ?? '',
+            details: details ? JSON.stringify(details) : '',
+          };
         }),
-      ];
-      const withFeedbackExporter = new GOFileListExporter({ outputPath: withFeedbackPath });
-      await withFeedbackExporter.export(withFeedbackLines);
+      );
 
       // 2. without_feedback.csv
-      withoutFeedbackPath = resolveOutputPath(script.paths, 'without_feedback.csv', outputDir);
-      const withoutFeedbackLines = [
-        'requestId,iun',
-        ...cf.notFoundRequestIds.map((rid) => `"${rid}","${extractIun(rid)}"`),
-      ];
-      const withoutFeedbackExporter = new GOFileListExporter({ outputPath: withoutFeedbackPath });
-      await withoutFeedbackExporter.export(withoutFeedbackLines);
+      withoutFeedbackPath = path.join(outputDir, 'without_feedback.csv');
+      await new GOCSVListExporter<Record<string, unknown>>({ outputPath: withoutFeedbackPath }).export(
+        cf.notFoundRequestIds.map((rid) => ({ requestId: rid, iun: extractIun(rid) })),
+      );
 
       stepDetails['checkFeedback'] = {
         totalChecked: cf.totalChecked,
@@ -286,44 +304,15 @@ export class PaperRequestReporter {
       stepDetails,
     };
 
-    // 1. Salvataggio JSON via GOJSONListExporter
+    // 1. Salvataggio JSON
     const jsonPath = path.join(outputDir, 'summary_report.json');
+    await new GOJSONFileExporter({ outputPath: jsonPath }).export(reportData);
 
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- output path is generated through GOPaths or explicit operator-provided path.
-    await mkdir(path.dirname(jsonPath), { recursive: true });
-
-    const jsonExporter = new GOJSONListExporter({ outputPath: jsonPath, jsonl: false });
-    await jsonExporter.export([reportData]);
-
-    await jsonExporter.export([reportData]);
-
-    // 2. Salvataggio CSV via GOFileListExporter
-    const csvPath = resolveOutputPath(script.paths, 'summary_report.csv', outputDir);
-    const csvLines = [
-      'Metric,Value',
-      `totalInitialRequestIds,${this.metrics.totalInitialRequestIds}`,
-      `canceledCount,${this.metrics.canceledCount}`,
-      `perfectedCount,${this.metrics.perfectedCount}`,
-      `viewedCount,${this.metrics.viewedCount}`,
-      `refinedCount,${this.metrics.refinedCount}`,
-      `invalidAttachmentsCount,${this.metrics.invalidAttachmentsCount}`,
-      `toResubmitCount,${this.metrics.toResubmitCount}`,
-      `withFeedback,${this.metrics.withFeedback}`,
-      `withoutFeedback,${this.metrics.withoutFeedback}`,
-      `failedFeedbackCount,${this.metrics.failedFeedbackCount ?? 0}`,
-      `glacierRestoredCount,${this.metrics.glacierRestoredCount}`,
-      `glacierEligibleAarCount,${this.metrics.glacierEligibleAarCount ?? 0}`,
-      `pdfEligibleAttachmentsCount,${this.metrics.pdfEligibleAttachmentsCount ?? 0}`,
-      `skippedAttachmentsDeleteMarkerCount,${this.metrics.skippedAttachmentsDeleteMarkerCount ?? 0}`,
-      `skippedAarActiveTierCount,${this.metrics.skippedAarActiveTierCount ?? 0}`,
-      `attachmentsFoundCount,${this.metrics.attachmentsFoundCount ?? 0}`,
-      `validPdfCount,${this.metrics.validPdfCount ?? 0}`,
-      `invalidPdfCount,${this.metrics.invalidPdfCount ?? 0}`,
-      `timelinesFetchedCount,${this.metrics.timelinesFetchedCount ?? 0}`,
-      `errorsCount,${this.metrics.errorsCount ?? 0}`,
-    ];
-    const fileExporter = new GOFileListExporter({ outputPath: csvPath });
-    await fileExporter.export(csvLines);
+    // 2. Salvataggio CSV
+    const csvPath = path.join(outputDir, 'summary_report.csv');
+    await new GOCSVListExporter<Record<string, unknown>>({ outputPath: csvPath }).export(
+      SUMMARY_CSV_METRICS.map((metric) => ({ Metric: metric, Value: this.metrics[metric] ?? 0 })),
+    );
 
     // 3. Stampa tabella di riepilogo a console
     script.logger.section('SUMMARY REPORT METRICS');

@@ -23,6 +23,7 @@ async function runCheckFeedbackStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<CheckFeedbackResult> {
   script.logger.section('Step: Check Analog Feedback');
   if (inputLines.length === 0) {
@@ -39,7 +40,7 @@ async function runCheckFeedbackStep(
       failedRequestIds: [],
     };
   }
-  const result = await checkFeedbackFromRequestIds(script, inputLines);
+  const result = await checkFeedbackFromRequestIds(script, inputLines, outputDir);
   reporter.recordCheckFeedback(result);
   const failedMsg = result.failedCount > 0 ? `, ${result.failedCount} falliti` : '';
   script.logger.info(
@@ -52,13 +53,14 @@ async function runGetAttachmentsStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<void> {
   script.logger.section('Step: Check Notification Attachments');
   if (inputLines.length === 0) {
     script.logger.warning('Nessun attachment da scaricare.');
     return;
   }
-  const result = await getNotificationAttachments(script, inputLines);
+  const result = await getNotificationAttachments(script, inputLines, outputDir);
   reporter.recordGetNotificationAttachments(result);
   script.logger.info(
     `Risultato Get Attachments: ${result.attachmentsFound} allegati trovati in ${result.totalProcessed} notifiche, di cui ${result.deleteMarkersFound} con delete marker.`,
@@ -69,6 +71,7 @@ async function runRetrieveAttachmentsStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<RetrieveAttachmentsResult> {
   script.logger.section('Step: Retrieve Attachments key & AARs key from IUN');
   if (inputLines.length === 0) {
@@ -81,7 +84,7 @@ async function runRetrieveAttachmentsStep(
       extractedKeys: [],
     };
   }
-  const result = await retrieveAttachmentsFromIun(script, inputLines);
+  const result = await retrieveAttachmentsFromIun(script, inputLines, outputDir);
   reporter.recordRetrieveAttachments(result);
   script.logger.info(
     `Risultato Retrieve Attachments: ${result.attachmentsExtractedCount} allegati e ${result.aarsExtractedCount} AAR estratti da ${result.totalIuns} IUN.`,
@@ -93,9 +96,10 @@ async function runRetrieveGlacierStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<void> {
   script.logger.section('Step: Retrieve Glacier S3');
-  const result = await retrieveGlacierS3(script, inputLines);
+  const result = await retrieveGlacierS3(script, inputLines, outputDir);
   reporter.recordGlacierRestore(result);
   if (result.skippedByUser) {
     script.logger.info("Restore da Glacier saltato su scelta dell'utente. Proseguimento al passaggio successivo.");
@@ -110,9 +114,10 @@ async function runValidatePdfStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<void> {
   script.logger.section('Step: Validate S3 PDFs (Magic Bytes)');
-  const result = await validateS3Pdfs(script, inputLines);
+  const result = await validateS3Pdfs(script, inputLines, outputDir);
   reporter.recordPdfValidation(result);
   script.logger.info(
     `Risultato Validazione PDF: ${result.validPdfCount}/${result.totalChecked} validi, ${result.invalidPdfCount} non validi, ${result.errorCount} errori.`,
@@ -123,6 +128,7 @@ async function runFetchTimelinesStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<string[]> {
   script.logger.section('Step: Check notification status (REFINEMENT, VIEWED, CANCELLED)');
   if (inputLines.length === 0) {
@@ -131,7 +137,7 @@ async function runFetchTimelinesStep(
     );
     return [];
   }
-  const result = await fetchTimelines(script, reporter, inputLines);
+  const result = await fetchTimelines(script, reporter, outputDir, inputLines);
   reporter.recordFetchTimelines(result);
   script.logger.info(
     `Risultato Fetch Timelines: ${result.timelinesFetchedCount}/${result.totalIuns} timeline scaricate, ${result.emptyTimelinesCount} vuote, ${result.errorsCount} errori.`,
@@ -143,13 +149,14 @@ async function runVerifyPcRetryStep(
   script: GOScript,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<void> {
   script.logger.section('Step: Verify PCRETRY on pn-EcRichiesteMetadati (Confinfo)');
   if (inputLines.length === 0) {
     script.logger.warning('Nessun requestId disponibile per la verifica PCRETRY. Step saltato.');
     return;
   }
-  const result = await verifyPcRetry(script, inputLines);
+  const result = await verifyPcRetry(script, inputLines, outputDir);
   reporter.recordVerifyPcRetry(result);
   script.logger.info(
     `Risultato Verifica PCRETRY: ${result.toResubmitCount} da risottomettere, ${result.discardedCount} scartati (senza errori), ${result.errorsCount} errori su ${result.totalChecked} verificati.`,
@@ -161,13 +168,14 @@ export async function executeStepByMode(
   config: SendPaperRequestErrorCheckConfig,
   inputLines: string[],
   reporter: PaperRequestReporter,
+  outputDir: string,
 ): Promise<void> {
   const isAll = config.mode === 'all';
   let currentLines = inputLines;
   let pendingRequestIdsForPcRetry = inputLines;
 
   if (config.mode === 'check-feedback' || isAll) {
-    const feedbackResult = await runCheckFeedbackStep(script, currentLines, reporter);
+    const feedbackResult = await runCheckFeedbackStep(script, currentLines, reporter, outputDir);
     if (isAll) {
       currentLines = [...feedbackResult.notFoundRequestIds];
       pendingRequestIdsForPcRetry = [...feedbackResult.notFoundRequestIds];
@@ -184,7 +192,7 @@ export async function executeStepByMode(
   }
 
   if (config.mode === 'fetch-timelines' || isAll) {
-    currentLines = await runFetchTimelinesStep(script, currentLines, reporter);
+    currentLines = await runFetchTimelinesStep(script, currentLines, reporter, outputDir);
     if (isAll) {
       const survivedIunSet = new Set(currentLines);
       pendingRequestIdsForPcRetry = pendingRequestIdsForPcRetry.filter((rid) => survivedIunSet.has(extractIun(rid)));
@@ -193,11 +201,11 @@ export async function executeStepByMode(
 
   let retrieveResult: RetrieveAttachmentsResult | undefined;
   if (config.mode === 'retrieve-attachments' || isAll) {
-    retrieveResult = await runRetrieveAttachmentsStep(script, currentLines, reporter);
+    retrieveResult = await runRetrieveAttachmentsStep(script, currentLines, reporter, outputDir);
   }
 
   if (config.mode === 'get-attachments' || isAll) {
-    await runGetAttachmentsStep(script, currentLines, reporter);
+    await runGetAttachmentsStep(script, currentLines, reporter, outputDir);
   }
 
   if (config.mode === 'retrieve-glacier' || isAll) {
@@ -208,10 +216,10 @@ export async function executeStepByMode(
           'Nessun file AAR con notifica più vecchia di 1 anno per il ripristino da Glacier. Step saltato.',
         );
       } else {
-        await runRetrieveGlacierStep(script, glacierLines, reporter);
+        await runRetrieveGlacierStep(script, glacierLines, reporter, outputDir);
       }
     } else {
-      await runRetrieveGlacierStep(script, currentLines, reporter);
+      await runRetrieveGlacierStep(script, currentLines, reporter, outputDir);
     }
   }
 
@@ -223,15 +231,15 @@ export async function executeStepByMode(
           'Nessun allegato idoneo per la validazione PDF (notifiche con delete marker/annullate o nessun allegato). Step saltato.',
         );
       } else {
-        await runValidatePdfStep(script, pdfLines, reporter);
+        await runValidatePdfStep(script, pdfLines, reporter, outputDir);
       }
     } else {
-      await runValidatePdfStep(script, currentLines, reporter);
+      await runValidatePdfStep(script, currentLines, reporter, outputDir);
     }
   }
 
   if (config.mode === 'verify-pcretry' || isAll) {
     const pcRetryLines = isAll ? pendingRequestIdsForPcRetry : currentLines;
-    await runVerifyPcRetryStep(script, pcRetryLines, reporter);
+    await runVerifyPcRetryStep(script, pcRetryLines, reporter, outputDir);
   }
 }
