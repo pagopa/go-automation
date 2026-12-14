@@ -2,12 +2,12 @@
  * Known services for the pn-tokenExchangeLambda-LogInvocationErrors-Alarm runbook.
  */
 
-import type { lambda } from '../../../../toolkits/send/index.js';
+import { type lambda, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /** Entry Lambda whose log group is the primary source. */
 export const LAMBDA_FUNCTION: lambda.LambdaFunction = {
   name: 'pn-tokenExchangeLambda',
-  logGroup: '/aws/lambda/pn-tokenExchangeLambda',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/pn-tokenExchangeLambda' },
   varPrefix: 'tokenExchange',
 };
 

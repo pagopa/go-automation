@@ -1,5 +1,11 @@
 # @pagopa/go-common
 
+## 1.0.0-next.7
+
+### Patch Changes
+
+- [`ccc4657`](https://github.com/pagopa/go-automation/commit/ccc465730e8281efb23dd6017f4531d3cf8febbe) - Aggiorna le dipendenze: `undici` alla 8.14.1 in go-common, i client AWS SDK alla 3.1187.0 in go-aws e go-runbook.
+
 ## 1.0.0-next.6
 
 ### Minor Changes

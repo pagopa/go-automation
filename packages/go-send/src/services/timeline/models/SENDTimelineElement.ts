@@ -23,4 +23,6 @@ export interface SENDTimelineElement {
 
   /** Timestamp when the event occurred (ISO 8601 format) */
   readonly timestamp: string;
+
+  readonly record?: Readonly<Record<string, unknown>>;
 }

@@ -16,6 +16,16 @@ import { OperationalStep } from '../../../../common/steps/OperationalStep.js';
 import type { OperationalContext } from '../../../../common/services/OperationalContext.js';
 import type { OperationalServiceName } from '../../../../common/services/OperationalServiceName.js';
 import type { CloudWatchLogsRows } from '../../../../common/steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
+import type { AccountLogGroup } from '../../../../common/accounts/AccountLogGroup.js';
+import type { AwsAccountSelection } from '../../../../common/accounts/AwsAccountSelection.js';
+import type { LogTarget } from '../../../../common/accounts/LogTarget.js';
+import {
+  accountSelectionOf,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
+} from '../../../../common/accounts/accountLogGroups.js';
 
 /**
  * Configuration for {@link QueryServiceLogsStep}.
@@ -23,7 +33,7 @@ import type { CloudWatchLogsRows } from '../../../../common/steps/aws/cloudwatch
 export interface QueryServiceLogsConfig {
   readonly id: string;
   readonly label: string;
-  readonly logGroups: ReadonlyArray<string>;
+  readonly logGroups: ReadonlyArray<string | AccountLogGroup>;
   readonly timeRangeFromParams: TimeRangeFromParams;
   readonly queryTemplateOverride?: string;
 }
@@ -47,6 +57,11 @@ export class QueryServiceLogsStep extends OperationalStep<CloudWatchLogsRows> im
   readonly label: string;
   readonly kind: StepKind = 'data';
 
+  /** The names of the log groups in the environment of the execution. */
+  private names(context: OperationalContext): ReadonlyArray<string> {
+    return this.config.logGroups.map((logGroup) => logGroupNameIn(logGroup, context.params));
+  }
+
   private readonly queryTemplate: string;
 
   /**
@@ -58,6 +73,7 @@ export class QueryServiceLogsStep extends OperationalStep<CloudWatchLogsRows> im
     this.id = config.id;
     this.label = config.label;
     this.queryTemplate = config.queryTemplateOverride ?? SEND_API_GW_PROFILE.serviceLog.queryTemplate;
+    accountSelectionOf(config.id, config.logGroups);
     if (!this.queryTemplate.includes(SERVICE_LOG_FILTER_CLAUSE)) {
       throw new Error(
         `QueryServiceLogsStep "${this.id}": queryTemplate must contain the ${SERVICE_LOG_FILTER_CLAUSE} placeholder; ` +
@@ -73,7 +89,7 @@ export class QueryServiceLogsStep extends OperationalStep<CloudWatchLogsRows> im
       queryKind: 'service-log',
       identifierMode: identifier?.kind ?? 'none',
       ...(identifier !== undefined ? { query: this.buildQuery(identifier) } : {}),
-      logGroups: [...this.config.logGroups],
+      logGroups: this.config.logGroups.map((logGroup) => logGroupNameIn(logGroup, context.params)),
     };
   }
 
@@ -83,7 +99,15 @@ export class QueryServiceLogsStep extends OperationalStep<CloudWatchLogsRows> im
    * @returns The required service names
    */
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices(this.config.logGroups);
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, this.config.logGroups);
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, this.config.logGroups);
   }
 
   override async execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>> {
@@ -96,7 +120,7 @@ export class QueryServiceLogsStep extends OperationalStep<CloudWatchLogsRows> im
           output: [],
           coverage: [
             {
-              source: this.config.logGroups.join(', '),
+              source: this.names(context).join(', '),
               complete: false,
               reason: 'skipped',
               detail: 'trace id e fallback mancanti',
@@ -116,7 +140,7 @@ export class QueryServiceLogsStep extends OperationalStep<CloudWatchLogsRows> im
         );
       } catch (error: unknown) {
         const message = getErrorMessage(error);
-        new ApiGwReporter(context.services.reporter).queryFailed(this.config.logGroups, message);
+        new ApiGwReporter(context.services.reporter).queryFailed(this.names(context), message);
         throw error;
       }
 

@@ -1,4 +1,4 @@
-import type { service } from '../../../../toolkits/send/index.js';
+import { type service, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /** The FATAL lines of the documented query, distinct by message. */
 const EXTERNAL_CHANNEL_FATAL_QUERY = `filter level like "FATAL" or (level like "ERROR" and @message like "* FATAL *") or @message like "ALLARM!"
@@ -10,6 +10,6 @@ const EXTERNAL_CHANNEL_FATAL_QUERY = `filter level like "FATAL" or (level like "
 export const SERVICE: service.ServiceDescriptor = {
   name: 'pn-external-channel',
   varPrefix: 'externalChannel',
-  logGroup: '/aws/ecs/pn-external-channel',
+  logGroup: { account: SEND_ACCOUNTS.confinfo, name: '/aws/ecs/pn-external-channel' },
   queryOverride: EXTERNAL_CHANNEL_FATAL_QUERY,
 };

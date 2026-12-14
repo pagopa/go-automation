@@ -10,6 +10,7 @@ import type { ApiGwAlarmConfig } from '../types/ApiGwAlarmConfig.js';
 import type { ApiGwService } from '../../../../common/families/apigw/types/ApiGwService.js';
 import { getEffectiveExecutionLogGroup, isExecutionLogEnabled } from './executionLogEnablement.js';
 import { validateApiGwAlarmConfig } from './validateApiGwAlarmConfig.js';
+import type { AccountLogGroup } from '../../../../common/accounts/AccountLogGroup.js';
 
 const DEFAULT_MIN_STATUS_CODE = 500;
 
@@ -24,7 +25,7 @@ export interface ApiGwAlarmBuildContext {
   readonly allServices: ReadonlyArray<ApiGwService>;
   readonly servicesInRunbook: ReadonlySet<string>;
   readonly executionLogEnabled: boolean;
-  readonly effectiveExecutionLogGroup?: string;
+  readonly effectiveExecutionLogGroup?: string | AccountLogGroup;
   readonly runbookContext: ApiGwRunbookContext;
 }
 

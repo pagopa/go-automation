@@ -284,7 +284,7 @@ export interface ApiGwRunbookContext {
     readonly kind: 'apigw';
     readonly product: RunbookProduct;
     readonly services: ReadonlyArray<ApiGwService>;
-    readonly apiGwLogGroup: string;
+    readonly apiGwLogGroup: string | AccountLogGroup;
     readonly queryProfileId: string;
     readonly traceIdVar?: string;
     readonly traceIdLabel?: string;
@@ -296,8 +296,8 @@ export interface ApiGwRunbookContext {
 ```ts
 export interface ApiGwService {
     readonly name: string;
-    readonly logGroup: string;
-    readonly executionLogGroup?: string;
+    readonly logGroup: string | AccountLogGroup;
+    readonly executionLogGroup?: string | AccountLogGroup;
     readonly varPrefix: string;
     readonly queryOverride?: string;
     readonly exclusions?: ReadonlyArray<TreeExclusion>;
@@ -475,7 +475,7 @@ export declare class ParseApiGwErrorsStep implements Step<ApiGwErrorInfo> {
 export interface PrepareApiGwSectionConfig {
     readonly id: string;
     readonly label: string;
-    readonly apiGwLogGroup: string;
+    readonly apiGwLogGroup: string | AccountLogGroup;
 }
 ```
 
@@ -499,7 +499,7 @@ export interface QueryApiGwExecutionLogsConfig {
     readonly id: string;
     readonly label: string;
     readonly fromStep: string;
-    readonly executionLogGroup?: string;
+    readonly executionLogGroup?: string | AccountLogGroup;
     readonly minStatusCode?: number;
     readonly timeRangeFromParams: TimeRangeFromParams;
     readonly spec: ExecutionLogSpec;
@@ -527,7 +527,10 @@ export declare class QueryApiGwExecutionLogsStep extends OperationalStep<CloudWa
     constructor(config: QueryApiGwExecutionLogsConfig);
     getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
+    private readLogGroups;
     private buildUnavailableResult;
     private buildExecutionLogQuery;
 }
@@ -600,6 +603,8 @@ export declare class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchL
     constructor(config: CloudWatchLogsQueryConfig);
     getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
     requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
 }
 ```
@@ -637,7 +642,7 @@ export declare function defineInteropK8sAlarm(spec: InteropK8sAlarmSpec): Intero
 ### `executeCloudWatchLogsQuery` (value)
 
 ```ts
-export declare function executeCloudWatchLogsQuery(context: OperationalContext, logGroups: ReadonlyArray<string>, query: string, timeRange: TimeRange, options: Omit<AWSCloudWatchLogsQueryOptions, 'signal'>): Promise<ExecutedCloudWatchLogsQuery>;
+export declare function executeCloudWatchLogsQuery(context: OperationalContext, logGroups: ReadonlyArray<string | AccountLogGroup>, query: string, timeRange: TimeRange, options: Omit<AWSCloudWatchLogsQueryOptions, 'signal'>): Promise<ExecutedCloudWatchLogsQuery>;
 ```
 
 ## namespace `interop` (value)
@@ -1514,6 +1519,7 @@ export type OperationalServiceName = Exclude<keyof ServiceRegistry, keyof Workfl
 export declare abstract class OperationalStep<TOutput = unknown> {
     abstract requiredServices(): ReadonlyArray<OperationalServiceName>;
     accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
     abstract execute(context: OperationalContext): Promise<StepResult<TOutput>>;
 }
 ```
@@ -1649,7 +1655,7 @@ export interface PrepareServiceSectionConfig {
     readonly id: string;
     readonly label: string;
     readonly serviceName: string;
-    readonly logGroup: string;
+    readonly logGroup: string | AccountLogGroup;
 }
 ```
 
@@ -1696,7 +1702,7 @@ export interface ServiceAlarmConfig {
 ```ts
 export interface ServiceDescriptor {
     readonly name: string;
-    readonly logGroup: string;
+    readonly logGroup: string | AccountLogGroup;
     readonly varPrefix: string;
     readonly queryOverride?: string;
     readonly traceQueryOverride?: string;

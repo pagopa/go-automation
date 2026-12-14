@@ -2,12 +2,12 @@
  * Known services for the pn-lollipopAuthorizerLambda-LogInvocationErrors-Alarm runbook.
  */
 
-import { type lambda, SEND_DOWNSTREAMS } from '../../../../toolkits/send/index.js';
+import { type lambda, SEND_DOWNSTREAMS, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /** Entry Lambda whose log group is the primary source. */
 export const LAMBDA_FUNCTION: lambda.LambdaFunction = {
   name: 'pn-lollipopAuthorizerLambda',
-  logGroup: '/aws/lambda/pn-lollipopAuthorizerLambda',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/pn-lollipopAuthorizerLambda' },
   varPrefix: 'lollipopAuthorizer',
   eventSource: 'api-gateway-authorizer',
 };

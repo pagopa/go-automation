@@ -6,6 +6,7 @@ import type { KnownUrl } from '../../../../common/parsing/knownUrls/KnownUrl.js'
 import type { ApiGwQueryProfile } from '../profiles/ApiGwQueryProfile.js';
 import type { ApiGwAuthorizerFailureCheckConfig } from '../../../../common/families/apigw/types/ApiGwAuthorizerFailureCheckConfig.js';
 import type { ApiGwExecutionLogAnalysisMode } from '../../../../common/families/apigw/types/ApiGwExecutionLogAnalysisMode.js';
+import type { AccountLogGroup } from '../../../../common/accounts/AccountLogGroup.js';
 
 /**
  * Declarative configuration consumed by {@link createSendApiGwAlarmRunbook}.
@@ -25,7 +26,7 @@ export interface ApiGwAlarmConfig {
   /** Metadati (l'`id` è preso da {@link ApiGwAlarmConfig.id}) */
   readonly metadata: Omit<RunbookMetadata, 'id'>;
   /** Log group dell'API Gateway su cui è scattato l'allarme */
-  readonly apiGwLogGroup: string;
+  readonly apiGwLogGroup: AccountLogGroup;
   /**
    * Codice di stato HTTP minimo considerato errore. Default `500`,
    * coerente con la query canonica di `go-runbooks`.

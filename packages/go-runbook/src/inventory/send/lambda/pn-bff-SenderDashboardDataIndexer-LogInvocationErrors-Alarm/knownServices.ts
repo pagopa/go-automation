@@ -1,4 +1,4 @@
-import type { lambda } from '../../../../toolkits/send/index.js';
+import { type lambda, SEND_ACCOUNTS } from '../../../../toolkits/send/index.js';
 
 /**
  * The CloudFormation definition configures a 900-second timeout and a daily
@@ -6,7 +6,7 @@ import type { lambda } from '../../../../toolkits/send/index.js';
  */
 export const LAMBDA_FUNCTION: lambda.LambdaFunction = {
   name: 'pn-bff-SenderDashboardDataIndexer',
-  logGroup: '/aws/lambda/pn-bff-SenderDashboardDataIndexer',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/pn-bff-SenderDashboardDataIndexer' },
   varPrefix: 'senderDashboardDataIndexer',
   eventSource: 'scheduled',
   configuredTimeoutMs: 900_000,

@@ -68,6 +68,25 @@ export type { ResolvedAwsAccount } from './accounts/ResolvedAwsAccount.js';
 export type { AwsAccountErrorCode } from './accounts/AwsAccountErrorCode.js';
 export { AwsAccountError, isAwsAccountError } from './accounts/AwsAccountError.js';
 export { resolveAwsAccountSelection } from './accounts/resolveAwsAccountSelection.js';
+export { selectAwsAccounts } from './accounts/selectAwsAccounts.js';
+export { AWS_ACCOUNT_ENVIRONMENT_PARAM } from './accounts/AWS_ACCOUNT_ENVIRONMENT_PARAM.js';
+export type { AccountLogGroup } from './accounts/AccountLogGroup.js';
+export type { ResolvedAccountLogGroup } from './accounts/ResolvedAccountLogGroup.js';
+export type { LogTarget } from './accounts/LogTarget.js';
+export {
+  accountSelectionOf,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  describeAccountLogGroup,
+  isAccountLogGroup,
+  isBlankLogGroup,
+  isLogGroupValue,
+  logTargetsOf,
+  possibleAccounts,
+  resolveAccountLogGroup,
+  supportedEnvironments,
+} from './accounts/accountLogGroups.js';
 export { accountScopedContexts } from './accounts/accountScopedContexts.js';
 export type { AccountScopedContext } from './accounts/AccountScopedContext.js';
 export type { AwsAccountsPort } from './services/ports/AwsAccountsPort.js';

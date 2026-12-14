@@ -6,6 +6,7 @@ import { executeWithLogs } from '../../../../../__tests__/helpers/executeWithLog
 import { logRow } from '../../../../../__tests__/helpers/logRow.js';
 import type { RunbookLogsExecution } from '../../../../../__tests__/helpers/RunbookLogsExecution.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 
 const ALARM = 'pn-bff-WEB-noextension-Addresses-comp-5xx-ApiGwAlarm';
 const ROOT = '1-68ef9670-111111111111111111111111';
@@ -24,7 +25,7 @@ async function execute(scenario: Scenario = {}): Promise<RunbookLogsExecution> {
     buildRunbook(),
     { alarmName: ALARM, startTime: '2026-10-15T11:55:29.929Z', endTime: '2026-10-15T12:05:29.929Z' },
     (_query, [group = '']) => {
-      if (group === API_GW_LOG_GROUP) {
+      if (group === logGroupIn(API_GW_LOG_GROUP)) {
         return [
           logRow({
             status: '500',

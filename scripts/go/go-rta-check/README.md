@@ -332,8 +332,9 @@ Per non ripagare ogni volta le query CloudWatch, l'esito del **runbook (V1)** di
 
 ## Account AWS logici
 
-I runbook multi-account dichiarano solo account logici (`send/core`, `send/confinfo`).
-La rubrica che li collega agli account id sta nella configurazione:
+Ogni log group dei runbook SEND dichiara il suo account logico (`send/core` o `send/confinfo`), quindi per SEND la
+rubrica serve sempre, con le voci dell'ambiente dell'occorrenza e un profilo per ciascuno dei suoi account. La rubrica
+che collega gli account logici agli account id sta nella configurazione:
 
 | Chiave                        | Variabile d'ambiente          | Descrizione                                                                                    |
 | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |

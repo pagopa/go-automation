@@ -45,15 +45,9 @@ interface AccountSelectingStep {
   accountSelections?(): ReadonlyArray<AwsAccountSelection>;
 }
 
-/** Logical accounts declared by the runbook's steps, nested and action steps included, sorted. */
-function declaredLogicalAccounts(runbook: Runbook): ReadonlyArray<string> {
-  const accounts = new Set<string>();
-  for (const step of collectRunbookSteps(runbook)) {
-    for (const selection of (step as AccountSelectingStep).accountSelections?.() ?? []) {
-      for (const account of selection.accounts) accounts.add(account);
-    }
-  }
-  return [...accounts].sort((a, b) => a.localeCompare(b));
+/** Account selections declared by the runbook's steps, nested and action steps included, in step order. */
+function declaredAccountSelections(runbook: Runbook): ReadonlyArray<AwsAccountSelection> {
+  return collectRunbookSteps(runbook).flatMap((step) => (step as AccountSelectingStep).accountSelections?.() ?? []);
 }
 
 /**
@@ -74,7 +68,7 @@ export function resolveRunbookCacheDescriptor(alarmName: string): RunbookCacheDe
     version: runbook.metadata.version,
     hash: hashRunbookDefinition(runbook),
     occurrenceTimeWindow: { ...resolveOccurrenceTimeWindow(runbook) },
-    logicalAccounts: declaredLogicalAccounts(runbook),
+    accountSelections: declaredAccountSelections(runbook),
   };
 }
 

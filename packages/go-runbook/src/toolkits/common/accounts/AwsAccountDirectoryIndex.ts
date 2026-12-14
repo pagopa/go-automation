@@ -10,6 +10,7 @@ import type { AwsLogicalAccount } from './AwsLogicalAccount.js';
 export class AwsAccountDirectoryIndex {
   private readonly accountIds = new Map<string, string>();
   private readonly environments = new Map<string, string>();
+  private readonly products = new Map<string, Set<string>>();
 
   /**
    * @param entries - Validated directory entries
@@ -18,6 +19,9 @@ export class AwsAccountDirectoryIndex {
     for (const entry of entries) {
       this.accountIds.set(`${entry.logicalAccount}/${entry.environment}`, entry.accountId);
       this.environments.set(entry.accountId, entry.environment);
+      const products = this.products.get(entry.accountId) ?? new Set<string>();
+      products.add(entry.logicalAccount.slice(0, entry.logicalAccount.indexOf('/')));
+      this.products.set(entry.accountId, products);
     }
   }
 
@@ -36,5 +40,14 @@ export class AwsAccountDirectoryIndex {
    */
   accountIdOf(account: AwsLogicalAccount, environment: string): string | undefined {
     return this.accountIds.get(`${account}/${environment}`);
+  }
+
+  /**
+   * @param accountId - AWS account id
+   * @param product - Product, the part of a logical account before `/`
+   * @returns Whether the directory lists the account under a logical account of the product
+   */
+  belongsTo(accountId: string, product: string): boolean {
+    return this.products.get(accountId)?.has(product) ?? false;
   }
 }

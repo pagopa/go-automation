@@ -1,54 +1,105 @@
 import type { GOScript } from '@go-automation/go-script';
+import { SENDTimelineService } from '@go-automation/go-send';
+import type { AWSClientProvider } from '@pagopa/go-aws/all';
 import { AWSDynamoDBService } from '@pagopa/go-aws/dynamodb';
 import { AWSS3Service } from '@pagopa/go-aws/s3';
 import type { SendPaperRequestErrorCheckConfig } from '../types/index.js';
 
 /**
- * Risolve il nome del profilo Core a partire da aws.profiles o override.
+ * Servizi AWS di una esecuzione, creati alla prima richiesta e poi riusati da tutti i passi.
+ * La creazione è pigra: un passo che usa solo il profilo Core non richiede il profilo Confinfo.
  */
-function getCoreProfile(script: GOScript, config: SendPaperRequestErrorCheckConfig): string {
-  if (config.awsProfileCore) return config.awsProfileCore;
-  const match = script.aws.clients.profileNames.find((p) => p.toLowerCase().includes('core'));
-  if (match) return match;
-  throw new Error(
-    `Impossibile identificare il profilo AWS Core tra quelli configurati: [${script.aws.clients.profileNames.join(', ')}]. ` +
-      `Assicurati che il nome del profilo contenga "core" o specifica --awsProfileCore.`,
-  );
-}
+export class PaperRequestAwsServices {
+  private coreDynamoDBService?: AWSDynamoDBService;
+  private timelineService?: SENDTimelineService;
+  private confinfoDynamoDBService?: AWSDynamoDBService;
+  private confinfoS3Service?: AWSS3Service;
+  private safestorageBucketName?: string;
 
-/**
- * Risolve il nome del profilo Confinfo a partire da aws.profiles o override.
- */
-function getConfinfoProfile(script: GOScript, config: SendPaperRequestErrorCheckConfig): string {
-  if (config.awsProfileConfinfo) return config.awsProfileConfinfo;
-  const match = script.aws.clients.profileNames.find((p) => p.toLowerCase().includes('confinfo'));
-  if (match) return match;
-  throw new Error(
-    `Impossibile identificare il profilo AWS Confinfo tra quelli configurati: [${script.aws.clients.profileNames.join(', ')}]. ` +
-      `Assicurati che il nome del profilo contenga "confinfo" o specifica --awsProfileConfinfo.`,
-  );
-}
+  constructor(
+    private readonly script: GOScript,
+    private readonly config: SendPaperRequestErrorCheckConfig,
+  ) {}
 
-/**
- * Ottiene il servizio S3 associato al profilo Confinfo (utilizzato per SafeStorage S3).
- */
-export function getConfinfoS3Service(script: GOScript, config: SendPaperRequestErrorCheckConfig): AWSS3Service {
-  const confinfoProfile = getConfinfoProfile(script, config);
-  return new AWSS3Service(script.aws.clients.get(confinfoProfile).s3);
-}
+  /**
+   * Servizio DynamoDB del profilo Core.
+   *
+   * @returns Il servizio, creato alla prima chiamata
+   */
+  coreDynamoDB(): AWSDynamoDBService {
+    this.coreDynamoDBService ??= new AWSDynamoDBService(this.clientsOf('Core', this.config.awsProfileCore).dynamoDB);
+    return this.coreDynamoDBService;
+  }
 
-/**
- * Ottiene il servizio DynamoDB associato al profilo Core.
- */
-export function getCoreDynamoDBService(script: GOScript, config: SendPaperRequestErrorCheckConfig): AWSDynamoDBService {
-  const coreProfile = getCoreProfile(script, config);
-  return new AWSDynamoDBService(script.aws.clients.get(coreProfile).dynamoDB);
-}
+  /**
+   * Servizio di lettura di pn-Timelines, sul profilo Core.
+   *
+   * @returns Il servizio, creato alla prima chiamata
+   */
+  timelines(): SENDTimelineService {
+    this.timelineService ??= new SENDTimelineService(this.clientsOf('Core', this.config.awsProfileCore).dynamoDB);
+    return this.timelineService;
+  }
 
-export function getConfinfoDynamoDBService(
-  script: GOScript,
-  config: SendPaperRequestErrorCheckConfig,
-): AWSDynamoDBService {
-  const confinfoProfile = getConfinfoProfile(script, config);
-  return new AWSDynamoDBService(script.aws.clients.get(confinfoProfile).dynamoDB);
+  /**
+   * Servizio DynamoDB del profilo Confinfo.
+   *
+   * @returns Il servizio, creato alla prima chiamata
+   */
+  confinfoDynamoDB(): AWSDynamoDBService {
+    this.confinfoDynamoDBService ??= new AWSDynamoDBService(
+      this.clientsOf('Confinfo', this.config.awsProfileConfinfo).dynamoDB,
+    );
+    return this.confinfoDynamoDBService;
+  }
+
+  /**
+   * Servizio S3 del profilo Confinfo (SafeStorage).
+   *
+   * @returns Il servizio, creato alla prima chiamata
+   */
+  confinfoS3(): AWSS3Service {
+    this.confinfoS3Service ??= new AWSS3Service(this.clientsOf('Confinfo', this.config.awsProfileConfinfo).s3);
+    return this.confinfoS3Service;
+  }
+
+  /**
+   * Bucket SafeStorage: quello configurato con `--bucket`, altrimenti il primo bucket `safestorage`
+   * non di staging del profilo Confinfo. La ricerca si fa una sola volta per esecuzione.
+   *
+   * @returns Il nome del bucket
+   */
+  async safestorageBucket(): Promise<string> {
+    if (this.safestorageBucketName === undefined) {
+      const configuredBucket = this.config.bucket?.trim() ?? '';
+      this.safestorageBucketName = configuredBucket !== '' ? configuredBucket : await this.findSafestorageBucket();
+    }
+    return this.safestorageBucketName;
+  }
+
+  private async findSafestorageBucket(): Promise<string> {
+    const buckets = await this.confinfoS3().listBuckets();
+    const target = buckets.find((b) => b.name.includes('safestorage') && !b.name.includes('staging'));
+    if (target === undefined) {
+      throw new Error(
+        'Bucket SafeStorage non trovato con il profilo Confinfo: verificare le credenziali AWS o specificare --bucket.',
+      );
+    }
+    return target.name;
+  }
+
+  private clientsOf(label: 'Core' | 'Confinfo', override: string | undefined): AWSClientProvider {
+    if (override) return this.script.aws.clients.get(override);
+    return this.script.aws.clients.get(this.findProfile(label));
+  }
+
+  private findProfile(label: 'Core' | 'Confinfo'): string {
+    const profileNames = this.script.aws.clients.profileNames;
+    const match = profileNames.find((p) => p.toLowerCase().includes(label.toLowerCase()));
+    if (match) return match;
+    throw new Error(
+      `Impossibile identificare il profilo AWS ${label} tra quelli configurati: [${profileNames.join(', ')}]. ` +
+        `Assicurati che il nome del profilo contenga "${label.toLowerCase()}" o specifica --awsProfile${label}.`,
+    );
+  }
 }

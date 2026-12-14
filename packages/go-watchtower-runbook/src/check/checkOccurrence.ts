@@ -6,7 +6,7 @@ import { executeRunbookForOccurrence, scrubAwsProfileNames } from '@pagopa/go-ru
 import { classifyRunbookOutcome, type RunbookOutput } from '@pagopa/go-runbook/output';
 import {
   isAwsAccountError,
-  parseAwsLogicalAccount,
+  selectAwsAccounts,
   type AwsAccountsPort,
   type ServiceRegistryResolverFn,
 } from '@pagopa/go-runbook/toolkits/common';
@@ -219,17 +219,20 @@ function bindAccounts(
   event: AlarmEventDto,
   activeOperations: AWSActiveOperationRegistry,
 ): { readonly port: AwsAccountsPort; readonly meta: CachedRunbookAccounts } | undefined {
-  const declared = context.runbook?.logicalAccounts ?? [];
-  if (declared.length === 0 || context.accounts === undefined) return undefined;
+  const selections = context.runbook?.accountSelections ?? [];
+  if (selections.length === 0 || context.accounts === undefined) return undefined;
   const port = context.accounts.port.bindToOccurrence(
     { accountId: event.awsAccountId, region: event.awsRegion },
     activeOperations,
   );
   const environment = port.environment();
-  const entries = declared.map((account) => ({
-    account,
-    accountId: port.resolve(parseAwsLogicalAccount(account)).accountId,
-  }));
+  const effective = new Map<string, string>();
+  for (const selection of selections) {
+    for (const resolved of selectAwsAccounts(port, selection)) effective.set(resolved.account, resolved.accountId);
+  }
+  const entries = [...effective]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([account, accountId]) => ({ account, accountId }));
   return {
     port,
     meta: {

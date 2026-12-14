@@ -2,6 +2,7 @@ import { isNonBlankString, isPlainObject } from '@pagopa/go-common/utils';
 import { isRunbookProduct } from '../../../registration/isRunbookProduct.js';
 import type { RunbookProduct } from '../../../registration/RunbookProduct.js';
 import type { ServiceDescriptor } from '../types/ServiceDescriptor.js';
+import { isLogGroupValue } from '../../../accounts/accountLogGroups.js';
 
 export interface ServiceRunbookContext {
   readonly kind: 'service';
@@ -27,7 +28,7 @@ export function isServiceRunbookContext(value: unknown): value is ServiceRunbook
   return (
     isPlainObject(service) &&
     isNonBlankString(service['name']) &&
-    isNonBlankString(service['logGroup']) &&
+    isLogGroupValue(service['logGroup']) &&
     isNonBlankString(service['varPrefix'])
   );
 }

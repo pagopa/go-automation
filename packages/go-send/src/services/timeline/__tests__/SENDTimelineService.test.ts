@@ -9,7 +9,7 @@ import { SENDTimelineService } from '../SENDTimelineService.js';
 class PagedClient {
   public readonly inputs: Record<string, unknown>[] = [];
 
-  constructor(private readonly pages: ReadonlyArray<ReadonlyArray<Record<string, { S: string }>>>) {}
+  constructor(private readonly pages: ReadonlyArray<ReadonlyArray<Record<string, unknown>>>) {}
 
   public async send(command: QueryCommand): Promise<unknown> {
     await Promise.resolve();
@@ -78,5 +78,30 @@ describe('SENDTimelineService', () => {
       elements.map((element) => element.timelineElementId),
       ['EARLIER', 'LATER', 'SUB_MS_EARLY', 'SUB_MS_LATE'],
     );
+  });
+
+  it('attaches the whole row to each element only when includeRecord is set', async () => {
+    const row = {
+      ...item('AAR', 'AAR_GENERATION', '2026-01-01T10:00:00Z'),
+      paId: { S: 'PA' },
+      details: { M: { generatedAarUrl: { S: 'safestorage://PN_AAR-1.pdf' }, numberOfPages: { N: '2' } } },
+    };
+    const query = async (includeRecord: boolean): Promise<ReadonlyArray<Record<string, unknown> | undefined>> => {
+      const service = new SENDTimelineService(new PagedClient([[row]]) as unknown as DynamoDBClient);
+      const result = await service.queryTimeline({ iun: 'IUN', dateFilter: null }, { includeRecord });
+      return result.timeline.map((element) => element.record);
+    };
+
+    assert.deepEqual(await query(false), [undefined]);
+    assert.deepEqual(await query(true), [
+      {
+        iun: 'IUN',
+        timelineElementId: 'AAR',
+        category: 'AAR_GENERATION',
+        timestamp: '2026-01-01T10:00:00Z',
+        paId: 'PA',
+        details: { generatedAarUrl: 'safestorage://PN_AAR-1.pdf', numberOfPages: 2 },
+      },
+    ]);
   });
 });

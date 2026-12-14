@@ -9,6 +9,8 @@ import { KNOWN_ERRORS } from '../knownErrors.js';
 import { createTestContext } from '../../../../../__tests__/helpers/createTestContext.js';
 import { caseMatches, knownErrorById } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import { API_GW_LOG_GROUP, AUTHORIZER_LOG_GROUP, ENTRY_SERVICE, VERSIONING_LOG_GROUP } from '../knownServices.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 const ID = 'a2240f30-32dc-407d-80d9-4fd363aeaeb4';
 const row = (fields: Record<string, string>): GOLogsInsightsResultField[] =>
@@ -26,32 +28,34 @@ async function run(
   unavailable = false,
 ): Promise<{ result: RunbookExecutionResult; calls: string[] }> {
   const calls: string[] = [];
-  const services = createTestServiceRegistry({
-    cloudWatchLogs: {
-      query: async (groups: string[], query: string) => {
-        await Promise.resolve();
-        const group = groups[0] ?? '';
-        calls.push(group);
-        if (group === API_GW_LOG_GROUP) {
-          const threshold = query.includes('status >= 500') ? 500 : 400;
-          return access.filter((row) =>
-            row.some(
-              (field) =>
-                ['status', 'authorizerStatus', 'integrationServiceStatus'].includes(field.field ?? '') &&
-                Number(field.value) >= threshold,
-            ),
-          );
-        }
-        if (group === ENTRY_SERVICE.executionLogGroup) {
-          if (unavailable) throw new Error('AccessDenied');
-          return execution;
-        }
-        if (group === AUTHORIZER_LOG_GROUP) return authorizer;
-        if (group === VERSIONING_LOG_GROUP) return versioning;
-        return [];
+  const services = withSameReaderAccounts(
+    createTestServiceRegistry({
+      cloudWatchLogs: {
+        query: async (groups: string[], query: string) => {
+          await Promise.resolve();
+          const group = groups[0] ?? '';
+          calls.push(group);
+          if (group === logGroupIn(API_GW_LOG_GROUP)) {
+            const threshold = query.includes('status >= 500') ? 500 : 400;
+            return access.filter((row) =>
+              row.some(
+                (field) =>
+                  ['status', 'authorizerStatus', 'integrationServiceStatus'].includes(field.field ?? '') &&
+                  Number(field.value) >= threshold,
+              ),
+            );
+          }
+          if (group === logGroupIn(ENTRY_SERVICE.executionLogGroup ?? '')) {
+            if (unavailable) throw new Error('AccessDenied');
+            return execution;
+          }
+          if (group === logGroupIn(AUTHORIZER_LOG_GROUP)) return authorizer;
+          if (group === logGroupIn(VERSIONING_LOG_GROUP)) return versioning;
+          return [];
+        },
       },
-    },
-  });
+    }),
+  );
   const result = await new RunbookEngine(new GOLogger()).execute(buildRunbook(), params, services);
   return { result, calls };
 }
@@ -74,7 +78,7 @@ describe('pn-stream delivery progress API Gateway runbook', () => {
       [row({ '@requestId': ID, '@message': `REPORT RequestId: ${ID} Status: timeout` })],
     );
     assert.equal(result.detections[0]?.knownError.code, 'SEND_APIGW_PSDPB2BAGA_STR-AUT-RUN-TIM');
-    assert.equal(calls.filter((g) => g === API_GW_LOG_GROUP).length, 1);
+    assert.equal(calls.filter((g) => g === logGroupIn(API_GW_LOG_GROUP)).length, 1);
   });
   it('confirms the documented runtime timeout with correlated authorizer REPORT evidence', async () => {
     const { result, calls } = await run(
@@ -96,7 +100,11 @@ describe('pn-stream delivery progress API Gateway runbook', () => {
       ['SEND_APIGW_PSDPB2BAGA_STR-AUT-RUN-TIM'],
     );
     // A known error does not end the traversal: the service is still read, and finds nothing for this request.
-    assert.deepEqual(calls, [API_GW_LOG_GROUP, AUTHORIZER_LOG_GROUP, ENTRY_SERVICE.logGroup]);
+    assert.deepEqual(calls, [
+      logGroupIn(API_GW_LOG_GROUP),
+      logGroupIn(AUTHORIZER_LOG_GROUP),
+      logGroupIn(ENTRY_SERVICE.logGroup),
+    ]);
   });
 
   it('recognises invocation 504 without calling it a Lambda runtime timeout', async () => {
@@ -150,7 +158,7 @@ describe('pn-stream delivery progress API Gateway runbook', () => {
       true,
     );
     assert.equal(result.detections[0]?.knownError.code, 'SEND_APIGW_PSDPB2BAGA_STR-VER-CLI-403');
-    assert.ok(calls.includes(VERSIONING_LOG_GROUP));
+    assert.ok(calls.includes(logGroupIn(VERSIONING_LOG_GROUP)));
   });
 
   it('keeps generic 500 and unrelated Lambda REPORT rows unresolved', async () => {

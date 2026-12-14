@@ -1,3 +1,5 @@
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+
 /**
  * Descriptor del servizio applicativo analizzato da un runbook `service`.
  */
@@ -5,7 +7,7 @@ export interface ServiceDescriptor {
   /** Nome canonico del servizio, usato anche negli step id. */
   readonly name: string;
   /** CloudWatch Logs group che contiene i log applicativi del servizio. */
-  readonly logGroup: string;
+  readonly logGroup: string | AccountLogGroup;
   /**
    * Prefix usato per le vars prodotte dalla pipeline.
    *

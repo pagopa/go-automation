@@ -1,4 +1,5 @@
 import type { ServiceDescriptor } from '../families/service/types/ServiceDescriptor.js';
+import { isBlankLogGroup } from '../accounts/accountLogGroups.js';
 
 /**
  * Allowed characters for the service slug used to build step ids
@@ -33,7 +34,10 @@ export function validateServiceIdentity(
   if (id.trim() === '') {
     throw new Error(`${builderName}: id must be a non-empty string.`);
   }
-  for (const field of ['name', 'logGroup', 'varPrefix'] as const) {
+  if (isBlankLogGroup(service.logGroup)) {
+    throw new Error(`${builderName} "${id}": service.logGroup must be a non-empty string.`);
+  }
+  for (const field of ['name', 'varPrefix'] as const) {
     if (service[field].trim() === '') {
       throw new Error(`${builderName} "${id}": service.${field} must be a non-empty string.`);
     }

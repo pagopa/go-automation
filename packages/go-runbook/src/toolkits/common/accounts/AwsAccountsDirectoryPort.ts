@@ -120,6 +120,15 @@ export abstract class AwsAccountsDirectoryPort implements AwsAccountsPort {
   }
 
   /**
+   * @param product - Product of the runbook
+   * @returns Whether the occurrence account is an account of the product; `true` without an occurrence
+   */
+  isOccurrenceOf(product: string): boolean {
+    const { occurrence } = this.options;
+    return occurrence === undefined || this.index.belongsTo(occurrence.accountId, product);
+  }
+
+  /**
    * Prepares, once each, the readers of the logical accounts.
    *
    * @param accounts - Logical accounts the execution will read

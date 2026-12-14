@@ -1,4 +1,4 @@
-import type { Step, StepKind, StepResult } from '../../../../../engine/index.js';
+import type { RunbookContext, Step, StepKind, StepResult } from '../../../../../engine/index.js';
 import { executeStep, readStepOutput } from '../../../../../engine/index.js';
 import type { TimeRangeFromParams } from '../../../time/TimeRangeFromParams.js';
 import {
@@ -17,6 +17,16 @@ import { OperationalStep } from '../../../steps/OperationalStep.js';
 import type { OperationalContext } from '../../../services/OperationalContext.js';
 import type { OperationalServiceName } from '../../../services/OperationalServiceName.js';
 import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import type { AwsAccountSelection } from '../../../accounts/AwsAccountSelection.js';
+import type { LogTarget } from '../../../accounts/LogTarget.js';
+import {
+  accountSelectionOf,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
+} from '../../../accounts/accountLogGroups.js';
 
 /**
  * Configuration of {@link QueryLambdaInvocationStep}.
@@ -24,7 +34,7 @@ import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/Clou
 export interface QueryLambdaInvocationConfig {
   readonly id: string;
   readonly label: string;
-  readonly lambdaLogGroup: string;
+  readonly lambdaLogGroup: string | AccountLogGroup;
   /** Query template with the `{{REQUEST_ID_FILTER}}` placeholder. */
   readonly queryTemplate: string;
   readonly timeRangeFromParams: TimeRangeFromParams;
@@ -57,19 +67,28 @@ export class QueryLambdaInvocationStep extends OperationalStep<CloudWatchLogsRow
     this.id = config.id;
     this.label = config.label;
     this.fromStep = config.fromStep ?? 'query-lambda-errors';
+    accountSelectionOf(config.id, [config.lambdaLogGroup]);
   }
 
-  getTraceInfo(): Readonly<Record<string, unknown>> {
+  getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>> {
     return {
       query: sampleLambdaInvocationQuery(this.config.queryTemplate),
-      logGroups: [this.config.lambdaLogGroup],
+      logGroups: [logGroupNameIn(this.config.lambdaLogGroup, context.params)],
       queryKind: 'lambda-invocation-flow',
       batchSize: INVOCATION_BATCH_SIZE,
     };
   }
 
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices([this.config.lambdaLogGroup]);
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, [this.config.lambdaLogGroup]);
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, [this.config.lambdaLogGroup]);
   }
 
   override async execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>> {

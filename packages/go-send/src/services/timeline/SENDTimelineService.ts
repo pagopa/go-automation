@@ -5,9 +5,11 @@
 import type { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { QueryCommand } from '@aws-sdk/client-dynamodb';
 import type { AttributeValue, QueryCommandInput, QueryCommandOutput } from '@aws-sdk/client-dynamodb';
+import { unmarshall } from '@aws-sdk/util-dynamodb';
 
 import type { SENDParsedIun } from './models/SENDParsedIun.js';
 import type { SENDTimelineElement } from './models/SENDTimelineElement.js';
+import type { SENDTimelineQueryOptions } from './models/SENDTimelineQueryOptions.js';
 import type { SENDTimelineResult } from './models/SENDTimelineResult.js';
 import { sortTimelineElements } from './sortTimelineElements.js';
 
@@ -52,14 +54,16 @@ export class SENDTimelineService {
    * Queries the timeline for a single IUN from DynamoDB
    *
    * @param parsedIun - Parsed IUN with optional date filter
+   * @param options - `includeRecord` attaches to each element its whole row, `details` included
    * @returns SENDTimelineResult for the IUN
    *
    * @example
    * ```typescript
    * const result = await service.queryTimeline({ iun: 'ABC-123', dateFilter: null });
+   * const withRows = await service.queryTimeline({ iun: 'ABC-123', dateFilter: null }, { includeRecord: true });
    * ```
    */
-  async queryTimeline(parsedIun: SENDParsedIun): Promise<SENDTimelineResult> {
+  async queryTimeline(parsedIun: SENDParsedIun, options: SENDTimelineQueryOptions = {}): Promise<SENDTimelineResult> {
     const input: QueryCommandInput = {
       TableName: TIMELINES_TABLE_NAME,
       KeyConditionExpression: 'iun = :val',
@@ -69,7 +73,7 @@ export class SENDTimelineService {
     };
 
     const items = await this.queryAllPages(input);
-    return this.buildTimelineResult(parsedIun, items);
+    return this.buildTimelineResult(parsedIun, items, options.includeRecord === true);
   }
 
   /**
@@ -165,11 +169,13 @@ export class SENDTimelineService {
    *
    * @param parsedIun - The parsed IUN being processed
    * @param items - Raw DynamoDB items
+   * @param includeRecord - Whether to attach to each element its whole row
    * @returns Formatted SENDTimelineResult
    */
   private buildTimelineResult(
     parsedIun: SENDParsedIun,
     items: ReadonlyArray<DynamoDBTimelineItem>,
+    includeRecord: boolean,
   ): SENDTimelineResult {
     const timelineElements: SENDTimelineElement[] = [];
     let paId: string | null = null;
@@ -210,6 +216,8 @@ export class SENDTimelineService {
         timelineElementId,
         category,
         timestamp,
+        // Safe: the item is the raw row returned by DynamoDB, narrowed above only to read its known fields
+        ...(includeRecord && { record: unmarshall(item as Record<string, AttributeValue>) }),
       });
     }
 

@@ -100,14 +100,17 @@ Lo script non include un file di configurazione dedicato: la configurazione oper
 
 I timestamp devono essere in formato **ISO 8601**: `YYYY-MM-DDTHH:MM:SSZ`
 
-### Account AWS logici (runbook multi-account)
+### Account AWS logici (runbook SEND)
 
-Alcuni runbook leggono più account (per esempio SEND core e confinfo). Il codice
-dichiara solo **account logici** (`send/core`, `send/confinfo`); gli account id e
-l'ambiente stanno nella configurazione locale, mai nel codice.
+Ogni runbook SEND dichiara in quale account sta ogni log group che legge (`send/core` o
+`send/confinfo`) e il suo nome in prod e in UAT. Il codice dichiara solo **account
+logici**; gli account id e l'ambiente stanno nella configurazione locale, mai nel codice.
 
 - `aws.account.directory`: voci `<prodotto>/<account>/<ambiente>=<id>`;
-- `aws.account.environment`: l'ambiente da leggere;
+- `aws.account.environment`: l'ambiente da leggere. Lo script non ha un'occorrenza,
+  quindi per SEND va dato **sempre**, uguale all'ambiente del profilo degli allarmi
+  (`prod` con i profili di produzione, `uat` con quelli di UAT): da lì il runbook sceglie
+  il nome di ogni log group e l'account in cui leggerlo;
 - il **nome** dei profili non conta: lo script chiede a STS a quale account appartiene
   ogni profilo di `--aws-profiles`, e tra più profili dello stesso account preferisce
   i permission set di `aws.account.permission.sets`.

@@ -1,6 +1,6 @@
 import type { GOLogger } from '@pagopa/go-common/logging';
 import type { Runbook, RunbookExecutionResult } from '@pagopa/go-runbook';
-import { lambda, service } from '@pagopa/go-runbook/toolkits/common';
+import { lambda, logGroupNameIn, service } from '@pagopa/go-runbook/toolkits/common';
 import { interop } from '@pagopa/go-runbook/toolkits/interop';
 import { apigw } from '@pagopa/go-runbook/toolkits/send';
 
@@ -29,7 +29,7 @@ export function renderFinalSummary(logger: GOLogger, runbook: Runbook, result: R
   if (apigw.isSendApiGwRunbookContext(context)) {
     logger.section('SEND API Gateway Runbook Summary');
     logger.fields({
-      'API Gateway log group': context.apiGwLogGroup,
+      'API Gateway log group': logGroupNameIn(context.apiGwLogGroup, result.finalContext.params),
       Service: context.services.map((entry) => entry.name).join(', '),
     });
     return;

@@ -11,8 +11,38 @@ import {
 } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import { KNOWN_ERRORS } from '../knownErrors.js';
 
+/** An aggregate row of the Attestazione access logs: the backend answered 504 and API Gateway logged no error. */
+function backendRow(
+  integrationStatus: string,
+  integrationError: string,
+): ReadonlyArray<{ readonly field: string; readonly value: string }> {
+  return [
+    { field: 'firstTimestamp', value: '1796375258290' },
+    { field: 'latestTimestamp', value: '1796375269745' },
+    { field: 'count', value: '3' },
+    { field: 'status', value: '504' },
+    { field: 'integrationStatus', value: integrationStatus },
+    { field: 'integrationError', value: integrationError },
+    { field: 'httpMethod', value: 'POST' },
+    { field: 'requestPath', value: '/1.0/backend-for-frontend/catalog' },
+  ];
+}
+
+const CONTRACT_NOT_AVAILABLE = JSON.stringify({
+  log:
+    '2026-10-22T08:17:40.363Z WARN [backend-for-frontend] - [CID=98a82d8d-369a-4a36-b008-1bdb491df23a] ' +
+    '[SPANID=ad77e7f9-ccf1-43e9-8675-c6aaf19a593e] - title: Contract not available - detail: There is no contract ' +
+    'to download for agreement 3adf6778-7572-47aa-8295-133d695a13eb - errors: 008-0023, There is no contract to ' +
+    'download for agreement 3adf6778-7572-47aa-8295-133d695a13eb - original error: Error: There is no contract to ' +
+    'download for agreement 3adf6778-7572-47aa-8295-133d695a13eb',
+  pod_app: 'interop-be-backend-for-frontend',
+  pod_namespace: 'prod',
+  stream: 'stdout',
+});
+
 interface Fixture {
   readonly message: string;
+  readonly row?: ReadonlyArray<{ readonly field: string; readonly value: string }>;
   readonly environment?: 'prod' | 'att' | 'test';
   readonly source?: 'APPLICATION' | 'API_GATEWAY' | 'CID_TRACKER';
 }
@@ -67,6 +97,7 @@ const FIXTURES: ReadonlyMap<string, Fixture> = new Map([
     'INTEROP_APIGW_IS10A5_BFF-SIG-CON-RES-503',
     { message: '[CID=cid-1] Response 503 Service Unavailable', environment: 'test' },
   ],
+  ['INTEROP_APIGW_IS10A5_BFF-CON-NOT-AVA-503', { message: CONTRACT_NOT_AVAILABLE, environment: 'prod' }],
   [
     'INTEROP_APIGW_IS10A5_BFF-TEN-KIN-ERR-004-0004',
     { message: 'errors: 004-0004, Tenant kind for tenant 3501e329-7853-4d25-a75a-8a1b4a13b359 not found' },
@@ -138,6 +169,7 @@ const FIXTURES: ReadonlyMap<string, Fixture> = new Map([
     'INTEROP_APIGW_IS10A5_API-GAT-BAC-TIM-504',
     { message: 'Execution failed due to a timeout error', source: 'API_GATEWAY' },
   ],
+  ['INTEROP_APIGW_IS10A5_BAC-INT-TIM-504', { message: '', row: backendRow('504', '-'), environment: 'att' }],
 ]);
 
 describe('INTEROP Selfcare API Gateway known errors', () => {
@@ -266,6 +298,10 @@ describe('INTEROP Selfcare API Gateway known errors', () => {
     assert.strictEqual(caseMatches(kafka, context({ message: kafkaMessage, environment: 'test' })), true);
     assert.strictEqual(caseMatches(selfcare504, context({ message: selfcareMessage, environment: 'test' })), false);
     assert.strictEqual(caseMatches(selfcare504, context({ message: selfcareMessage, environment: 'prod' })), true);
+
+    const contract = byId('INTEROP_APIGW_IS10A5_BFF-CON-NOT-AVA-503');
+    assert.strictEqual(caseMatches(contract, context({ message: CONTRACT_NOT_AVAILABLE, environment: 'test' })), false);
+    assert.strictEqual(caseMatches(contract, context({ message: CONTRACT_NOT_AVAILABLE, environment: 'prod' })), true);
   });
 
   it('routes unread-notifications 401 to the expired-token case, not to the PIN-9041 availability case', () => {
@@ -277,6 +313,18 @@ describe('INTEROP Selfcare API Gateway known errors', () => {
 
     assert.strictEqual(caseMatches(tokenExpired, unreadNotifications401), true);
     assert.strictEqual(caseMatches(notificationManagerUnavailable, unreadNotifications401), false);
+  });
+
+  it('recognizes a 504 of the backend only when API Gateway logged no integration error', () => {
+    const backend = byId('INTEROP_APIGW_IS10A5_BAC-INT-TIM-504');
+    const gateway = byId('INTEROP_APIGW_IS10A5_API-GAT-BAC-TIM-504');
+    const backend504 = context({ message: '', row: backendRow('504', '-') });
+    const gatewayTimeout = context({ message: '', row: backendRow('-', 'Execution failed due to a timeout error') });
+
+    assert.strictEqual(caseMatches(backend, backend504), true);
+    assert.strictEqual(caseMatches(gateway, backend504), false);
+    assert.strictEqual(caseMatches(backend, gatewayTimeout), false);
+    assert.strictEqual(caseMatches(gateway, gatewayTimeout), true);
   });
 
   it('matches the API Gateway timeout only in aggregate access-log evidence', () => {
@@ -303,6 +351,9 @@ describe('INTEROP Selfcare API Gateway known errors', () => {
 });
 
 function context(fixture: Fixture, messages: ReadonlyArray<string> = [fixture.message]): RunbookContext {
+  if (fixture.row !== undefined) {
+    return conditionContext([[SELFCARE_ALARM.stepIds.queryApiGwAggregates, [fixture.row]]], fixture.environment);
+  }
   const rows = messages.map((message) => [
     { field: 'pod_app', value: 'interop-be-backend-for-frontend' },
     { field: '@message', value: message },

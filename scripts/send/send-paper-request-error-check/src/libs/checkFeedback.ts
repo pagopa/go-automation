@@ -1,40 +1,32 @@
-import type { GOScript } from '@go-automation/go-script';
-import { GOFileListExporter } from '@pagopa/go-common/exporters';
-import type { SendPaperRequestErrorCheckConfig, CheckFeedbackResult } from '../types/index.js';
-import { getCoreDynamoDBService } from '../utils/awsClients.js';
-import { extractIun, get } from '../utils/get.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
-
-/** Nome della tabella DynamoDB delle timeline */
-const TIMELINES_TABLE_NAME = 'pn-Timelines';
+import path from 'node:path';
+import { extractIun } from '@go-automation/go-send';
+import { getErrorMessage } from '@pagopa/go-common/errors';
+import { GOFileListExporter, GOJSONListExporter } from '@pagopa/go-common/exporters';
+import type { CheckFeedbackResult, FeedbackMatch } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 
 /**
  * Verifica per ciascun requestId l'esistenza di un evento di feedback in DynamoDB (pn-Timelines).
  * Raggruppa per IUN per minimizzare le query a DynamoDB e indicizza gli eventi con Map (O(1)).
  *
- * @param script - Istanza di GOScript per accedere ai client e logger
+ * @param ctx - Contesto dell'esecuzione
  * @param requestIds - Lista dei requestId da verificare
  * @returns Oggetto CheckFeedbackResult con l'esito delle verifiche
  */
 export async function checkFeedbackFromRequestIds(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   requestIds: ReadonlyArray<string>,
 ): Promise<CheckFeedbackResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
-  const dynamoDbService = getCoreDynamoDBService(script, config);
-  const logger = script.logger;
+  const { outputDir } = ctx;
+  const logger = ctx.script.logger;
 
-  const foundRequestIds: { requestId: string; event: Record<string, unknown> }[] = [];
+  const foundRequestIds: FeedbackMatch[] = [];
   const notFoundRequestIds: string[] = [];
   const failedRequestIds: string[] = [];
 
-  const foundFilePath = resolveOutputPath(script.paths, 'found.jsonl', config.outputDir);
-  const notFoundFilePath = resolveOutputPath(script.paths, 'not_found.txt', config.outputDir);
-  const failedFilePath = resolveOutputPath(script.paths, 'failed.txt', config.outputDir);
-
-  const foundExporter = new GOFileListExporter({ outputPath: foundFilePath });
-  const notFoundExporter = new GOFileListExporter({ outputPath: notFoundFilePath });
-  const failedExporter = new GOFileListExporter({ outputPath: failedFilePath });
+  const foundExporter = new GOJSONListExporter({ outputPath: path.join(outputDir, 'found.jsonl'), jsonl: true });
+  const notFoundExporter = new GOFileListExporter({ outputPath: path.join(outputDir, 'not_found.txt') });
+  const failedExporter = new GOFileListExporter({ outputPath: path.join(outputDir, 'failed.txt') });
   const foundStream = await foundExporter.exportStream();
   const notFoundStream = await notFoundExporter.exportStream();
   const failedStream = await failedExporter.exportStream();
@@ -74,17 +66,14 @@ export async function checkFeedbackFromRequestIds(
       logger.text(`[${iunIndex}/${totalIuns}] Query timeline per IUN: ${iun} (${groupedRequestIds.length} requestId)`);
 
       try {
-        const items = await dynamoDbService.query(TIMELINES_TABLE_NAME, 'iun = :val', {
-          ':val': { S: iun },
-        });
+        const { timeline } = await ctx.notifications.timeline(iun);
 
-        if (items.length > 0) {
+        if (timeline.length > 0) {
           // 3️⃣ Indicizza gli eventi della timeline per timelineElementId (lookup O(1))
-          const eventsById = new Map<string, Record<string, unknown>>();
-          for (const item of items) {
-            const elementId = get<string>(item, 'timelineElementId');
-            if (elementId) {
-              eventsById.set(elementId, item);
+          const eventsById = new Map<string, Readonly<Record<string, unknown>>>();
+          for (const element of timeline) {
+            if (element.record) {
+              eventsById.set(element.timelineElementId, element.record);
             }
           }
 
@@ -102,7 +91,7 @@ export async function checkFeedbackFromRequestIds(
             if (feedbackEvent) {
               logger.info(`✅ Trovato feedback per ${requestId}`);
               foundRequestIds.push({ requestId, event: feedbackEvent });
-              await foundStream.append(JSON.stringify({ [requestId]: feedbackEvent }));
+              await foundStream.append({ [requestId]: feedbackEvent });
             } else {
               logger.warning(`❌ Feedback non trovato per ${requestId}`);
               notFoundRequestIds.push(requestId);
@@ -117,8 +106,7 @@ export async function checkFeedbackFromRequestIds(
           }
         }
       } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        logger.error(`❌ Errore durante la query per IUN ${iun}: ${errorMsg}`);
+        logger.error(`❌ Errore durante la query per IUN ${iun}: ${getErrorMessage(error)}`);
         for (const requestId of groupedRequestIds) {
           failedRequestIds.push(requestId);
           await failedStream.append(requestId);
@@ -135,10 +123,6 @@ export async function checkFeedbackFromRequestIds(
   if (closeErrors.length > 0) {
     throw new AggregateError(closeErrors, 'One or more feedback report streams failed to close');
   }
-
-  logger.info(
-    `Verifica feedback completata: ${foundRequestIds.length} trovati, ${notFoundRequestIds.length} non trovati, ${failedRequestIds.length} falliti su ${requestIds.length} totali.`,
-  );
 
   return {
     totalChecked: requestIds.length,

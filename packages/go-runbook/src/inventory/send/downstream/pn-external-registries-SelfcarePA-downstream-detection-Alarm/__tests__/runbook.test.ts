@@ -6,6 +6,7 @@ import { RunbookEngine, type RunbookExecutionResult } from '../../../../../engin
 import { buildAnalysisDraft, createTestServiceRegistry, SEND_DOWNSTREAMS } from '../../../../../toolkits/send/index.js';
 import { buildRunbook } from '../runbook.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 const ROOT = '1-6ad40439-4ab60ee8773327196205da73';
 const TRACE_HEADER = `Self=1-6ad40439-05b2025543d2e23f042ddf60;Root=${ROOT};Parent=f23cf74b4e3a3bc6;Sampled=0`;
@@ -55,24 +56,26 @@ async function execute(
   traceHeader: string = TRACE_HEADER,
 ): Promise<TestExecution> {
   const queries: string[] = [];
-  const services = createTestServiceRegistry({
-    cloudWatchLogs: {
-      async query(
-        groups: ReadonlyArray<string>,
-        query: string,
-      ): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> {
-        await Promise.resolve();
-        assert.deepStrictEqual(groups, ['/aws/ecs/pn-external-registries']);
-        queries.push(query);
-        return (queries.length === 1 ? messages : trackerMessages).map((message) => [
-          { field: 'level', value: 'ERROR' },
-          { field: 'message', value: message },
-          { field: 'trace_id', value: traceHeader },
-          { field: '@message', value: JSON.stringify({ level: 'ERROR', message, trace_id: traceHeader }) },
-        ]);
+  const services = withSameReaderAccounts(
+    createTestServiceRegistry({
+      cloudWatchLogs: {
+        async query(
+          groups: ReadonlyArray<string>,
+          query: string,
+        ): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> {
+          await Promise.resolve();
+          assert.deepStrictEqual(groups, ['/aws/ecs/pn-external-registries']);
+          queries.push(query);
+          return (queries.length === 1 ? messages : trackerMessages).map((message) => [
+            { field: 'level', value: 'ERROR' },
+            { field: 'message', value: message },
+            { field: 'trace_id', value: traceHeader },
+            { field: '@message', value: JSON.stringify({ level: 'ERROR', message, trace_id: traceHeader }) },
+          ]);
+        },
       },
-    },
-  });
+    }),
+  );
   const runbook = buildRunbook();
   const result = await new RunbookEngine(new GOLogger()).execute(
     runbook,
@@ -163,17 +166,19 @@ describe('external-registries SelfcarePA downstream runbook', () => {
       trace_id: TRACE_HEADER,
       '@message': JSON.stringify({ level: 'ERROR', message: TIMEOUT, trace_id: TRACE_HEADER }),
     };
-    const services = createTestServiceRegistry({
-      cloudWatchLogs: {
-        async query(
-          _groups: ReadonlyArray<string>,
-          query: string,
-        ): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> {
-          await Promise.resolve();
-          return query.includes('[DOWNSTREAM]') ? runLogsInsights(query, [quotedInStack, realMarker]) : [];
+    const services = withSameReaderAccounts(
+      createTestServiceRegistry({
+        cloudWatchLogs: {
+          async query(
+            _groups: ReadonlyArray<string>,
+            query: string,
+          ): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> {
+            await Promise.resolve();
+            return query.includes('[DOWNSTREAM]') ? runLogsInsights(query, [quotedInStack, realMarker]) : [];
+          },
         },
-      },
-    });
+      }),
+    );
     const result = await new RunbookEngine(new GOLogger()).execute(
       buildRunbook(),
       new Map([

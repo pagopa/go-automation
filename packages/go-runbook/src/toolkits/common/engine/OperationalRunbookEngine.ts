@@ -8,6 +8,7 @@ import { ANALYSIS_LOG_ACTION_RENDERER } from '../analysis/reporting/ANALYSIS_LOG
 import { OPERATIONAL_SERVICE_CAPABILITIES } from '../services/OPERATIONAL_SERVICE_CAPABILITIES.js';
 import type { ServiceRegistry } from '../services/ServiceRegistry.js';
 import { assertAwsAccounts } from './assertAwsAccounts.js';
+import { AWS_ACCOUNT_ENVIRONMENT_PARAM } from '../accounts/AWS_ACCOUNT_ENVIRONMENT_PARAM.js';
 import { readEvidenceTime } from '../parsing/aws/cloudwatch-logs/readEvidenceTime.js';
 
 /**
@@ -54,7 +55,11 @@ export class OperationalRunbookEngine {
   ): Promise<RunbookExecutionResult> {
     // Services first, so a missing account port is reported as a missing service.
     assertRequiredServices(runbook, services, OPERATIONAL_SERVICE_CAPABILITIES);
-    await assertAwsAccounts(runbook, services);
-    return this.engine.execute(runbook, params, services, environment, signal);
+    const accountEnvironment = await assertAwsAccounts(runbook, services);
+    const executionParams =
+      accountEnvironment === undefined
+        ? params
+        : new Map([...params, [AWS_ACCOUNT_ENVIRONMENT_PARAM, accountEnvironment]]);
+    return this.engine.execute(runbook, executionParams, services, environment, signal);
   }
 }

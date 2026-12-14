@@ -1,6 +1,6 @@
 import { SEND_ACCOUNTS, type lambda } from '../../../../toolkits/send/index.js';
 
-import { LAMBDA_FUNCTION } from './knownServices.js';
+import { LAMBDA_LOG_GROUP } from './knownServices.js';
 
 /** Source q1, with the additional runtime signatures suggested in its comments. */
 const BOTH_ACCOUNTS_ERROR_QUERY = `fields @timestamp, @xrayTraceId, @requestId, @message
@@ -20,7 +20,7 @@ const BOTH_ACCOUNTS_ERROR_QUERY = `fields @timestamp, @xrayTraceId, @requestId, 
  */
 export const LAMBDA_LOG_READER: Omit<lambda.QueryLambdaAcrossAccountsConfig, 'queryKind'> = {
   queryProfileId: 'send',
-  logGroup: LAMBDA_FUNCTION.logGroup,
+  logGroup: LAMBDA_LOG_GROUP,
   errorQuery: BOTH_ACCOUNTS_ERROR_QUERY,
   sources: {
     subject: 'pn-downstream-monitoring-lambda',

@@ -7,10 +7,11 @@ import { GOLogger } from '@pagopa/go-common/logging';
 import { RunbookEngine } from '../../../../../engine/index.js';
 import { createTestServiceRegistry, type ServiceRegistry } from '../../../../../toolkits/send/index.js';
 
-import { DELIVERY_API_GW_EXECUTION_LOG_GROUP } from '../../../shared/DELIVERY_API_GW_EXECUTION_LOG_GROUP.js';
 import { buildRunbook } from '../runbook.js';
-import { API_GW_LOG_GROUP, VERSIONING_LAMBDA_LOG_GROUP } from '../knownServices.js';
+import { API_GW_LOG_GROUP, B2B_API_GW_EXECUTION_LOG_GROUP, VERSIONING_LAMBDA_LOG_GROUP } from '../knownServices.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
+import { withSameReaderAccounts } from '../../../../../__tests__/helpers/withSameReaderAccounts.js';
 
 type EvidenceKind =
   | 'no-application-logs'
@@ -202,84 +203,86 @@ function deliveryRows(kind: EvidenceKind): ReadonlyArray<ReadonlyArray<GOLogsIns
 }
 
 function createServices(kind: EvidenceKind, calls: string[]): ServiceRegistry {
-  return createTestServiceRegistry({
-    cloudWatchLogs: {
-      query: async (
-        logGroups: ReadonlyArray<string>,
-      ): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> => {
-        await Promise.resolve();
-        const logGroup = logGroups[0] ?? '';
-        calls.push(logGroup);
+  return withSameReaderAccounts(
+    createTestServiceRegistry({
+      cloudWatchLogs: {
+        query: async (
+          logGroups: ReadonlyArray<string>,
+        ): Promise<ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>> => {
+          await Promise.resolve();
+          const logGroup = logGroups[0] ?? '';
+          calls.push(logGroup);
 
-        if (logGroup === API_GW_LOG_GROUP) return [accessLogRow(kind)];
-        if (logGroup === DELIVERY_API_GW_EXECUTION_LOG_GROUP) {
-          if (
-            kind === 'no-application-logs-internal-error' ||
-            kind === 'timeout-expired-execution' ||
-            kind === 'external-registries-selfcare-timeout' ||
-            kind === 'external-registries-connection-aborted'
-          ) {
-            throw new Error('MalformedQueryException: time range exceeds the log groups log retention settings');
+          if (logGroup === logGroupIn(API_GW_LOG_GROUP)) return [accessLogRow(kind)];
+          if (logGroup === logGroupIn(B2B_API_GW_EXECUTION_LOG_GROUP)) {
+            if (
+              kind === 'no-application-logs-internal-error' ||
+              kind === 'timeout-expired-execution' ||
+              kind === 'external-registries-selfcare-timeout' ||
+              kind === 'external-registries-connection-aborted'
+            ) {
+              throw new Error('MalformedQueryException: time range exceeds the log groups log retention settings');
+            }
+            return [];
+          }
+          if (logGroup === '/aws/ecs/pn-delivery') return deliveryRows(kind);
+          if (logGroup === logGroupIn(VERSIONING_LAMBDA_LOG_GROUP)) return [];
+          if (logGroup === '/aws/ecs/pn-external-registries') {
+            if (kind === 'external-registries-selfcare-timeout') {
+              return [
+                row({
+                  level: 'ERROR',
+                  '@message':
+                    'pn-exception 500 catched problem=class Problem { title: Internal Server Error }\n' +
+                    'Error has been observed at the following site(s):\n' +
+                    '*__checkpoint ⇢ Request to GET https://api.selfcare.pagopa.it/external/v2/user-groups ' +
+                    '[DefaultWebClient]\n' +
+                    'Caused by: io.netty.handler.timeout.ReadTimeoutException: null',
+                  trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
+                }),
+              ];
+            }
+            if (kind === 'external-registries-connection-aborted') {
+              return [
+                row({
+                  level: 'ERROR',
+                  '@message':
+                    'pn-exception 500 catched problem=class Problem { title: Internal Server Error }\n' +
+                    'Caused by: reactor.netty.channel.AbortedException: ' +
+                    'Connection has been closed BEFORE send operation',
+                  trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
+                }),
+              ];
+            }
+          }
+          if (logGroup === '/aws/ecs/pn-f24' && kind === 'f24-gone') {
+            return [
+              row({
+                level: 'ERROR',
+                '@message':
+                  'WebClientResponseException$Gone: 410 Gone from GET ' +
+                  'http://vpce.example:8080/safe-storage/v1/files/PN_F24_META-id.json',
+                trace_id: '1-6a7593ba-7496b2865ca36ac86dcb98e3',
+              }),
+            ];
+          }
+          if (logGroup === '/aws/ecs/pn-data-vault-sep' && kind === 'selfcare-500') {
+            return [
+              row({
+                level: 'ERROR',
+                '@message':
+                  '[DOWNSTREAM] Service SelfcarePG returned errors=500 Internal Server Error from POST ' +
+                  'https://api.selfcare.pagopa.it/external/data-vault/v1/pn-pg/institutions/add ' +
+                  'FALLBACK-UUID:ebf9ee53-54bb-4ef2-89a3-850773eb8214',
+                trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
+              }),
+            ];
           }
           return [];
-        }
-        if (logGroup === '/aws/ecs/pn-delivery') return deliveryRows(kind);
-        if (logGroup === VERSIONING_LAMBDA_LOG_GROUP) return [];
-        if (logGroup === '/aws/ecs/pn-external-registries') {
-          if (kind === 'external-registries-selfcare-timeout') {
-            return [
-              row({
-                level: 'ERROR',
-                '@message':
-                  'pn-exception 500 catched problem=class Problem { title: Internal Server Error }\n' +
-                  'Error has been observed at the following site(s):\n' +
-                  '*__checkpoint ⇢ Request to GET https://api.selfcare.pagopa.it/external/v2/user-groups ' +
-                  '[DefaultWebClient]\n' +
-                  'Caused by: io.netty.handler.timeout.ReadTimeoutException: null',
-                trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
-              }),
-            ];
-          }
-          if (kind === 'external-registries-connection-aborted') {
-            return [
-              row({
-                level: 'ERROR',
-                '@message':
-                  'pn-exception 500 catched problem=class Problem { title: Internal Server Error }\n' +
-                  'Caused by: reactor.netty.channel.AbortedException: ' +
-                  'Connection has been closed BEFORE send operation',
-                trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
-              }),
-            ];
-          }
-        }
-        if (logGroup === '/aws/ecs/pn-f24' && kind === 'f24-gone') {
-          return [
-            row({
-              level: 'ERROR',
-              '@message':
-                'WebClientResponseException$Gone: 410 Gone from GET ' +
-                'http://vpce.example:8080/safe-storage/v1/files/PN_F24_META-id.json',
-              trace_id: '1-6a7593ba-7496b2865ca36ac86dcb98e3',
-            }),
-          ];
-        }
-        if (logGroup === '/aws/ecs/pn-data-vault-sep' && kind === 'selfcare-500') {
-          return [
-            row({
-              level: 'ERROR',
-              '@message':
-                '[DOWNSTREAM] Service SelfcarePG returned errors=500 Internal Server Error from POST ' +
-                'https://api.selfcare.pagopa.it/external/data-vault/v1/pn-pg/institutions/add ' +
-                'FALLBACK-UUID:ebf9ee53-54bb-4ef2-89a3-850773eb8214',
-              trace_id: '6a7593ba7496b2865ca36ac86dcb98e3',
-            }),
-          ];
-        }
-        return [];
+        },
       },
-    },
-  });
+    }),
+  );
 }
 
 describe('pn-delivery-B2B real occurrence regressions', () => {
@@ -301,7 +304,7 @@ describe('pn-delivery-B2B real occurrence regressions', () => {
       assert.ok(calls.includes('/aws/ecs/pn-delivery'));
 
       if (occurrence.kind === 'no-application-logs' || occurrence.kind === 'no-application-logs-internal-error') {
-        assert.ok(calls.includes(VERSIONING_LAMBDA_LOG_GROUP));
+        assert.ok(calls.includes(logGroupIn(VERSIONING_LAMBDA_LOG_GROUP)));
         assert.strictEqual(treeNodeVars(result).get('versioningLambdaProbeState'), 'queried');
         assert.strictEqual(treeNodeVars(result).get('versioningLambdaErrorCount'), '0');
       }

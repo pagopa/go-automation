@@ -18,6 +18,8 @@ import { isLambdaRunbookContext } from './LambdaRunbookContext.js';
 import { representativeContext } from '../../../output/resultContexts.js';
 import { ErrorTreeView } from '../../../output/tree/ErrorTreeView.js';
 import type { CloudWatchLogsRows } from '../../../steps/aws/cloudwatch-logs/CloudWatchLogsRows.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Builds the compact result context for a Lambda runbook. Returns
@@ -54,6 +56,7 @@ export function buildLambdaOutputContext(
     downstreamTarget,
     executionContext.stepResults,
     vars,
+    params,
     maxRecentLogs,
   );
 
@@ -61,7 +64,7 @@ export function buildLambdaOutputContext(
     alarm: buildAlarmOutput(params),
     lambda: {
       functionName: vars.get('lambdaFunctionName') ?? context.lambda.name,
-      logGroup: vars.get('lambdaLogGroup') ?? context.lambda.logGroup,
+      logGroup: vars.get('lambdaLogGroup') ?? logGroupNameIn(context.lambda.logGroup, params),
       ...optionalString('eventSource', vars.get('lambdaEventSource')),
       ...optionalNumber('configuredTimeoutMs', context.lambda.configuredTimeoutMs),
       ...optionalNumber('errorCount', parseInteger(vars.get('lambdaErrorCount'))),
@@ -87,10 +90,15 @@ export function buildLambdaOutputContext(
 }
 
 function buildDownstream(
-  downstreams: ReadonlyArray<{ readonly name: string; readonly logGroup?: string; readonly varPrefix: string }>,
+  downstreams: ReadonlyArray<{
+    readonly name: string;
+    readonly logGroup?: string | AccountLogGroup;
+    readonly varPrefix: string;
+  }>,
   target: string | undefined,
   stepResults: ReadonlyMap<string, unknown>,
   vars: ReadonlyMap<string, string>,
+  params: ReadonlyMap<string, string>,
   maxRecentLogs: number,
 ): LambdaDownstreamOutput | undefined {
   if (target === undefined) return undefined;
@@ -104,7 +112,7 @@ function buildDownstream(
   return {
     target,
     ...omitUndefined({
-      logGroup: declared?.logGroup,
+      logGroup: declared?.logGroup === undefined ? undefined : logGroupNameIn(declared.logGroup, params),
       logCount: logCount ?? (rows.length > 0 ? rows.length : undefined),
       errorMessage,
     }),

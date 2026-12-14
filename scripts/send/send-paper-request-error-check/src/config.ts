@@ -30,7 +30,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
     name: 'mode',
     type: GOConfigParameterType.STRING,
     description:
-      'Modalità di esecuzione: all (default pipeline completa), check-feedback, get-attachments, retrieve-attachments, retrieve-glacier, validate-pdf, fetch-timelines',
+      'Modalità di esecuzione: all (default pipeline completa), check-feedback, get-attachments, retrieve-attachments, retrieve-glacier, validate-pdf, fetch-timelines, verify-pcretry',
     required: false,
     aliases: ['m'],
     defaultValue: 'all',
@@ -42,6 +42,7 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
       'retrieve-glacier',
       'validate-pdf',
       'fetch-timelines',
+      'verify-pcretry',
     ]),
   },
   {
@@ -54,7 +55,8 @@ export const scriptParameters: ReadonlyArray<GOConfigParameterOptions> = [
   {
     name: 'inputFile',
     type: GOConfigParameterType.STRING,
-    description: 'Percorso del file di input contenente i requestId o gli IUN',
+    description:
+      'Percorso del file di input (JSON/NDJSON di estrazione con campo requestId, oppure elenco testuale di requestId/IUN)',
     required: false,
     aliases: ['f', 'input'],
   },

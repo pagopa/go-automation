@@ -4,13 +4,24 @@
 
 /** Application service whose logs contain the POSTEL downstream errors. */
 
-import { type downstream, SEND_DOWNSTREAMS } from '../../../../toolkits/send/index.js';
+import {
+  type AccountLogGroup,
+  type downstream,
+  type service,
+  SEND_DOWNSTREAMS,
+  SEND_ACCOUNTS,
+} from '../../../../toolkits/send/index.js';
+
+export const ADDRESS_MANAGER_LOG_GROUP: AccountLogGroup = {
+  account: SEND_ACCOUNTS.confinfo,
+  name: '/aws/ecs/pn-address-manager',
+};
 
 /** Application service whose logs carry the downstream markers. */
-export const SERVICE = {
+export const SERVICE: service.ServiceDescriptor = {
   name: 'pn-address-manager',
   varPrefix: 'addressManager',
-  logGroup: '/aws/ecs/pn-address-manager',
+  logGroup: ADDRESS_MANAGER_LOG_GROUP,
 };
 
 /** Downstream this runbook diagnoses. */

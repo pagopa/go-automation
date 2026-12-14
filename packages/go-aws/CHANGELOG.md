@@ -1,5 +1,25 @@
 # @pagopa/go-aws
 
+## 1.0.0-next.10
+
+### Patch Changes
+
+- [#317](https://github.com/pagopa/go-automation/pull/317) [`196cc94`](https://github.com/pagopa/go-automation/commit/196cc943947065a65ce34b5416d8d91c8e5e4052) - Aggiunge `batchGetItems` ad `AWSDynamoDBService`: legge più item in blocchi da 100 chiavi e ritenta le `UnprocessedKeys` con backoff esponenziale. Esporta il tipo `BatchGetItemsOptions`.
+
+## 1.0.0-next.9
+
+### Patch Changes
+
+- [#329](https://github.com/pagopa/go-automation/pull/329) [`737120a`](https://github.com/pagopa/go-automation/commit/737120af92f6290533600028e3d20d5c46f4ee28) - Aggiorna i client AWS SDK alla 3.1189.0 in go-aws e go-runbook.
+
+## 1.0.0-next.8
+
+### Patch Changes
+
+- [`ccc4657`](https://github.com/pagopa/go-automation/commit/ccc465730e8281efb23dd6017f4531d3cf8febbe) - Aggiorna le dipendenze: `undici` alla 8.14.1 in go-common, i client AWS SDK alla 3.1187.0 in go-aws e go-runbook.
+- Updated dependencies [[`ccc4657`](https://github.com/pagopa/go-automation/commit/ccc465730e8281efb23dd6017f4531d3cf8febbe)]:
+  - @pagopa/go-common@1.0.0-next.7
+
 ## 1.0.0-next.7
 
 ### Minor Changes

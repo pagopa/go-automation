@@ -9,6 +9,7 @@ import { executeWithLogs } from '../../../../../__tests__/helpers/executeWithLog
 import { caseMatches, knownErrorById } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import { logRow } from '../../../../../__tests__/helpers/logRow.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 
 const ROOT = '1-6abf5ca6-432e6382038c4b060d8e8ddd';
 const FALLBACK = '4e88b614-ecc0-4327-86ae-a7b02490ea39';
@@ -132,7 +133,7 @@ describe('InfoPa API Gateway runbook', () => {
       buildRunbook(),
       { startTime: '2026-10-02T07:22:00Z', endTime: '2026-10-02T07:33:00Z' },
       (query, [group = '']) => {
-        if (group === API_GW_LOG_GROUP) {
+        if (group === logGroupIn(API_GW_LOG_GROUP)) {
           return [
             logRow({
               status: '500',
@@ -155,7 +156,12 @@ describe('InfoPa API Gateway runbook', () => {
     // Every request with a request id is looked up in the execution log, whatever its errorMessage.
     assert.deepStrictEqual(
       queries.map(({ groups }) => groups[0]),
-      [API_GW_LOG_GROUP, ENTRY_SERVICE.executionLogGroup, '/aws/ecs/pn-bff', '/aws/ecs/pn-external-registries'],
+      [
+        logGroupIn(API_GW_LOG_GROUP),
+        logGroupIn(ENTRY_SERVICE.executionLogGroup ?? ''),
+        '/aws/ecs/pn-bff',
+        '/aws/ecs/pn-external-registries',
+      ],
     );
     assert.strictEqual(result.detections[0]?.knownError.code, 'SEND_APIGW_PBWEBNIPC5AGA_EXT-REG-SEL-REA-TIM');
     assert.strictEqual(treeNodeVars(result, 'pn-bff').get('bffFallbackUuid'), FALLBACK);

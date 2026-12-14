@@ -1,4 +1,5 @@
 import type { TreeExclusion } from '../../../../../engine/index.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
 
 /**
  * Descriptor of a microservice analysed by an API Gateway alarm runbook.
@@ -15,7 +16,7 @@ export interface ApiGwService {
   /** Canonical microservice name (e.g. `pn-user-attributes`). */
   readonly name: string;
   /** CloudWatch Logs group hosting the microservice application logs. */
-  readonly logGroup: string;
+  readonly logGroup: string | AccountLogGroup;
   /**
    * Optional API Gateway execution log group associated with the entry
    * path for this service.
@@ -24,7 +25,7 @@ export interface ApiGwService {
    * contains a non-empty `errorMessage`: in that case requestId-based
    * execution-log analysis takes precedence over microservice tracing.
    */
-  readonly executionLogGroup?: string;
+  readonly executionLogGroup?: string | AccountLogGroup;
   /**
    * Prefix used for the context vars produced by the analysis step.
    *

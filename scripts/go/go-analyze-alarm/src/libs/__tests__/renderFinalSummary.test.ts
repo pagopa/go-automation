@@ -4,6 +4,9 @@ import { describe, it } from 'node:test';
 import type { GOLogger } from '@pagopa/go-common/logging';
 import type { Runbook, RunbookExecutionResult } from '@pagopa/go-runbook';
 
+import { AWS_ACCOUNT_ENVIRONMENT_PARAM } from '@pagopa/go-runbook/toolkits/common';
+import { SEND_ACCOUNTS } from '@pagopa/go-runbook/toolkits/send';
+
 import { renderFinalSummary } from '../renderFinalSummary.js';
 
 /** A logger that records every call as `method: text`. */
@@ -28,7 +31,7 @@ function recordingLogger(): { readonly logger: GOLogger; readonly lines: string[
 const RESULT = {
   status: 'completed',
   detections: [],
-  finalContext: { vars: new Map<string, string>() },
+  finalContext: { vars: new Map<string, string>(), params: new Map([[AWS_ACCOUNT_ENVIRONMENT_PARAM, 'uat']]) },
   trace: { execution: {} },
 } as unknown as RunbookExecutionResult;
 
@@ -71,5 +74,16 @@ describe('renderFinalSummary', () => {
 
     assert.deepStrictEqual(k8s.lines, ['section: INTEROP K8S Runbook Summary', 'fields: {"Service":"interop-be-x"}']);
     assert.deepStrictEqual(send.lines, ['section: Service Runbook Summary', 'fields: {"Service":"interop-be-x"}']);
+  });
+
+  it('names the SEND API Gateway log group of the environment of the execution, also in UAT', () => {
+    const send = recordingLogger();
+    const apiGwLogGroup = { account: SEND_ACCOUNTS.core, name: { prod: 'access-prod', uat: 'access-uat' } };
+    renderFinalSummary(send.logger, runbookWith({ ...API_GW, apiGwLogGroup, product: 'SEND' }), RESULT);
+
+    assert.deepStrictEqual(send.lines, [
+      'section: SEND API Gateway Runbook Summary',
+      'fields: {"API Gateway log group":"access-uat","Service":"interop-be-api"}',
+    ]);
   });
 });

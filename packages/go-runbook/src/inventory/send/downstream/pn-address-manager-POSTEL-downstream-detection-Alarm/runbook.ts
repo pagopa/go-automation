@@ -6,7 +6,7 @@ import { downstream, unknownErrorFallback } from '../../../../toolkits/send/inde
 import type { Runbook } from '../../../../engine/index.js';
 
 import { KNOWN_ERRORS } from './knownErrors.js';
-import { DOWNSTREAM, SERVICE } from './knownServices.js';
+import { ADDRESS_MANAGER_LOG_GROUP, DOWNSTREAM, SERVICE } from './knownServices.js';
 import { VerifyPostelBatchesStep } from './VerifyPostelBatchesStep.js';
 
 /** Builds the pn-address-manager POSTEL downstream-detection runbook. */
@@ -36,7 +36,7 @@ export function buildRunbook(): Runbook {
           id: 'verify-postel-batches',
           label: 'Verifica recupero batch POSTEL',
           fromStep: 'query-pn-address-manager',
-          logGroup: SERVICE.logGroup,
+          logGroup: ADDRESS_MANAGER_LOG_GROUP,
         }),
         continueOnFailure: true,
         silent: true,

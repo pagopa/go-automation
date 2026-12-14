@@ -1,7 +1,7 @@
 /**
  * SEND runbooks of the inventory, by family (`./<family>/<alarm>/`).
  *
- * Maintained by hand or by `pnpm create:runbook`: to add a runbook, declare its
+ * Maintained by hand or by `pnpm gor2 scaffold`: to add a runbook, declare its
  * identity in `<family>/<alarm>/registration.ts` and add the import and the
  * array entry in the block of its family. Collisions of keys and alarm names
  * are checked globally by the registry (`../registry/`), across products.
@@ -32,6 +32,7 @@ import { CDC_PREPROC_DATA_QUALITY_FILTER_REGISTRATION } from './lambda/pn-cdc-pr
 import { LAMBDA_DAILY_EXPORT_DYNAMO_DB_TABLE_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/Lambda-DailyExport-DynamoDbTable-LogInvocationErrors-Alarm/registration.js';
 import { METADATA_STATUS_UPDATER_ESM_REGISTRATION } from './lambda/pn-MetadataStatusUpdaterLambda-ESM-Alarm/registration.js';
 import { JWT_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-jwtAuthorizerLambda-LogInvocationErrors-Alarm/registration.js';
+import { OIDC_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-oidcLambda-LogInvocationErrors-Alarm/registration.js';
 // downstream
 import { EMD_DOWNSTREAM_DETECTION_REGISTRATION } from './downstream/emd-downstream-detection-Alarm/registration.js';
 import { EXTERNAL_REGISTRIES_ONE_TRUST_REGISTRATION } from './downstream/pn-external-registries-OneTrust-downstream-detection-Alarm/registration.js';
@@ -79,6 +80,7 @@ export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   LAMBDA_DAILY_EXPORT_DYNAMO_DB_TABLE_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   JWT_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   METADATA_STATUS_UPDATER_ESM_REGISTRATION,
+  OIDC_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   // downstream
   EMD_DOWNSTREAM_DETECTION_REGISTRATION,
   EXTERNAL_REGISTRIES_ONE_TRUST_REGISTRATION,

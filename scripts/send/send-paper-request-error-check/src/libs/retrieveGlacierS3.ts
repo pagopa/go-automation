@@ -1,51 +1,34 @@
+import path from 'node:path';
 import type { GOScript } from '@go-automation/go-script';
-import { GOFileListExporter } from '@pagopa/go-common/exporters';
-import { getConfinfoS3Service, getCoreDynamoDBService } from '../utils/awsClients.js';
-import type { SendPaperRequestErrorCheckConfig, RetrieveGlacierResult } from '../types/index.js';
+import { getErrorMessage, hasErrorName } from '@pagopa/go-common/errors';
+import { GOCSVListExporter } from '@pagopa/go-common/exporters';
+import { navigateFieldPath } from '@pagopa/go-common/json';
+import { omitUndefined } from '@pagopa/go-common/utils';
+import type { FilterGlacierResult, GlacierItem, RetrieveGlacierResult } from '../types/index.js';
+import type { PaperRequestRunContext } from '../types/PaperRequestRunContext.js';
 import { isNotificationOlderThanOneYear } from './verifyNotification.js';
-import { get } from '../utils/get.js';
-import { resolveOutputPath } from '../utils/resolveOutputPath.js';
-import { resolveSafestorageBucket } from '../utils/resolveSafestorageBucket.js';
-
-const NOTIFICATIONS_TABLE_NAME = 'pn-Notifications';
-
-/**
- * Struttura di un elemento da ripristinare da Glacier.
- */
-interface GlacierItem {
-  readonly iun: string;
-  readonly fileKey: string;
-  readonly sentAt?: string | undefined;
-}
-
-/**
- * Verifica se una chiave file appartiene a un documento AAR (Avviso di Avvenuta Ricezione).
- */
-function isAarFileKey(fileKey: string): boolean {
-  const upper = fileKey.toUpperCase();
-  return upper.includes('AAR') || upper.includes('LEGAL_FACT');
-}
+import { readString } from '../utils/get.js';
+import { isAarFileKey } from '../utils/notificationDocuments.js';
 
 /**
  * Legge ed estrae l'elenco degli elementi (IUN, fileKey, sentAt) da file o da array.
+ *
+ * @param rawItems - Righe `IUN,fileKey[,sentAt]`
+ * @param script - Istanza GOScript per segnalare le righe scartate
+ * @returns Gli elementi validi
  */
-function parseGlacierItems(rawItems: ReadonlyArray<string>, script: GOScript): GlacierItem[] {
+export function parseGlacierItems(rawItems: ReadonlyArray<string>, script: GOScript): GlacierItem[] {
   const result: GlacierItem[] = [];
   for (const rawLine of rawItems) {
     const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!trimmed) continue;
 
     const parts = trimmed.split(',');
-    if (parts.length >= 3 && parts[0] && parts[1]) {
+    if (parts.length >= 2 && parts[0] && parts[1]) {
       result.push({
         iun: parts[0].trim(),
         fileKey: parts[1].trim(),
-        sentAt: parts[2]?.trim(),
-      });
-    } else if (parts.length === 2 && parts[0] && parts[1]) {
-      result.push({
-        iun: parts[0].trim(),
-        fileKey: parts[1].trim(),
+        ...omitUndefined({ sentAt: parts[2]?.trim() }),
       });
     } else {
       // Riga malformata: formato atteso IUN,fileKey[,sentAt]
@@ -70,21 +53,14 @@ async function promptUserConfirmation(script: GOScript, count: number): Promise<
   return result ?? false;
 }
 
-interface FilterGlacierResult {
-  eligibleItems: GlacierItem[];
-  failedItems: GlacierItem[];
-  errorCount: number;
-}
-
 /**
  * Filtra gli elementi Glacier ammettendo SOLO file denominati AAR e con notifica più vecchia di 1 anno.
  */
 async function filterGlacierEligibleItems(
-  script: GOScript,
-  config: SendPaperRequestErrorCheckConfig,
+  ctx: PaperRequestRunContext,
   items: GlacierItem[],
 ): Promise<FilterGlacierResult> {
-  const logger = script.logger;
+  const logger = ctx.script.logger;
   const eligibleItems: GlacierItem[] = [];
   const failedItems: GlacierItem[] = [];
   let errorCount = 0;
@@ -100,19 +76,12 @@ async function filterGlacierEligibleItems(
     let sentAt = item.sentAt;
     if (!sentAt && item.iun && item.iun !== 'N/A') {
       try {
-        const dynamoDbService = getCoreDynamoDBService(script, config);
-        const notifItems = await dynamoDbService.query(NOTIFICATIONS_TABLE_NAME, 'iun = :val', {
-          ':val': { S: item.iun },
-        });
-        if (notifItems.length > 0 && notifItems[0]) {
-          sentAt = get<string>(notifItems[0], 'sentAt');
-        }
+        sentAt = readString(await ctx.notifications.notification(item.iun), 'sentAt');
       } catch (err: unknown) {
         // 🔥 PROPAGAZIONE / CONTEGGIO ERRORE DYNAMODB:
         errorCount++;
         failedItems.push(item);
-        const errorMsg = err instanceof Error ? err.message : String(err);
-        logger.error(`❌ IUN ${item.iun}: Errore DynamoDB durante query ${NOTIFICATIONS_TABLE_NAME}: ${errorMsg}`);
+        logger.error(`❌ IUN ${item.iun}: Errore DynamoDB durante query pn-Notifications: ${getErrorMessage(err)}`);
         continue;
       }
     }
@@ -139,35 +108,35 @@ async function filterGlacierEligibleItems(
   return { eligibleItems, failedItems, errorCount };
 }
 
-async function saveFailedGlacierItems(
-  script: GOScript,
-  config: SendPaperRequestErrorCheckConfig,
-  failedItems: GlacierItem[],
-): Promise<void> {
+/**
+ * Salva in `glacier_failed.csv` gli elementi il cui ripristino o la cui verifica è fallita.
+ */
+async function saveFailedGlacierItems(script: GOScript, outputDir: string, failedItems: GlacierItem[]): Promise<void> {
   if (failedItems.length === 0) return;
   try {
-    const failedFilePath = resolveOutputPath(script.paths, 'glacier_failed.csv', config.outputDir);
-    const exporter = new GOFileListExporter({ outputPath: failedFilePath });
-    const lines = [
-      'iun,fileKey,sentAt',
-      ...failedItems.map((item) => `${item.iun},${item.fileKey},${item.sentAt ?? ''}`),
-    ];
-    await exporter.export(lines);
+    const failedFilePath = path.join(outputDir, 'glacier_failed.csv');
+    await new GOCSVListExporter<Record<string, unknown>>({ outputPath: failedFilePath }).export(
+      failedItems.map((item) => ({ iun: item.iun, fileKey: item.fileKey, sentAt: item.sentAt ?? '' })),
+    );
     script.logger.info(`💾 Elementi Glacier falliti salvati in: ${failedFilePath}`);
   } catch (err) {
-    script.logger.warning(
-      `Impossibile salvare il file glacier_failed.csv: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    script.logger.warning(`Impossibile salvare il file glacier_failed.csv: ${getErrorMessage(err)}`);
   }
 }
 
+/**
+ * Avvia il ripristino da Glacier degli AAR di notifiche più vecchie di un anno, dopo la conferma dell'utente.
+ *
+ * @param ctx - Contesto dell'esecuzione
+ * @param rawItems - Righe `IUN,fileKey[,sentAt]`
+ * @returns Esito dei ripristini
+ */
 export async function retrieveGlacierS3(
-  script: GOScript,
+  ctx: PaperRequestRunContext,
   rawItems: ReadonlyArray<string>,
 ): Promise<RetrieveGlacierResult> {
-  const config = await script.getConfiguration<SendPaperRequestErrorCheckConfig>();
+  const { script, config, outputDir } = ctx;
   const logger = script.logger;
-  const s3Service = getConfinfoS3Service(script, config);
 
   const parsedItems = parseGlacierItems(rawItems, script);
 
@@ -188,7 +157,7 @@ export async function retrieveGlacierS3(
     eligibleItems,
     failedItems: filterFailedItems,
     errorCount: filterErrors,
-  } = await filterGlacierEligibleItems(script, config, parsedItems);
+  } = await filterGlacierEligibleItems(ctx, parsedItems);
 
   let errorsCount = filterErrors;
   const failedItems: GlacierItem[] = [...filterFailedItems];
@@ -197,7 +166,7 @@ export async function retrieveGlacierS3(
   if (eligibleItems.length === 0) {
     if (errorsCount > 0) {
       logger.error(`Verifica Glacier terminata con ${errorsCount} errori (nessun file idoneo elaborabile).`);
-      await saveFailedGlacierItems(script, config, failedItems);
+      await saveFailedGlacierItems(script, outputDir, failedItems);
     } else {
       logger.info('Nessun file AAR con notifica più vecchia di 1 anno da ripristinare da Glacier. Step completato.');
     }
@@ -229,7 +198,8 @@ export async function retrieveGlacierS3(
     }
   }
 
-  const bucketName = await resolveSafestorageBucket(script, config, config.bucket);
+  const s3Service = ctx.aws.confinfoS3();
+  const bucketName = await ctx.aws.safestorageBucket();
   const expirationDays = config.glacierExpirationDays ?? 7;
   const tier = config.glacierTier ?? 'Standard';
 
@@ -266,26 +236,21 @@ export async function retrieveGlacierS3(
         );
       }
     } catch (err: unknown) {
-      const errorObj = err as { name?: string; $metadata?: { httpStatusCode?: number }; message?: string };
-      const statusCode = errorObj.$metadata?.httpStatusCode;
-      const errorName = errorObj.name ?? '';
-
-      if (statusCode === 409 || errorName === 'RestoreAlreadyInProgress') {
+      if (navigateFieldPath(err, '$metadata.httpStatusCode') === 409 || hasErrorName(err, 'RestoreAlreadyInProgress')) {
         alreadyInProgressCount++;
-      } else if (errorName === 'ObjectAlreadyInActiveTierError') {
+      } else if (hasErrorName(err, 'ObjectAlreadyInActiveTierError')) {
         alreadyAvailableCount++;
       } else {
         errorsCount++;
         failedItems.push(item);
-        const errorMsg = errorObj.message ?? String(err);
-        logger.error(`❌ IUN ${item.iun}: Errore durante restore: ${errorMsg}`);
+        logger.error(`❌ IUN ${item.iun}: Errore durante restore: ${getErrorMessage(err)}`);
       }
     }
   }
 
   // Se ci sono stati elementi falliti (sia da DynamoDB che da S3), esportali
   if (failedItems.length > 0) {
-    await saveFailedGlacierItems(script, config, failedItems);
+    await saveFailedGlacierItems(script, outputDir, failedItems);
   }
 
   return {

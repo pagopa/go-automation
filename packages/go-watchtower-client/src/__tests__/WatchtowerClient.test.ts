@@ -40,4 +40,25 @@ describe('WatchtowerClient', () => {
     assert.strictEqual(authorizations.length, 2);
     assert.ok(logins >= 1);
   });
+  it('reads one sorted page of events with the query it is given', async () => {
+    let eventsUrl: string | undefined;
+    mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      if (new Headers(init?.headers).get('authorization') === null)
+        return await Promise.resolve(serviceLoginResponse());
+      eventsUrl = requestUrl(input);
+      return await Promise.resolve(
+        Response.json({ data: [], pagination: { page: 1, pageSize: 1, totalItems: 0, totalPages: 0 } }),
+      );
+    });
+
+    const page = await serviceClient().getAlarmEventsPage({
+      alarmId: 'a1',
+      page: 1,
+      pageSize: 1,
+      sortBy: 'firedAt',
+    });
+
+    assert.strictEqual(page.pagination.totalItems, 0);
+    assert.match(eventsUrl ?? '', /\/api\/alarm-events\?alarmId=a1&page=1&pageSize=1&sortBy=firedAt$/);
+  });
 });

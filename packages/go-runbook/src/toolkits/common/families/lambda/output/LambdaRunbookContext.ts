@@ -3,6 +3,7 @@ import { isRunbookProduct } from '../../../registration/isRunbookProduct.js';
 import type { RunbookProduct } from '../../../registration/RunbookProduct.js';
 import type { LambdaFunction } from '../types/LambdaFunction.js';
 import type { LambdaDownstream } from '../types/LambdaDownstream.js';
+import { isLogGroupValue } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Structured context attached to a Lambda runbook, used for polymorphic
@@ -30,7 +31,6 @@ export function isLambdaRunbookContext(value: unknown): value is LambdaRunbookCo
   if (!isRunbookProduct(value['product'])) return false;
   if (!isNonBlankString(value['queryProfileId'])) return false;
   const lambda = value['lambda'];
-  if (!isPlainObject(lambda) || !isNonBlankString(lambda['name']) || !isNonBlankString(lambda['logGroup']))
-    return false;
+  if (!isPlainObject(lambda) || !isNonBlankString(lambda['name']) || !isLogGroupValue(lambda['logGroup'])) return false;
   return Array.isArray(value['downstreams']);
 }

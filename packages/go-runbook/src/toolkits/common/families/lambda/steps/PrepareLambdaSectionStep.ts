@@ -1,5 +1,7 @@
 import type { RunbookContext, Step, StepKind, StepResult } from '../../../../../engine/index.js';
 import { LambdaReporter } from '../reporting/LambdaReporter.js';
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Configuration for {@link PrepareLambdaSectionStep}.
@@ -8,7 +10,7 @@ export interface PrepareLambdaSectionConfig {
   readonly id: string;
   readonly label: string;
   readonly lambdaName: string;
-  readonly logGroup: string;
+  readonly logGroup: string | AccountLogGroup;
   readonly eventSource?: string;
   /** Configured Lambda timeout in ms, surfaced as `lambdaConfiguredTimeoutMs`. */
   readonly configuredTimeoutMs?: number;
@@ -26,7 +28,7 @@ export class PrepareLambdaSectionStep implements Step<undefined> {
   readonly kind: StepKind = 'control';
 
   private readonly lambdaName: string;
-  private readonly logGroup: string;
+  private readonly logGroup: string | AccountLogGroup;
   private readonly eventSource: string;
   private readonly configuredTimeoutMs: number | undefined;
 
@@ -41,12 +43,13 @@ export class PrepareLambdaSectionStep implements Step<undefined> {
 
   // eslint-disable-next-line @typescript-eslint/require-await
   async execute(context: RunbookContext): Promise<StepResult<undefined>> {
-    new LambdaReporter(context.services.reporter).sectionPrepare(this.lambdaName, this.logGroup, this.eventSource);
+    const logGroup = logGroupNameIn(this.logGroup, context.params);
+    new LambdaReporter(context.services.reporter).sectionPrepare(this.lambdaName, logGroup, this.eventSource);
     return {
       success: true,
       vars: {
         lambdaFunctionName: this.lambdaName,
-        lambdaLogGroup: this.logGroup,
+        lambdaLogGroup: logGroup,
         lambdaEventSource: this.eventSource,
         ...(this.configuredTimeoutMs !== undefined
           ? { lambdaConfiguredTimeoutMs: String(this.configuredTimeoutMs) }

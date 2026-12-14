@@ -380,7 +380,7 @@ Lo step:
 - durante l'esecuzione ottiene gli account con `resolveAwsAccountSelection(context, selection)`;
 - legge ciascuno con `context.services.awsAccounts.cloudWatchLogsFor(account)`.
 
-L'esempio completo è in [RUNBOOKENGINE.md §7.1](RUNBOOKENGINE.md#71-account-ambienti-e-permessi). Lo strumento `create-runbook` rifiuta di generare un runbook che contiene un account id o un nome di profilo.
+L'esempio completo è in [RUNBOOKENGINE.md §7.1](RUNBOOKENGINE.md#71-account-ambienti-e-permessi). `pnpm gor2 scaffold` rifiuta di generare un runbook che contiene un account id o un nome di profilo.
 
 ### 14.5 Scrivere i test
 

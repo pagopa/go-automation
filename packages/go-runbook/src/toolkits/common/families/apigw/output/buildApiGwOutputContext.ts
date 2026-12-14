@@ -19,6 +19,7 @@ import type { ApiGwServiceOutput } from './ApiGwServiceOutput.js';
 import { isApiGwRunbookContext } from './ApiGwRunbookContext.js';
 import { representativeContext } from '../../../output/resultContexts.js';
 import { ErrorTreeView } from '../../../output/tree/ErrorTreeView.js';
+import { logGroupNameIn } from '../../../accounts/accountLogGroups.js';
 
 /**
  * Builds the output context of an API Gateway runbook: access log, authorizer, execution log and services.
@@ -47,7 +48,7 @@ export function buildApiGwOutputContext(
     const serviceRows = readResultFieldRows(context.stepResults.get(`query-${service.name}`));
     return {
       name: service.name,
-      logGroup: service.logGroup,
+      logGroup: logGroupNameIn(service.logGroup, params),
       logCount: parseInteger(vars.get(`${service.varPrefix}LogCount`)) ?? serviceRows.length,
       ...optionalString('errorMessage', vars.get(`${service.varPrefix}ErrorMsg`)),
       ...optionalString('knownUrl', vars.get(`${service.varPrefix}NextUrl`)),
@@ -61,7 +62,7 @@ export function buildApiGwOutputContext(
   const apiGwContext: ApiGwOutputContext = {
     alarm: buildAlarmOutput(params),
     apiGateway: {
-      logGroup: runbook.runbookContext.apiGwLogGroup,
+      logGroup: logGroupNameIn(runbook.runbookContext.apiGwLogGroup, params),
       ...optionalNumber('errorCount', parseInteger(vars.get('apiGwErrorCount'))),
       ...optionalString('statusCode', vars.get('apiGwStatusCode')),
       ...optionalString('httpMethod', vars.get('apiGwHttpMethod')),

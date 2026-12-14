@@ -1,3 +1,5 @@
+import type { AccountLogGroup } from '../../../accounts/AccountLogGroup.js';
+
 /**
  * A downstream microservice reachable from the entry Lambda.
  *
@@ -14,7 +16,7 @@ export interface LambdaDownstream {
    * is only classified/reported, not queried (the Lambda `requestId` may
    * not be propagated to its logs — see the runbook open points).
    */
-  readonly logGroup?: string;
+  readonly logGroup?: string | AccountLogGroup;
   /** Prefix used for the context vars produced by the downstream analysis. */
   readonly varPrefix: string;
 }

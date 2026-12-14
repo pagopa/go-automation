@@ -62,4 +62,19 @@ describe('WatchtowerAuth', () => {
     assert.match(requestedUrl, /\/auth\/cli-login$/);
     assert.deepStrictEqual(JSON.parse(requestedBody) as unknown, { token: 'wtcli_token' });
   });
+  it('sends a personal API key as the bearer token, without any login', async () => {
+    let calls = 0;
+    mock.method(globalThis, 'fetch', async (): Promise<Response> => {
+      calls += 1;
+      return await Promise.resolve(serviceLoginResponse());
+    });
+    const auth = new WatchtowerAuth(new GOHttpClient({ baseUrl: WATCHTOWER_BASE_URL }), {
+      kind: 'API_KEY',
+      key: 'wt-key',
+    });
+
+    assert.strictEqual(await auth.getAccessToken(), 'wt-key');
+    assert.strictEqual(await auth.renewAccessToken(), 'wt-key');
+    assert.strictEqual(calls, 0);
+  });
 });

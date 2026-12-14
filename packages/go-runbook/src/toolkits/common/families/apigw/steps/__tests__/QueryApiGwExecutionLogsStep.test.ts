@@ -13,6 +13,8 @@ import type { OperationalContext } from '../../../../services/OperationalContext
 import { captureNarrative } from '../../../../../../__tests__/helpers/captureNarrative.js';
 import { createTestContext } from '../../../../../../__tests__/helpers/createTestContext.js';
 import { logRow } from '../../../../../../__tests__/helpers/logRow.js';
+import { AWS_ACCOUNT_ENVIRONMENT_PARAM } from '../../../../accounts/AWS_ACCOUNT_ENVIRONMENT_PARAM.js';
+import { CORE } from '../../../../accounts/__tests__/fixtures.js';
 
 type Rows = ReadonlyArray<ReadonlyArray<GOLogsInsightsResultField>>;
 
@@ -82,6 +84,24 @@ function createStep(
 }
 
 describe('queryApiGwExecutionLogs', () => {
+  it('traces the execution log group of the environment of the execution, also in UAT', () => {
+    const executionLog = SEND_API_GW_PROFILE.executionLog;
+    if (executionLog === undefined) throw new Error('SEND_API_GW_PROFILE declares an execution log');
+    const step = new QueryApiGwExecutionLogsStep({
+      spec: executionLog,
+      accessLogSchema: SEND_API_GW_PROFILE.accessLog.schema,
+      queryProfileId: SEND_API_GW_PROFILE.id,
+      id: 'query-execution-logs',
+      label: 'Query execution logs',
+      fromStep: 'query-api-gw-logs',
+      timeRangeFromParams: { start: 'startTime', end: 'endTime' },
+      executionLogGroup: { account: CORE, name: { prod: 'exec-prod', uat: 'exec-uat' } },
+    });
+    const info = step.getTraceInfo(createTestContext({ params: { [AWS_ACCOUNT_ENVIRONMENT_PARAM]: 'uat' } }));
+
+    assert.deepStrictEqual(info['logGroups'], ['exec-uat']);
+  });
+
   it('skips the CloudWatch query when no access-log row is a request in error', async () => {
     const { service, calls } = createFakeCwLogs();
     const step = createStep();

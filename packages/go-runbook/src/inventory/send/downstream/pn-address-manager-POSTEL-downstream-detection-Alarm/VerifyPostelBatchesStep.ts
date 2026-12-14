@@ -16,6 +16,13 @@ import {
   type OperationalServiceName,
   type CloudWatchLogsRow,
   type CloudWatchLogsRows,
+  type AccountLogGroup,
+  type AwsAccountSelection,
+  type LogTarget,
+  accountSelectionsOf,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
 } from '../../../../toolkits/send/index.js';
 import type { PostelBatchRecovery } from './PostelBatchRecovery.js';
 import type { VerifyPostelBatchesConfig } from './VerifyPostelBatchesConfig.js';
@@ -47,7 +54,7 @@ export class VerifyPostelBatchesStep extends OperationalStep<PostelBatchRecovery
   readonly kind: StepKind = 'data';
 
   private readonly fromStep: string;
-  private readonly logGroup: string;
+  private readonly logGroup: AccountLogGroup;
   private readonly recoveryAfterMinutes: number;
   private readonly query: string = POSTEL_WORKED_BATCH_QUERY;
 
@@ -73,7 +80,7 @@ export class VerifyPostelBatchesStep extends OperationalStep<PostelBatchRecovery
       sourceStep: this.fromStep,
       recoveryAfterMinutes: this.recoveryAfterMinutes,
       query: this.query,
-      logGroups: [this.logGroup],
+      logGroups: [logGroupNameIn(this.logGroup, context.params)],
       timeRange: {
         start: timeRange.start.toISOString(),
         end: timeRange.end.toISOString(),
@@ -87,7 +94,15 @@ export class VerifyPostelBatchesStep extends OperationalStep<PostelBatchRecovery
    * @returns The required service names
    */
   override requiredServices(): ReadonlyArray<OperationalServiceName> {
-    return ['cloudWatchLogs'];
+    return logReadServices([this.logGroup]);
+  }
+
+  override accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return accountSelectionsOf(this.id, [this.logGroup]);
+  }
+
+  override logTargets(): ReadonlyArray<LogTarget> {
+    return logTargetsOf(this.id, [this.logGroup]);
   }
 
   override async execute(context: OperationalContext): Promise<StepResult<PostelBatchRecovery>> {

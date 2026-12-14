@@ -12,6 +12,7 @@ export type { DynamoDBBatchWriteOptions } from './models/DynamoDBBatchWriteOptio
 export type { DynamoDBBatchWriteResult } from './models/DynamoDBBatchWriteResult.js';
 export type { DynamoDBBatchWriteRetryHandler } from './models/DynamoDBBatchWriteRetryHandler.js';
 export type { DynamoDBQueryResult } from './models/DynamoDBQueryResult.js';
+export type { BatchGetItemsOptions } from './models/BatchGetItemsOptions.js';
 export type {
   TableDescription,
   TableStatus,

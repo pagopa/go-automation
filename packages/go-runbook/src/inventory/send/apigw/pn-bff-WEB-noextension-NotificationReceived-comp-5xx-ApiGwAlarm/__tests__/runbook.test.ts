@@ -10,6 +10,7 @@ import { createTestContext } from '../../../../../__tests__/helpers/createTestCo
 import { executeWithLogs } from '../../../../../__tests__/helpers/executeWithLogs.js';
 import { caseMatches, knownErrorById } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 
 const ROOT = '1-6ac5cc09-67ca536f1c9e14130fb3b03e';
 const BFF_FALLBACK = '11111111-1111-1111-1111-111111111111';
@@ -37,7 +38,7 @@ async function executePaymentsTrace(
   { followCheckout = true, checkoutFails = false, earlierDeliverySuccess = false } = {},
 ): Promise<{ result: RunbookExecutionResult; calls: ReadonlyArray<string> }> {
   const { result, queries } = await executeWithLogs(buildRunbook(), PAYMENTS_TIME_RANGE, (query, [group = '']) => {
-    if (group === API_GW_LOG_GROUP) {
+    if (group === logGroupIn(API_GW_LOG_GROUP)) {
       return [
         row({
           status: '500',
@@ -235,7 +236,7 @@ describe('NotificationReceived WEB diagnosis', () => {
       buildRunbook(),
       PAYMENTS_TIME_RANGE,
       (query, [group = '']) => {
-        if (group === API_GW_LOG_GROUP) {
+        if (group === logGroupIn(API_GW_LOG_GROUP)) {
           return [
             row({
               status: '500',

@@ -1,4 +1,5 @@
 import type { StepResult } from '../../../engine/index.js';
+import type { LogTarget } from '../accounts/LogTarget.js';
 import type { AwsAccountSelection } from '../accounts/AwsAccountSelection.js';
 import type { OperationalContext } from '../services/OperationalContext.js';
 import type { OperationalServiceName } from '../services/OperationalServiceName.js';
@@ -28,6 +29,16 @@ export abstract class OperationalStep<TOutput = unknown> {
    * @returns The step's account selections; none by default
    */
   accountSelections(): ReadonlyArray<AwsAccountSelection> {
+    return [];
+  }
+
+  /**
+   * Log groups the step reads, each with how its account is chosen. On the prototype, so it never changes the
+   * definition digest.
+   *
+   * @returns The step's log targets; none by default
+   */
+  logTargets(): ReadonlyArray<LogTarget> {
     return [];
   }
 

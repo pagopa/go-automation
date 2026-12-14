@@ -2,11 +2,16 @@
  * Constants for the pn-delivery-push-B2B-ApiGwAlarm runbook.
  */
 
-import type { apigw } from '../../../../toolkits/send/index.js';
+import { type apigw, SEND_ACCOUNTS, type AccountLogGroup } from '../../../../toolkits/send/index.js';
 
 /** API Gateway AccessLog log group for pn-delivery-push B2B public API */
-export const API_GW_LOG_GROUP =
-  'pn-delivery-push-microsvc-prod-DeliveryPushMicroservicePublicAPI-1RDV2OUR6YHIN-PublicApiLogGroup-DJFkmNW2FvW0';
+export const API_GW_LOG_GROUP: AccountLogGroup = {
+  account: SEND_ACCOUNTS.core,
+  name: {
+    prod: 'pn-delivery-push-microsvc-prod-DeliveryPushMicroservicePublicAPI-1RDV2OUR6YHIN-PublicApiLogGroup-DJFkmNW2FvW0',
+    uat: 'pn-delivery-push-microsvc-uat-DeliveryPushMicroservicePublicAPI-19VZUUUSDVCDV-PublicApiLogGroup-ZmaJfFhxv7Sk',
+  },
+};
 
 /**
  * Entry service: the trace always lands on pn-delivery-push first.
@@ -14,7 +19,7 @@ export const API_GW_LOG_GROUP =
 export const ENTRY_SERVICE: apigw.ApiGwService = {
   name: 'pn-delivery-push',
   varPrefix: 'deliveryPush',
-  logGroup: '/aws/ecs/pn-delivery-push',
+  logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/ecs/pn-delivery-push' },
 };
 
 /**
@@ -25,12 +30,12 @@ export const ENTRY_SERVICE: apigw.ApiGwService = {
 export const REACHABLE_SERVICES: ReadonlyArray<apigw.ApiGwService> = [
   {
     name: 'pn-safestorage',
-    logGroup: '/aws/ecs/pn-safe-storage',
+    logGroup: { account: SEND_ACCOUNTS.confinfo, name: '/aws/ecs/pn-safe-storage' },
     varPrefix: 'safestorage',
   },
   {
     name: 'pn-data-vault',
-    logGroup: '/aws/ecs/pn-data-vault-sep',
+    logGroup: { account: SEND_ACCOUNTS.confinfo, name: '/aws/ecs/pn-data-vault-sep' },
     varPrefix: 'dataVault',
   },
 ];

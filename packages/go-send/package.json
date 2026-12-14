@@ -33,12 +33,14 @@
   "peerDependencies": {
     "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-ec2": "catalog:",
-    "@aws-sdk/client-ssm": "catalog:"
+    "@aws-sdk/client-ssm": "catalog:",
+    "@aws-sdk/util-dynamodb": "catalog:"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-ec2": "catalog:",
     "@aws-sdk/client-ssm": "catalog:",
+    "@aws-sdk/util-dynamodb": "catalog:",
     "@types/node": "catalog:"
   }
 }

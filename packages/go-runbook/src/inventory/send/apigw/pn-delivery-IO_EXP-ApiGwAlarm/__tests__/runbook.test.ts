@@ -11,6 +11,7 @@ import { executeWithLogs } from '../../../../../__tests__/helpers/executeWithLog
 import { caseMatches, knownErrorById } from '../../../../../__tests__/helpers/knownErrorMatching.js';
 import type { LoggedQuery } from '../../../../../__tests__/helpers/LoggedQuery.js';
 import { treeNodeVars } from '../../../../../__tests__/helpers/treeNodeVars.js';
+import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 
 const ROOT = '1-6ad0dd73-32533ff75fc4602939265354';
 const REQUEST = '42e21ca4-bb03-4597-9af8-e80691ca0d80';
@@ -47,7 +48,7 @@ async function execute(
     buildRunbook(),
     { startTime: '2026-10-15T14:00:18Z', endTime: '2026-10-15T14:10:19Z' },
     (_query, [group = '']) => {
-      if (group === API_GW_LOG_GROUP) return [accessRow, ...additionalAccessRows];
+      if (group === logGroupIn(API_GW_LOG_GROUP)) return [accessRow, ...additionalAccessRows];
       if (group !== EXECUTION_GROUP) return application[group] ?? [];
       if (executionMessages instanceof Error) throw executionMessages;
       return executionMessages.map((entry) =>
@@ -83,7 +84,7 @@ describe('IO_EXP diagnosis', () => {
     // A known error does not end the traversal: Delivery is still read for the same request.
     assert.deepStrictEqual(
       calls.map((c) => c.groups[0]),
-      [API_GW_LOG_GROUP, EXECUTION_GROUP, '/aws/ecs/pn-delivery'],
+      [logGroupIn(API_GW_LOG_GROUP), EXECUTION_GROUP, '/aws/ecs/pn-delivery'],
     );
     assert.strictEqual(draft?.proposedStatus, 'IN_PROGRESS');
     const evidence = buildRunbookOutput(buildRunbook(), result).context.evidence;

@@ -55,6 +55,15 @@ export type { AccountScopedContext } from '../common/accounts/AccountScopedConte
 export { InMemoryAwsAccountsPort } from '../common/testing/InMemoryAwsAccountsPort.js';
 export { awsLogicalAccountName } from '../common/accounts/awsLogicalAccountName.js';
 export { SEND_ACCOUNTS } from './accounts/SEND_ACCOUNTS.js';
+export type { AccountLogGroup } from '../common/accounts/AccountLogGroup.js';
+export type { LogTarget } from '../common/accounts/LogTarget.js';
+export {
+  accountSelectionsOf,
+  describeAccountLogGroup,
+  logGroupNameIn,
+  logReadServices,
+  logTargetsOf,
+} from '../common/accounts/accountLogGroups.js';
 export { resolveTimeRange } from '../common/time/resolveTimeRange.js';
 export { ALARM_TIME_RANGE } from '../common/time/ALARM_TIME_RANGE.js';
 export type { TimeRangeFromParams } from '../common/time/TimeRangeFromParams.js';
