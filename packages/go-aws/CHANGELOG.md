@@ -1,5 +1,11 @@
 # @pagopa/go-aws
 
+## 1.0.0-next.10
+
+### Patch Changes
+
+- [#317](https://github.com/pagopa/go-automation/pull/317) [`196cc94`](https://github.com/pagopa/go-automation/commit/196cc943947065a65ce34b5416d8d91c8e5e4052) - Aggiunge `batchGetItems` ad `AWSDynamoDBService`: legge più item in blocchi da 100 chiavi e ritenta le `UnprocessedKeys` con backoff esponenziale. Esporta il tipo `BatchGetItemsOptions`.
+
 ## 1.0.0-next.9
 
 ### Patch Changes
