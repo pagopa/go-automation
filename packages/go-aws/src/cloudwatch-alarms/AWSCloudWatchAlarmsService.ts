@@ -1,8 +1,9 @@
-import { DescribeAlarmHistoryCommand } from '@aws-sdk/client-cloudwatch';
+import { DescribeAlarmHistoryCommand, DescribeAlarmsCommand } from '@aws-sdk/client-cloudwatch';
 import type {
   AlarmHistoryItem,
   AlarmType,
   CloudWatchClient,
+  ComparisonOperator,
   DescribeAlarmHistoryCommandInput,
   HistoryItemType,
   ScanBy,
@@ -69,6 +70,33 @@ export class AWSCloudWatchAlarmsService {
   ): Promise<ReadonlyArray<AlarmHistoryItem>> {
     const items = await this.describeAlarmHistory({ ...options, historyItemType: 'StateUpdate' }, signal);
     return items.filter(isCloudWatchAlarmStateTransition);
+  }
+
+  /**
+   * Reads the comparison operator of a metric alarm from its current definition.
+   *
+   * @param alarmName - Exact alarm name; surrounding whitespace is ignored
+   * @param signal - Optional abort signal forwarded to the request
+   * @returns The operator, or undefined when no metric alarm has that name or it defines no operator
+   * @throws Error when the name is empty, or the AWS error of the request
+   *
+   * @example
+   * ```typescript
+   * const operator = await service.describeAlarmComparisonOperator('api-5xx-errors');
+   * // 'GreaterThanOrEqualToThreshold'
+   * ```
+   */
+  async describeAlarmComparisonOperator(
+    alarmName: string,
+    signal?: AbortSignal,
+  ): Promise<ComparisonOperator | undefined> {
+    const name = alarmName.trim();
+    if (name === '') throw new Error('CloudWatch alarm name cannot be empty');
+    const response = await this.client.send(
+      new DescribeAlarmsCommand({ AlarmNames: [name], AlarmTypes: ['MetricAlarm'] }),
+      signal === undefined ? {} : { abortSignal: signal },
+    );
+    return response.MetricAlarms?.find((alarm) => alarm.AlarmName === name)?.ComparisonOperator;
   }
 }
 

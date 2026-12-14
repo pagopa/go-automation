@@ -16,4 +16,10 @@ export type {
   AWSCloudWatchAlarmHistoryTimeRange,
   AWSCloudWatchAlarmStateTransitionOptions,
 } from './AWSCloudWatchAlarmsService.js';
-export type { AlarmHistoryItem, AlarmType, HistoryItemType, ScanBy } from '@aws-sdk/client-cloudwatch';
+export type {
+  AlarmHistoryItem,
+  AlarmType,
+  ComparisonOperator,
+  HistoryItemType,
+  ScanBy,
+} from '@aws-sdk/client-cloudwatch';

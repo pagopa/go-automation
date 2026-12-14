@@ -8,6 +8,12 @@
 export declare function describeDateInputFormats(): string;
 ```
 
+### `formatDuration` (value)
+
+```ts
+export declare function formatDuration(ms: number, locale?: string): string;
+```
+
 ### `formatUtcDateTime` (value)
 
 ```ts

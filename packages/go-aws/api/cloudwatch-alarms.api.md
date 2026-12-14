@@ -66,6 +66,7 @@ export declare class AWSCloudWatchAlarmsService {
     constructor(client: CloudWatchClient);
     describeAlarmHistory(options: AWSCloudWatchAlarmHistoryOptions, signal?: AbortSignal): Promise<ReadonlyArray<AlarmHistoryItem>>;
     describeAlarmStateTransitions(options: AWSCloudWatchAlarmStateTransitionOptions, signal?: AbortSignal): Promise<ReadonlyArray<AlarmHistoryItem>>;
+    describeAlarmComparisonOperator(alarmName: string, signal?: AbortSignal): Promise<ComparisonOperator | undefined>;
 }
 ```
 
@@ -79,6 +80,21 @@ export type AWSCloudWatchAlarmStateTransitionOptions = Omit<AWSCloudWatchAlarmHi
 
 ```ts
 const CLOUDWATCH_CLIENT: AWSClientFactory<CloudWatchClient>;
+```
+
+### `ComparisonOperator` (type)
+
+```ts
+const ComparisonOperator: {
+    readonly GreaterThanOrEqualToThreshold: "GreaterThanOrEqualToThreshold";
+    readonly GreaterThanThreshold: "GreaterThanThreshold";
+    readonly GreaterThanUpperThreshold: "GreaterThanUpperThreshold";
+    readonly LessThanLowerOrGreaterThanUpperThreshold: "LessThanLowerOrGreaterThanUpperThreshold";
+    readonly LessThanLowerThreshold: "LessThanLowerThreshold";
+    readonly LessThanOrEqualToThreshold: "LessThanOrEqualToThreshold";
+    readonly LessThanThreshold: "LessThanThreshold";
+};
+export type ComparisonOperator = (typeof ComparisonOperator)[keyof typeof ComparisonOperator];
 ```
 
 ### `getAlarmHistoryIsoTimestamps` (value)
