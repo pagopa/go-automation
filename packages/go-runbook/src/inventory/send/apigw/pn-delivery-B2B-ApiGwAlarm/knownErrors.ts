@@ -27,6 +27,11 @@ import {
   EXTERNAL_REGISTRIES_SELFCARE_READ_TIMEOUT,
   EXTERNAL_REGISTRIES_SELFCARE_RETRY_TIMEOUT,
 } from './externalRegistriesDiagnoses.js';
+
+/** A 502 or 503 of an internal service answered with an HTML page, which the caller cannot parse as JSON. */
+const HTML_INSTEAD_OF_JSON = 'statusCode=50[23] [A-Z_]+ and body=<html>';
+const DIRECT_BUFFER_MEMORY_EXHAUSTED = 'Cannot reserve \\d+ bytes of direct buffer memory';
+
 const GENERIC_API_GATEWAY_500 = any(
   not(varExists('apiGwErrorMessage')),
   varEquals('apiGwErrorMessage', '-'),
@@ -425,7 +430,7 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     description: 'Connessione chiusa prima dell’invio da pn-external-registries',
     condition: EXTERNAL_REGISTRIES_CONNECTION_ABORTED,
     title: 'pn-external-registries - Connection Aborted prima dell’invio',
-    resolution: "Trattandosi di un\u2019evento occasionale non c'\u00E8 nessuna azione da intraprendere.",
+    resolution: "Trattandosi di un evento occasionale non c'\u00E8 nessuna azione da intraprendere.",
     details: [['Errore', '{{vars.externalRegistriesErrorMsg}}']],
     analysis: {
       proposedStatus: 'COMPLETED',
@@ -453,7 +458,7 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
       ),
     ),
     title: 'pn-data-vault - Connection Aborted dopo operazione riuscita',
-    resolution: 'Risoluzione non documentata.',
+    resolution: "Trattandosi di un evento occasionale non c'\u00E8 nessuna azione da intraprendere.",
     details: [['Errore', '{{vars.dataVaultErrorMsg}}']],
     analysis: {
       proposedStatus: 'IN_PROGRESS',
@@ -489,7 +494,7 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     condition: all(
       stepEvidenceMatches(
         'query-pn-delivery',
-        'I/O error on POST request for ["\\\\]*http://[^\\s"\\\\]+/datavault-private/v1/recipients/external/PG["\\\\]*:[\\s\\S]*Read timed out',
+        'I/O error on [A-Z]+ request for ["\\\\]*http://[^\\s"\\\\]+/datavault-private/v1/recipients/(?:external/PG|internal)["\\\\]*:[\\s\\S]*Read timed out',
       ),
       varExists('dataVaultLogCount'),
     ),
@@ -499,6 +504,170 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     analysis: {
       proposedStatus: 'IN_PROGRESS',
       analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_API-LAM-INV-500',
+    description: 'API Gateway non riesce a invocare la Lambda di integrazione (500, senza request id della Lambda)',
+    supersedes: ['SEND_APIGW_PDB2BAGA_API-500-NO-APP-LOG'],
+    condition: all(
+      apiGwStatusIs('500'),
+      varMatches('apiGwErrorMessage', 'Internal server error'),
+      stepEvidenceMatches(
+        'query-api-gw-execution-logs',
+        'Lambda invocation failed with status: 500\\.[\\s\\S]*Lambda request id: N/A',
+      ),
+    ),
+    title: 'API Gateway 500 - Lambda invocation failed',
+    resolution: 'Thread Slack 19/11/2026',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Execution log', '{{vars.apiGwExecutionLogGroup}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [
+        {
+          url: 'https://pagopaspa.slack.com/archives/C087KRMD16E/p1795100253124029',
+          name: 'Thread Slack 19/11/2026',
+          type: 'SLACK',
+        },
+      ],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_PN-DEL-RIC-HTM',
+    description:
+      'pn-delivery o pn-delivery-push ricevono una pagina HTML al posto del JSON atteso da un microservizio non disponibile',
+    condition: anyStepEvidenceMatches(['query-pn-delivery', 'query-pn-delivery-push'], HTML_INSTEAD_OF_JSON),
+    title: 'pn-delivery - risposta HTML al posto del JSON (502/503)',
+    resolution: 'Thread Slack 10/12/2026',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore pn-delivery', '{{vars.deliveryErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [
+        {
+          url: 'https://pagopaspa.slack.com/archives/C064KJYNLPL/p1796898656457339',
+          name: 'Thread Slack 10/12/2026',
+          type: 'SLACK',
+        },
+      ],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_DAT-VAU-TRA-CON',
+    description: 'Aggiornamento su DynamoDB fallito in pn-data-vault per una transazione già in corso',
+    condition: stepEvidenceMatches(
+      'query-pn-data-vault',
+      'Transaction cancelled, please refer cancellation reasons for specific reasons \\[[^\\]]*TransactionConflict',
+    ),
+    title: 'pn-data-vault - DynamoDB TransactionConflict',
+    resolution: 'Thread Slack 03/12/2026',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.dataVaultErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [
+        {
+          url: 'https://pagopaspa.slack.com/archives/C064KJYNLPL/p1796311544061529',
+          name: 'Thread Slack 03/12/2026',
+          type: 'SLACK',
+        },
+      ],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_DEL-DIR-BUF-MEM',
+    description: 'Memoria direct buffer esaurita su pn-delivery (OutOfMemoryError)',
+    condition: stepEvidenceMatches('query-pn-delivery', DIRECT_BUFFER_MEMORY_EXHAUSTED),
+    title: 'pn-delivery - direct buffer memory esaurita',
+    resolution: 'Thread Slack 03/12/2026',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.deliveryErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [
+        {
+          url: 'https://pagopaspa.slack.com/archives/C087KRMD16E/p1796309165847769',
+          name: 'Thread Slack 03/12/2026',
+          type: 'SLACK',
+        },
+      ],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_SAF-STO-DIR-BUF-MEM',
+    description: 'Memoria direct buffer esaurita su Safe Storage (OutOfMemoryError)',
+    condition: stepEvidenceMatches('query-pn-safestorage', DIRECT_BUFFER_MEMORY_EXHAUSTED),
+    title: 'Safe Storage - direct buffer memory esaurita',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.safeStorageErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      resources: [{ name: 'pn-ss' }],
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_DAT-VAU-SEL-502',
+    description: 'SelfcarePG restituisce 502 alla lettura dell’istituzione da pn-data-vault',
+    condition: stepEvidenceMatches(
+      'query-pn-data-vault',
+      downstreamMarkerPattern('SelfcarePG', { status: '502 Bad Gateway', method: 'GET' }),
+    ),
+    title: '[DOWNSTREAM] SelfcarePG - 502 Bad Gateway da pn-data-vault',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Downstream', 'SelfcarePG'],
+      ['Errore', '{{vars.dataVaultErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      downstreams: [SEND_DOWNSTREAMS.SELFCARE],
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDB2BAGA_EXT-REG-SEL-502',
+    description: 'SelfcarePA restituisce 502 alla lettura dei gruppi da pn-external-registries',
+    condition: stepEvidenceMatches(
+      'query-pn-external-registries',
+      downstreamMarkerPattern('SelfcarePA', { status: '502 Bad Gateway', method: 'GET' }),
+    ),
+    title: '[DOWNSTREAM] SelfcarePA - 502 Bad Gateway da pn-external-registries',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Downstream', 'SelfcarePA'],
+      ['Errore', '{{vars.externalRegistriesErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      downstreams: [SEND_DOWNSTREAMS.SELFCARE],
       finalActions: [],
       links: [],
     },

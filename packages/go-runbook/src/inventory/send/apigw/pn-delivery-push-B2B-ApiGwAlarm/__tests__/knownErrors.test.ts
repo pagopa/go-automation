@@ -24,4 +24,10 @@ describe('pn-delivery-push-B2B-ApiGwAlarm known errors', () => {
       assert.deepStrictEqual(ids({ apiGwStatusCode: '404' }, { [step]: [line] }), [DOCUMENT_KEY], step);
     }
   });
+
+  it('does not recognize a 403 refused by API Gateway, which cannot fire a 5xx alarm', () => {
+    const apiGwErrorMessage =
+      'Invalid key=value pair (missing equal-sign) in Authorization header (hashed with SHA-256 and encoded with Base64)';
+    assert.deepStrictEqual(ids({ apiGwStatusCode: '403', apiGwErrorMessage }), []);
+  });
 });

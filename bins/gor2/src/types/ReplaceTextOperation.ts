@@ -4,4 +4,5 @@ export interface ReplaceTextOperation {
   readonly node: string;
   readonly find: string;
   readonly replace: string;
+  readonly occurrence?: number;
 }

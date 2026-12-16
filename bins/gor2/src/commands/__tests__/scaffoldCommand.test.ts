@@ -143,6 +143,32 @@ describe('scaffoldCommand', () => {
     assert.equal(await RunStore.has(dir, 'scaffold-preview/downstreamErrorPatterns.ts'), false);
   });
 
+  it('previews a SEND lambda whose alarm and log group have a name of their own in each environment', async () => {
+    const dir = await run();
+    const result = await scaffoldCommand(
+      dir,
+      {
+        from: 'pn-jwtAuthorizerLambda-LogInvocationErrors-Alarm',
+        key: 'pn-fooLambda-LogInvocationErrors-Alarm',
+        lambda: 'pn-fooLambda',
+        account: 'core',
+        'alarm-name': 'pn-fooLambda-{env}-LogInvocationErrors-Alarm',
+        'log-group': 'prod=/aws/lambda/pn-fooLambda-prod,uat=/aws/lambda/pn-fooLambda-uat',
+        'confluence-url': URL,
+        'dry-run': 'true',
+      },
+      {},
+    );
+    const aliases = ['pn-fooLambda-prod-LogInvocationErrors-Alarm', 'pn-fooLambda-uat-LogInvocationErrors-Alarm'];
+    assert.deepStrictEqual(result['aliases'], aliases);
+    const registration = await preview(dir, 'registration.ts');
+    assert.ok(aliases.every((alias) => registration.includes(`'${alias}'`)));
+    assert.match(
+      await preview(dir, 'knownServices.ts'),
+      /name: \{ prod: '\/aws\/lambda\/pn-fooLambda-prod', uat: '\/aws\/lambda\/pn-fooLambda-uat' \}/,
+    );
+  });
+
   it('previews an INTEROP k8s copy with the alarm names of each environment', async () => {
     const dir = await run();
     const result = await scaffoldCommand(
