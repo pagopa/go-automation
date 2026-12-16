@@ -14,6 +14,25 @@ solo nella rubrica, mai nel codice.
 Il ripiego `--aws-profiles <core>,<confinfo>:<core>` serve solo ai runbook che leggono ancora nell'account
 dell'occorrenza (INTEROP).
 
+## Nomi degli allarmi
+
+Un runbook INTEROP copre lo stesso allarme in più ambienti, e la sorgente può chiamarlo in modi diversi. gor2 riconosce
+l'ambiente (`prod`, `att`, `test`) ovunque il nome lo scriva:
+
+| Forma                      | Esempio                               |
+| -------------------------- | ------------------------------------- |
+| suffisso                   | `k8s-interop-be-notifier-errors-prod` |
+| in mezzo                   | `interop-api-1.0-prod-apigw-5xx`      |
+| ripetuto                   | `interop-att-eservices-att-apigw-4xx` |
+| generico (nessun ambiente) | `k8s-interop-be-notifier-errors`      |
+
+- **`open`** trova il runbook per nome dell'allarme, per chiave, o per lo stesso nome senza l'ambiente, se il runbook è
+  uno solo.
+- **`verify-aws`, `watchtower` e `rta`** usano tutti gli allarmi del runbook, uno per ambiente. Se il runbook non è nel
+  codice, `verify-aws` e `watchtower` cercano l'allarme della sorgente in tutti gli ambienti.
+- **Ambienti di Watchtower:** `prod` è Produzione, `test` è Collaudo, `att` è Attestazione. Gli allarmi
+  `…-public-catalog` stanno nell'ambiente Catalog. Un allarme generico vale per tutti gli ambienti.
+
 ## AWS
 
 **`verify-aws --aws-profiles …`** controlla le risorse che la sorgente nomina: allarme (metrico o composito), log
@@ -38,6 +57,8 @@ group, Lambda e API.
 | `NOT_APPLICABLE` | ambiente che il runbook esclude (SPID Hub e Logsaver solo prod); non è un problema         |
 
 - Stampa i conteggi e ogni controllo diverso da `FOUND` e `NOT_APPLICABLE`.
+- Un log group della sorgente scritto con `<env>` si cerca una volta per ogni ambiente degli allarmi.
+- Per INTEROP passa un profilo per ogni ambiente: senza quello di un ambiente, i suoi allarmi risultano `ABSENT`.
 - Un risultato senza discrepanze vale solo con `ok: true`. `DENIED`, `ERROR` e `NO_PROFILE` lasciano la verifica
   aperta.
 - Un nome sbagliato nella sorgente (`ABSENT`) si corregge al punto 7 del flusso, con il nome verificato.
@@ -73,6 +94,8 @@ group, Lambda e API.
 eventi (3 di default) con le analisi collegate. `--census` aggiunge il censimento del prodotto (risorse, downstream,
 azioni finali).
 
+- `notInRunbook` elenca gli allarmi con lo stesso nome in un altro ambiente, o senza ambiente, che il runbook non
+  dichiara: può mancare un ambiente nel codice, oppure il nome in Watchtower è sbagliato. Riportalo.
 - Il dettaglio è in `show watchtower`.
 - Guarda sia l'ultima analisi sia quella dell'ultimo evento: possono essere diverse.
 - Nomi e risorse del censimento sono un riscontro per correggere la sorgente; il documento può sbagliare.
@@ -83,8 +106,9 @@ azioni finali).
 
 1. compila go-runbook, così esegue il codice appena modificato;
 2. esegue il runbook sulle occorrenze recenti di **ogni coppia ambiente–allarme**:
-   - un alias INTEROP che contiene un ambiente (`…-att-…`) vale solo per quell'ambiente;
-   - gli altri allarmi valgono per tutti gli ambienti del prodotto;
+   - un allarme che scrive un ambiente nel nome vale solo per quell'ambiente;
+   - un allarme generico vale per tutti gli ambienti del prodotto;
+   - `--env` accetta il nome di Watchtower o quello breve (`Collaudo` o `test`);
 3. confronta il risultato con le analisi collegate, con un confronto lessicale locale: nessuna evidenza esce dalla run;
 4. registra ogni lettura, per `replay`.
 

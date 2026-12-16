@@ -5,6 +5,7 @@ import { GOBinaryFileExporter } from '@pagopa/go-common/exporters';
 import { GOBinaryFileImporter } from '@pagopa/go-common/importers';
 import * as prettier from 'prettier';
 
+import { genericAlarmName } from '../alarms/alarmNames.js';
 import { INVENTORY_DIR, REPO_ROOT } from '../constants.js';
 import { RunStore } from '../run/RunStore.js';
 import { FAMILY_RULES, accountOfField, alarmNamesOf, renderField } from '../scaffold/familyRules.js';
@@ -269,7 +270,7 @@ function setFields(source: string, rule: FamilyRule, fields: Readonly<Record<str
 function proposeDonors(folders: ReadonlyArray<Donor>, dossier: Dossier): Record<string, unknown> {
   const words = new Set(
     [...dossier.resources.logGroups, ...dossier.resources.lambdas, ...dossier.resources.services, dossier.alarm.name]
-      .flatMap((name) => name.toLowerCase().split(/[^a-z0-9]+/))
+      .flatMap((name) => genericAlarmName(name).split(/[^a-z0-9]+/))
       .filter((word) => word.length > 2),
   );
   const ranked = folders

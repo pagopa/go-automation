@@ -4,13 +4,15 @@ import { pathToFileURL } from 'node:url';
 import { listFiles } from '@pagopa/go-common/files';
 import { GOBinaryFileImporter } from '@pagopa/go-common/importers';
 
+import { genericAlarmName } from '../alarms/alarmNames.js';
 import { INVENTORY_DIR, REPO_ROOT } from '../constants.js';
 import { resourceNamesIn } from '../dossier/resourceNames.js';
 import type { Catalog } from '../types/Catalog.js';
+import type { CatalogDescriptor } from '../types/CatalogDescriptor.js';
 import type { CodeModel } from '../types/CodeModel.js';
 
 /**
- * Finds the automated runbook of an alarm in the catalog, loaded from the sources of `packages/go-runbook` so that
+ * Finds the automated runbook of an alarm in the catalog (see {@link findDescriptor}), loaded from the sources of `packages/go-runbook` so that
  * changes not yet compiled are seen too, and describes it: known errors, the files of its own folder only, and the
  * resource names its sources mention.
  *
@@ -20,13 +22,10 @@ import type { CodeModel } from '../types/CodeModel.js';
  */
 export async function loadCodeModel(alarmName: string, fallbackKey?: string): Promise<CodeModel> {
   const catalog = await loadCatalog();
-  const resolved =
-    catalog.resolveByAlarmName(alarmName) ??
-    (fallbackKey === undefined ? undefined : catalog.resolveByKey(fallbackKey));
-  if (resolved === undefined) {
+  const descriptor = findDescriptor(catalog, alarmName, fallbackKey);
+  if (descriptor === undefined) {
     return { status: 'absent', alarmNames: [], files: [], knownErrors: [], resources: { logGroups: [], lambdas: [] } };
   }
-  const { descriptor } = resolved;
   const files = await runbookFiles(descriptor.key);
   const sources = await Promise.all(files.filter((file) => file.endsWith('.ts')).map(readText));
   const directory = runbookDirectory(files, descriptor.key);
@@ -45,6 +44,33 @@ export async function loadCodeModel(alarmName: string, fallbackKey?: string): Pr
     })),
     resources: resourceNamesIn(sources),
   };
+}
+
+/**
+ * Finds the runbook of the alarm a source documents. The source may name the alarm of one environment, or the generic
+ * name the runbook declines per environment, so after the exact alarm name and the exact key it compares the names
+ * without their environment, and accepts only a runbook that is the single one to match.
+ *
+ * @param catalog - The runbook catalog
+ * @param alarmName - The alarm name the source documents
+ * @param fallbackKey - A key to try when no runbook answers to the alarm name
+ * @returns The descriptor, or `undefined` when there is none or the choice is not unique
+ */
+export function findDescriptor(
+  catalog: Catalog,
+  alarmName: string,
+  fallbackKey?: string,
+): CatalogDescriptor | undefined {
+  const exact =
+    catalog.resolveByAlarmName(alarmName) ??
+    catalog.resolveByKey(alarmName) ??
+    (fallbackKey === undefined ? undefined : catalog.resolveByKey(fallbackKey));
+  if (exact !== undefined) return exact.descriptor;
+  const generic = genericAlarmName(alarmName);
+  const matches = catalog
+    .listDescriptors()
+    .filter(({ key, alarmNames }) => [key, ...alarmNames].some((name) => genericAlarmName(name) === generic));
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 async function loadCatalog(): Promise<Catalog> {

@@ -79,6 +79,24 @@ describe('watchtowerAccess', () => {
     ]);
     assert.deepEqual(result.missing, ['alarm-low-traffic']);
     assert.deepEqual(result.ambiguous, ['alarm-shared']);
+    assert.deepEqual(result.siblings, []);
+  });
+
+  it('lists the siblings of an alarm: the same name in another environment, or without one', async () => {
+    const client = {
+      listProducts: async () => Promise.resolve([{ id: 'p2', name: 'INTEROP' }]),
+      listProductAlarms: async () =>
+        Promise.resolve(
+          ['x-errors', 'x-errors-prod', 'x-errors-test', 'y-errors-test'].map((name) => ({ id: name, name })),
+        ),
+    } as unknown as WatchtowerClient;
+    const result = await resolveWatchtowerTargets(client, ['x-errors-prod', 'x-errors-att']);
+    assert.deepEqual(
+      result.targets.map((target) => target.alarmName),
+      ['x-errors-prod'],
+    );
+    assert.deepEqual(result.missing, ['x-errors-att']);
+    assert.deepEqual(result.siblings, ['x-errors', 'x-errors-test']);
   });
 
   it('pairs an alarm named after an environment with that one only, any other alarm with every environment', async () => {
@@ -112,5 +130,29 @@ describe('watchtowerAccess', () => {
       prod.map((pair) => pair.environmentId),
       ['e1'],
     );
+  });
+
+  it('pairs the INTEROP alarms with the environments as Watchtower names them', async () => {
+    const client = {
+      listProductEnvironments: async () =>
+        Promise.resolve(
+          ['Produzione', 'Collaudo', 'Attestazione', 'Catalog'].map((name, order) => ({ id: name, name, order })),
+        ),
+    } as unknown as WatchtowerClient;
+    const targets = ['x-errors-prod', 'x-errors-test', 'x-att-y-att-apigw-4xx', 'x-errors-prod-public-catalog'].map(
+      (alarmName) => ({ productId: 'p2', productName: 'INTEROP', alarmId: alarmName, alarmName }),
+    );
+    const named = async (environment?: string): Promise<ReadonlyArray<string>> =>
+      (await environmentPairs(client, targets, environment)).map(
+        (pair) => `${pair.target.alarmName} ${pair.environmentName}`,
+      );
+    assert.deepEqual(await named(), [
+      'x-errors-prod Produzione',
+      'x-errors-test Collaudo',
+      'x-att-y-att-apigw-4xx Attestazione',
+      'x-errors-prod-public-catalog Catalog',
+    ]);
+    assert.deepEqual(await named('test'), ['x-errors-test Collaudo']);
+    assert.deepEqual(await named('Collaudo'), ['x-errors-test Collaudo']);
   });
 });
