@@ -17,7 +17,7 @@ export function buildRunbook(): Runbook {
       name: NOTIFICATION_USER_LIFECYCLE_ALARM.runbookKey,
       description:
         'Analizza gli allarmi k8s INTEROP del notification user lifecycle consumer leggendo i log applicativi, estraendo i CID e consultando il CID tracker.',
-      version: '1.0.1',
+      version: '1.0.2',
       type: 'alarm-resolution',
       team: 'GO',
       tags: ['interop', 'k8s', 'service', 'notification', 'kafka'],

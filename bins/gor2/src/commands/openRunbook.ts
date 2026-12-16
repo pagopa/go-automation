@@ -87,8 +87,11 @@ async function readConfluence(
   else if (claims.claims.length === 1) notes.push('page managed by a go-runbooks YAML: change the YAML, not the page');
   else if (!claims.complete) notes.push('go-runbooks checkout not fully scanned: ownership unknown');
   const yamlPath = claims.claims.length === 1 ? claims.claims[0] : undefined;
+  const dossier = confluenceDossier(page, inventory);
   return {
-    dossier: confluenceDossier(page, inventory),
+    dossier,
+    // INTEROP pages are titled with the runbook key, while the alarm names end with the environment.
+    fallbackKey: dossier.alarm.name,
     notes,
     files: {
       'page.storage.html': storage,
