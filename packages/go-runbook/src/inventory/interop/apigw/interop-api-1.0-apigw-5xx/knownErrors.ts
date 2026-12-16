@@ -1,4 +1,4 @@
-import type { KnownError } from '../../../../engine/index.js';
+import { any, anyStepEvidenceMatches, not, type KnownError } from '../../../../engine/index.js';
 import { createInteropApiGwKnownErrorFactory } from '../../../../toolkits/interop/index.js';
 
 import { INTEROP_API_1_0_5XX_ALARM as alarm } from './alarmDefinition.js';
@@ -9,6 +9,8 @@ const knownError = createInteropApiGwKnownErrorFactory({
   varPrefix: alarm.varPrefix,
   applicationLogsLabel: 'Log API gateway',
 });
+const LOG_STEP_IDS = [alarm.stepIds.queryApplicationLogs, alarm.stepIds.queryCidTracker];
+
 export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
   knownError({
     code: 'INTEROP_APIGW_IA10PA5_API-TIM',
@@ -32,6 +34,28 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     links: [],
   }),
   knownError({
+    code: 'INTEROP_APIGW_IA10PA5_BAC-SER-UNA-503',
+    description: 'Backend non disponibile: l’integrazione restituisce 503 ad API Gateway',
+    regex: '"field":"integrationStatus","value":"503"\\},\\{"field":"integrationError","value":"-"\\}',
+    evidence: 'API_GATEWAY',
+    resolution:
+      'Risoluzione non documentata. Le occorrenze in Collaudo del 18/10/2026, del 06/11/2026 e del 30/11/2026 sono state ignorate per la manutenzione AWS «EKS Fargate pod evictions».',
+    proposedStatus: 'IN_PROGRESS',
+    finalActions: [],
+    links: [],
+  }),
+  knownError({
+    code: 'INTEROP_APIGW_IA10PA5_API-CON-RES',
+    description: 'Errore di rete fra API Gateway e il backend (Connection reset by peer) con risposta 504',
+    regex: 'Execution failed due to a network error communicating with endpoint: Connection reset by peer',
+    evidence: 'API_GATEWAY',
+    resolution:
+      'Risoluzione non documentata. Le analisi Watchtower delle occorrenze in Collaudo fra il 19/09/2026 e il 01/10/2026 lo trattano come errore isolato lato API Gateway.',
+    proposedStatus: 'IN_PROGRESS',
+    finalActions: [],
+    links: [],
+  }),
+  knownError({
     code: 'INTEROP_APIGW_IA10PA5_NET-ERR',
     description: 'Errore di rete (read ECONNRESET) in interop-be-api-gateway',
     regex: 'errors: 009-9991, Unexpected error - original error: Error: read ECONNRESET',
@@ -45,6 +69,26 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     description: 'Connessione chiusa dal microservizio chiamato (socket hang up) in interop-be-api-gateway',
     regex: 'errors: 009-9991, Unexpected error - original error: Error: socket hang up',
     resolution: 'Risoluzione non documentata.',
+    proposedStatus: 'IN_PROGRESS',
+    finalActions: [],
+    links: [],
+  }),
+  knownError({
+    code: 'INTEROP_APIGW_IA10PA5_CON-REF-TIM',
+    description: 'Connessione non riuscita verso il microservizio chiamato (connect ECONNREFUSED o ETIMEDOUT)',
+    regex: 'errors: 009-9991, Unexpected error - original error: Error: connect (?:ECONNREFUSED|ETIMEDOUT)\\b',
+    resolution:
+      'Risoluzione non documentata. Per l’occorrenza in Produzione del 06/11/2026 l’analisi Watchtower indica come causa probabile la Pod Eviction programmata da EKS; quelle in Collaudo del 30/11/2026 sono state ignorate per la manutenzione AWS «EKS Fargate pod evictions».',
+    proposedStatus: 'IN_PROGRESS',
+    finalActions: [],
+    links: [],
+  }),
+  knownError({
+    code: 'INTEROP_APIGW_IA10PA5_DOW-ERR-500',
+    description: 'Il microservizio chiamato da interop-be-api-gateway risponde 500',
+    regex: 'errors: 009-9991, Unexpected error - original error: Unexpected error - status 500',
+    resolution:
+      'Risoluzione non documentata. L’occorrenza in Produzione del 01/10/2026 è stata ignorata per il rilascio della versione 2.23.0.',
     proposedStatus: 'IN_PROGRESS',
     finalActions: [],
     links: [],
@@ -98,6 +142,11 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     description: 'Errore nel recupero della chiave pubblica durante la validazione del token',
     regex:
       'Error getting public key|errors: 009-9991, Unexpected error - original error: Token verification failed - status 401',
+    // The 401 alone does not tell the two token errors apart: with an expired token it is not a missing public key.
+    guard: any(
+      anyStepEvidenceMatches(LOG_STEP_IDS, 'Error getting public key'),
+      not(anyStepEvidenceMatches(LOG_STEP_IDS, 'TokenExpiredError: jwt expired')),
+    ),
     resolution: 'Risoluzione non documentata.',
     proposedStatus: 'IN_PROGRESS',
     finalActions: [],

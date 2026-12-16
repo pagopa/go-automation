@@ -17,7 +17,7 @@ export function buildRunbook(): Runbook {
       name: alarm.runbookKey,
       description:
         'Analizza gli allarmi 5xx API Gateway M2M 1.0 INTEROP, i log di interop-be-api-gateway e i CID correlati.',
-      version: '1.0.0',
+      version: '1.0.1',
       type: 'alarm-resolution',
       team: 'GO',
       tags: ['interop', 'api-gateway', '5xx', 'm2m', 'api-1.0'],

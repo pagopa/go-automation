@@ -98,6 +98,86 @@ describe('INTEROP API 1.0 5xx known errors', () => {
     ]);
   });
 
+  it('recognizes the 503 of the backend and the connection reset of API Gateway in the access log', async () => {
+    const access = (status: string, integrationStatus: string, integrationError: string): LogRows => [
+      row({
+        count: '1',
+        status,
+        integrationStatus,
+        integrationError,
+        httpMethod: 'GET',
+        requestPath: '/1.0/agreements/ac4128a6-75f6-4c37-839b-d481da81773e/purposes',
+        sourceIp: '35.187.164.48',
+      }),
+    ];
+    const matched = async (rows: LogRows): Promise<ReadonlyArray<string>> =>
+      (await run({ environment: 'test', access: rows })).matchedIds;
+    assert.deepStrictEqual(await matched(access('503', '503', '-')), ['INTEROP_APIGW_IA10PA5_BAC-SER-UNA-503']);
+    assert.deepStrictEqual(
+      await matched(
+        access(
+          '504',
+          '-',
+          'Execution failed due to a network error communicating with endpoint: Connection reset by peer',
+        ),
+      ),
+      ['INTEROP_APIGW_IA10PA5_API-CON-RES'],
+    );
+  });
+
+  it('recognizes the refused or timed out connection towards another microservice', async () => {
+    const line = (error: string): string =>
+      JSON.stringify({
+        log:
+          '2026-11-06T01:34:11.341Z ERROR [api-gateway] - [CID=3f57f977-a494-45cd-a9cd-4475e467ce3d] ' +
+          `[SPANID=f56a32e2-bde9-473b-9e15-37a18eecc8e1] ${UNEXPECTED} Error: connect ${error}`,
+        pod_app: 'interop-be-api-gateway',
+        pod_namespace: 'prod',
+        stream: 'stderr',
+      });
+    for (const error of ['ECONNREFUSED 10.1.3.223:8088', 'ETIMEDOUT 10.1.5.86:8088']) {
+      assert.deepStrictEqual(await matchedForApplicationLine(line(error)), ['INTEROP_APIGW_IA10PA5_CON-REF-TIM']);
+    }
+  });
+
+  it('recognizes the 500 of the microservice called by interop-be-api-gateway', async () => {
+    const message = JSON.stringify({
+      log:
+        '2026-10-01T15:34:58.560Z WARN [api-gateway] - [CID=26f14f3c-6853-43ad-b766-3916929524d0] ' +
+        `[SPANID=9e1ae1d5-c3c9-46ea-83f5-4fca12e94db4] ${UNEXPECTED} Unexpected error - status 500`,
+      pod_app: 'interop-be-api-gateway',
+      pod_namespace: 'prod',
+      stream: 'stdout',
+    });
+    assert.deepStrictEqual(await matchedForApplicationLine(message), ['INTEROP_APIGW_IA10PA5_DOW-ERR-500']);
+  });
+
+  it('tells the expired token from the missing public key behind the same 401', async () => {
+    const cid = 'f64a4454-454b-4a7d-b4b4-9bce0d109593';
+    const matched = async (service: string, ...texts: ReadonlyArray<string>): Promise<ReadonlyArray<string>> =>
+      (
+        await run({
+          application: [
+            row({
+              '@message': logLine('WARN', 'api-gateway', cid, `${UNEXPECTED} Token verification failed - status 401`),
+              pod_app: alarm.serviceName,
+            }),
+          ],
+          tracker: texts.map((text) =>
+            row({ '@message': logLine('WARN', service, cid, text), pod_app: `interop-be-${service}` }),
+          ),
+        })
+      ).matchedIds;
+    const expired = 'Token verification failed: TokenExpiredError: jwt expired';
+    const publicKey = 'Error getting public key';
+    assert.deepStrictEqual(await matched('tenant-process', expired), ['INTEROP_APIGW_IA10PA5_TOK-EXP']);
+    assert.deepStrictEqual(await matched('agreement-process', publicKey), ['INTEROP_APIGW_IA10PA5_ERR-GET-PUB-KEY']);
+    assert.deepStrictEqual(await matched('agreement-process', expired, publicKey), [
+      'INTEROP_APIGW_IA10PA5_TOK-EXP',
+      'INTEROP_APIGW_IA10PA5_ERR-GET-PUB-KEY',
+    ]);
+  });
+
   it('recognizes the socket hang up of interop-be-api-gateway towards purpose-process', async () => {
     const message = JSON.stringify({
       log:
