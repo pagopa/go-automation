@@ -20,10 +20,17 @@ export function buildRunbook(): Runbook {
     metadata: {
       name: 'pn-delivery-push-B2B-ApiGwAlarm',
       description: 'Analizza gli allarmi API Gateway del microservizio pn-delivery-push per le API B2B.',
-      version: '3.0.0',
+      version: '3.1.0',
       type: 'alarm-resolution',
       team: 'GO',
-      tags: ['api-gateway', 'pn-delivery-push', 'pn-safestorage', 'pn-data-vault', 'pn-b2bAuthorizerLambda'],
+      tags: [
+        'api-gateway',
+        'pn-delivery-push',
+        'pn-delivery',
+        'pn-safestorage',
+        'pn-data-vault',
+        'pn-ApiKeyAuthorizerV2Lambda',
+      ],
     },
     apiGwLogGroup: API_GW_LOG_GROUP,
     minStatusCode: 400,
@@ -31,7 +38,7 @@ export function buildRunbook(): Runbook {
     services: REACHABLE_SERVICES,
     knownUrls: KNOWN_URLS,
     authorizerFailureCheck: {
-      defaultAuthorizer: apigw.API_GW_AUTHORIZER_LAMBDAS['pn-b2bAuthorizerLambda'],
+      defaultAuthorizer: apigw.API_GW_AUTHORIZER_LAMBDAS['pn-ApiKeyAuthorizerV2Lambda'],
     },
     knownErrors: KNOWN_ERRORS,
   });

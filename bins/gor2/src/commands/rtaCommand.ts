@@ -4,6 +4,7 @@ import { GOHttpClient } from '@pagopa/go-common/http';
 import { GOLogger } from '@pagopa/go-common/logging';
 import type { ServiceRegistryResolverFn } from '@pagopa/go-runbook/toolkits/common';
 
+import { runAlarmNames } from '../alarms/runAlarmNames.js';
 import { RunStore } from '../run/RunStore.js';
 import { loadRuntime } from '../rta/loadRuntime.js';
 import { QueryRecorder } from '../rta/QueryRecorder.js';
@@ -12,12 +13,10 @@ import { RecordingAccountsPort } from '../rta/RecordingAccountsPort.js';
 import { RecordingLogsService } from '../rta/RecordingLogsService.js';
 import type { AccountOptions } from '../types/AccountOptions.js';
 import type { AwsOptions } from '../types/AwsOptions.js';
-import type { CodeModel } from '../types/CodeModel.js';
 import type { RecordedOccurrence } from '../types/RecordedOccurrence.js';
 import type { RtaRecording } from '../types/RtaRecording.js';
 import type { RtaTargetOutcome } from '../types/RtaTargetOutcome.js';
 import type { RunbookRuntime } from '../types/RunbookRuntime.js';
-import type { ScaffoldRecord } from '../types/ScaffoldRecord.js';
 import { environmentPairs, resolveWatchtowerTargets, watchtowerFromEnv } from '../watchtower/watchtowerAccess.js';
 
 const DAY_MS = 86_400_000;
@@ -50,7 +49,8 @@ export async function rtaCommand(
   env: NodeJS.ProcessEnv,
   now: Date,
 ): Promise<Record<string, unknown>> {
-  const alarmNames = await runbookAlarmNames(dir);
+  const alarmNames = await runAlarmNames(dir);
+  if (alarmNames.length === 0) throw new Error('The catalog has no runbook for this alarm: rta needs one');
   if (!Number.isInteger(options.days) || options.days < 1 || options.days > 90) throw new Error('--days must be 1..90');
   if (!Number.isInteger(options.max) || options.max < 1 || options.max > 50) throw new Error('--max must be 1..50');
   const { client, baseUrl } = watchtowerFromEnv(env);
@@ -291,20 +291,4 @@ function missSummary({ event, row, analysis }: RecordedOccurrence): Record<strin
 
 function safeName(value: string): string {
   return value.replace(/[^\w.-]+/g, '_');
-}
-
-/**
- * Alarm names of the runbook of a run: those of the runbook `scaffold` registered, otherwise those of the catalog.
- *
- * @param dir - The run folder
- * @returns The alarm names to look up in Watchtower
- * @throws Error when the run has no registered runbook
- */
-async function runbookAlarmNames(dir: string): Promise<ReadonlyArray<string>> {
-  if (await RunStore.has(dir, 'scaffold.json')) {
-    return (await RunStore.readJson<ScaffoldRecord>(dir, 'scaffold.json')).aliases;
-  }
-  const code = await RunStore.readJson<CodeModel>(dir, 'code.json');
-  if (code.status !== 'registered') throw new Error('The catalog has no runbook for this alarm: rta needs one');
-  return code.alarmNames;
 }

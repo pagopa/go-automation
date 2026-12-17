@@ -65,6 +65,11 @@ export const REACHABLE_SERVICES: ReadonlyArray<apigw.ApiGwService> = [
     exclusions: EXTERNAL_REGISTRIES_EXCLUSIONS,
   },
   {
+    name: 'pn-delivery-push',
+    logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/ecs/pn-delivery-push' },
+    varPrefix: 'deliveryPush',
+  },
+  {
     name: 'pn-data-vault',
     logGroup: { account: SEND_ACCOUNTS.confinfo, name: '/aws/ecs/pn-data-vault-sep' },
     varPrefix: 'dataVault',

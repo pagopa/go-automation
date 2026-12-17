@@ -72,24 +72,6 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     },
   }),
   knownError({
-    code: 'SEND_APIGW_PDPB2BAGA_EXC-IN-CAL-GET-PN-EXT-LEG-FAC',
-    description: 'Errore durante chiamata getFile, probabilmente legata a indisponibilità Safe Storage',
-    condition: all(
-      apiGwStatusIs('403'),
-      varMatches('apiGwErrorMessage', 'Invalid key=value pair \\(missing equal-sign\\) in Authorization header'),
-    ),
-    title: 'Exception in call getFile fileKey=PN_EXTERNAL_LEGAL_FACTS',
-    resolution: 'Risoluzione non documentata.',
-    details: [['Downstream', 'Safe Storage']],
-    analysis: {
-      proposedStatus: 'IN_PROGRESS',
-      analysisType: 'ANALYZABLE',
-      resources: [{ name: 'pn-ss' }],
-      finalActions: [],
-      links: [],
-    },
-  }),
-  knownError({
     code: 'SEND_APIGW_PDPB2BAGA_DEL-PUS-END-REQ-TIM-504',
     description: 'Timeout dell’API Gateway in attesa della risposta del backend',
     condition: all(apiGwStatusIs('504'), varMatches('apiGwErrorMessage', 'Endpoint request timed out')),
@@ -119,6 +101,140 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
           type: 'SLACK',
         },
       ],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_SAF-STO-FIL-GON',
+    description:
+      'Il documento richiesto è stato rimosso da Safe Storage (410 Gone) per superamento dei termini di conservazione',
+    condition: stepEvidenceMatches('query-pn-delivery-push', 'File deleted from safeStorage fileKey='),
+    title: 'File deleted from safeStorage fileKey=<filekey>',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Downstream', 'SafeStorage'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      resources: [{ name: 'pn-ss' }],
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_S3-CON-CON-OPE',
+    description: 'S3 respinge con 409 il restore del documento richiesto da Safe Storage',
+    condition: stepEvidenceMatches(
+      'query-pn-safestorage',
+      'A conflicting conditional operation is currently in progress against this resource.*Status Code: 409',
+    ),
+    title: 'A conflicting conditional operation is currently in progress against this resource (S3 409)',
+    resolution:
+      'Errore sporadico restituito da AWS: nel caso analizzato le richieste successive con lo stesso cxId sono state completate con successo.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Downstream', 'SafeStorage/S3'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      resources: [{ name: 'pn-ss' }],
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_SAF-STO-FIL-KEY-MAL',
+    description: 'La richiesta del client contiene una fileKey che non rispetta il formato accettato da Safe Storage',
+    condition: stepEvidenceMatches('query-pn-safestorage', '_getFile\\.fileKey: must match'),
+    title: 'Safe Storage - fileKey malformata nella richiesta',
+    resolution: 'Risoluzione non documentata.',
+    details: [['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}']],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      resources: [{ name: 'pn-ss' }],
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_SAF-STO-DIR-BUF-MEM',
+    description: 'Memoria direct buffer esaurita su Safe Storage',
+    condition: stepEvidenceMatches('query-pn-safestorage', 'Cannot reserve \\d+ bytes of direct buffer memory'),
+    title: 'Safe Storage - direct buffer memory esaurita',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.safestorageErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      resources: [{ name: 'pn-ss' }],
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_DEL-SER-UNA-503',
+    description: 'pn-delivery risponde 503 a pn-delivery-push alla lettura della notifica',
+    condition: stepEvidenceMatches(
+      'query-pn-delivery-push',
+      'delivery-private/notifications/[^ ]+ method=GET statusCode=503 SERVICE_UNAVAILABLE',
+    ),
+    title: 'pn-delivery - 503 Service Unavailable',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.deliveryPushErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_DEL-DAT-VAU-HTM-RES',
+    description: 'pn-delivery riceve da pn-data-vault una pagina HTML con errore 502 o 503 al posto del JSON',
+    condition: stepEvidenceMatches(
+      'query-pn-delivery',
+      'datavault-private/[^ ]+ method=GET statusCode=50[23] [A-Z_]+ and body=<html>',
+    ),
+    title: 'pn-data-vault non disponibile - risposta HTML a pn-delivery (502/503)',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.deliveryErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [],
+    },
+  }),
+  knownError({
+    code: 'SEND_APIGW_PDPB2BAGA_DEL-DAT-VAU-REA-TIM',
+    description: 'pn-delivery va in timeout chiamando pn-data-vault',
+    condition: stepEvidenceMatches(
+      'query-pn-delivery',
+      'I/O error on [A-Z]+ request for ["\\\\]*http://[^\\s"\\\\]+/datavault-private/v1/recipients/internal["\\\\]*: Read timed out',
+    ),
+    title: 'pn-delivery - ReadTimeout verso pn-data-vault',
+    resolution: 'Risoluzione non documentata.',
+    details: [
+      ['Endpoint', '{{vars.apiGwHttpMethod}} {{vars.apiGwPath}}'],
+      ['Errore', '{{vars.deliveryErrorMsg}}'],
+    ],
+    analysis: {
+      proposedStatus: 'IN_PROGRESS',
+      analysisType: 'ANALYZABLE',
+      finalActions: [],
+      links: [],
     },
   }),
 ];

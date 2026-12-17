@@ -19,6 +19,8 @@ const ACCOUNT_ID = /^[\w:-]+$/;
 const ENTITY = /&(#x[\da-f]+|#\d+|\w+);/gi;
 const CDATA_OPEN = '<![CDATA[';
 const LINK = /<ac:link\b([^>]*)>((?:(?!<\/ac:link>)[\s\S])*?)<ac:link-body>([\s\S]*?)<\/ac:link-body>\s*<\/ac:link>/g;
+/** A link pasted as a plain URL. */
+const URL_LINK = /<a\b([^>]*)>((?:(?!<\/a>)[\s\S])*)<\/a>/g;
 const CDATA_CLOSE = ']]>';
 
 /**
@@ -93,7 +95,7 @@ function applyOperation(
     case 'replace': {
       const node = nodeById(html, operation.node);
       const before = storageText(innerHtml(html, node));
-      const [start, end, inCode] = locateText(html, node, operation.find);
+      const [start, end, inCode] = locateText(html, node, operation.find, operation.occurrence);
       const next = splice(html, start, end, inCode ? codeText(operation.replace) : inlineToStorage(operation.replace));
       return { html: next, change: change(operation, next, nodeById(next, operation.node), before) };
     }
@@ -241,11 +243,16 @@ function cellOf(html: string, ref: string, row: number, column: string | number)
 }
 
 /**
- * Finds the one occurrence of a text inside a node and returns its source offsets, and whether it is the text of a
+ * Finds the one occurrence of a text inside a node, or the one asked for by number, and returns its source offsets, and whether it is the text of a
  * code block (a CDATA section). The text is compared as the agent reads it (entities decoded, whitespace as single
  * spaces) and must not cross a tag.
  */
-function locateText(html: string, node: StorageNode, find: string): readonly [number, number, boolean] {
+function locateText(
+  html: string,
+  node: StorageNode,
+  find: string,
+  occurrence?: number,
+): readonly [number, number, boolean] {
   if (find === '') throw new Error('find is empty');
   const chars: string[] = [];
   const starts: number[] = [];
@@ -288,10 +295,14 @@ function locateText(html: string, node: StorageNode, find: string): readonly [nu
   pushText(inner.slice(offset - node.openEnd), offset);
   const text = chars.join('');
   const wanted = find.replace(/\s+/g, ' ');
-  const first = text.indexOf(wanted);
+  let first = text.indexOf(wanted);
   if (first < 0) throw new Error(`"${find.slice(0, 80)}" not found in the node`);
-  if (text.indexOf(wanted, first + 1) >= 0)
-    throw new Error(`"${find.slice(0, 80)}" occurs more than once: make it longer`);
+  if (occurrence === undefined && text.indexOf(wanted, first + 1) >= 0)
+    throw new Error(`"${find.slice(0, 80)}" occurs more than once: make it longer, or give its occurrence`);
+  for (let count = 1; count < (occurrence ?? 1); count += 1) {
+    first = text.indexOf(wanted, first + 1);
+    if (first < 0) throw new Error(`"${find.slice(0, 80)}" occurs only ${String(count)} times in the node`);
+  }
   const last = first + wanted.length - 1;
   if (runs[first] !== runs[last])
     throw new Error(`"${find.slice(0, 80)}" crosses a formatting tag: replace a smaller part`);
@@ -339,17 +350,20 @@ function sectionLink(
   );
   if (headings.length !== 1) throw new Error(`section "${operation.section}": ${String(headings.length)} headings`);
   const inner = innerHtml(html, node);
-  const links = [...inner.matchAll(LINK)].filter((match) => storageText(match[3] ?? '') === operation.link);
+  const links = [
+    ...[...inner.matchAll(LINK)].map((match) => ({ match, attributes: match[1] ?? '', body: match[3] ?? '' })),
+    ...[...inner.matchAll(URL_LINK)].map((match) => ({ match, attributes: match[1] ?? '', body: match[2] ?? '' })),
+  ].filter(({ body }) => storageText(body) === operation.link);
   const [link] = links;
   if (links.length !== 1 || link === undefined) {
     throw new Error(`link "${operation.link}": ${String(links.length)} matches in the node`);
   }
-  const localId = /\bac:local-id="([^"]*)"/.exec(link[1] ?? '')?.[1];
-  const body = operation.text === undefined ? (link[3] ?? '') : escapeStorage(operation.text);
+  const localId = /\blocal-id="([^"]*)"/.exec(link.attributes)?.[1];
+  const body = operation.text === undefined ? link.body : escapeStorage(operation.text);
   const anchor = escapeStorage(operation.section.trim().replace(/\s+/g, '-'));
   const replacement = `<ac:link${localId === undefined ? '' : ` ac:local-id="${localId}"`} ac:anchor="${anchor}"><ac:link-body>${body}</ac:link-body></ac:link>`;
-  const start = node.openEnd + link.index;
-  return [start, start + link[0].length, replacement];
+  const start = node.openEnd + link.match.index;
+  return [start, start + link.match[0].length, replacement];
 }
 
 function splice(html: string, start: number, end: number, replacement: string): string {
@@ -367,8 +381,18 @@ function checkOperation(value: unknown, index: number): EditOperation {
     return content;
   };
   switch (op['op']) {
-    case 'replace':
-      return { op: 'replace', node: text('node'), find: text('find'), replace: text('replace', true) };
+    case 'replace': {
+      const occurrence = op['occurrence'];
+      if (occurrence !== undefined && (!Number.isInteger(occurrence) || Number(occurrence) < 1))
+        throw new Error(`${at}.occurrence: an integer from 1`);
+      return {
+        op: 'replace',
+        node: text('node'),
+        find: text('find'),
+        replace: text('replace', true),
+        ...(occurrence === undefined ? {} : { occurrence: Number(occurrence) }),
+      };
+    }
     case 'set-cell': {
       const row = op['row'];
       const column = op['column'];

@@ -1,5 +1,6 @@
 import { GOConcurrencyPool } from '@pagopa/go-common/concurrency';
 
+import { alarmEnvironment, genericAlarmName } from '../alarms/alarmNames.js';
 import { canonicalLogGroup } from '../dossier/resourceNames.js';
 import type { AwsReader } from '../types/AwsReader.js';
 import type { Dossier } from '../types/Dossier.js';
@@ -10,12 +11,16 @@ import type { VerifyStatus } from '../types/VerifyStatus.js';
 import { AwsReadError } from './AwsReadError.js';
 
 const CONCURRENCY = 4;
+/** How the sources write a log group that exists once per environment. */
+const ENVIRONMENT_PLACEHOLDER = /<env>/gi;
+const INTEROP_ENVIRONMENTS = ['prod', 'att', 'test'];
 
 type ProbeFn = ProfileLoaderFn<VerifyStatus>;
 
 /**
- * Checks on AWS that the resources the source names exist: the alarm (metric or composite), every log group by its
- * canonical name, every Lambda and every API. A resource is searched with every profile: it is `FOUND` when one finds
+ * Checks on AWS that the resources the source names exist: every alarm of the runbook (metric or composite), every log
+ * group by its canonical name, every Lambda and every API. Without a runbook in the code the alarms are the one the
+ * source names and its siblings of the other environments. A resource is searched with every profile: it is `FOUND` when one finds
  * it, `ABSENT` only when every search succeeded without finding it, `DENIED` when it was not found and some profile
  * was refused, `ERROR` otherwise.
  *
@@ -23,7 +28,8 @@ type ProbeFn = ProfileLoaderFn<VerifyStatus>;
  * @param reader - The AWS CLI reader
  * @param profiles - Profiles to search with
  * @param region - Region to search in
- * @param logGroups - Whether to search the log groups of the source too
+ * @param options - `alarmNames`: the alarm names of the runbook; `logGroups`: whether to search the log groups of the
+ *   source too, true by default
  * @returns One check per resource
  */
 export async function verifyAws(
@@ -31,21 +37,30 @@ export async function verifyAws(
   reader: AwsReader,
   profiles: ReadonlyArray<string>,
   region: string,
-  logGroups = true,
+  options: { readonly alarmNames?: ReadonlyArray<string>; readonly logGroups?: boolean } = {},
 ): Promise<ReadonlyArray<VerifyCheck>> {
   if (profiles.length === 0) throw new Error('verify-aws needs --aws-profiles');
   const apiNames = memoByProfile(async (profile) => restAndHttpApiNames(reader, profile, region));
+  const { alarmNames = [], logGroups = true } = options;
+  const { alarms, failures } =
+    alarmNames.length > 0
+      ? { alarms: alarmNames, failures: [] }
+      : await siblingAlarms(dossier.alarm.name, reader, profiles, region);
+  const named = unique(alarms.flatMap((name) => alarmEnvironment(name) ?? []));
+  const environments = named.length > 0 ? named : INTEROP_ENVIRONMENTS;
   const targets: { readonly kind: VerifyResourceKind; readonly name: string; readonly probe: ProbeFn }[] = [
-    {
-      kind: 'alarm',
-      name: dossier.alarm.name,
-      probe: async (profile) => alarmStatus(reader, dossier.alarm.name, profile, region),
-    },
-    ...unique(logGroups ? dossier.resources.logGroups.map(canonicalLogGroup) : []).map((name) => ({
-      kind: 'logGroup' as const,
+    ...unique(alarms).map((name) => ({
+      kind: 'alarm' as const,
       name,
-      probe: async (profile: string) => logGroupStatus(reader, name, profile, region),
+      probe: async (profile: string) => alarmStatus(reader, name, profile, region),
     })),
+    ...unique(logGroups ? dossier.resources.logGroups.flatMap((name) => perEnvironment(name, environments)) : []).map(
+      (name) => ({
+        kind: 'logGroup' as const,
+        name,
+        probe: async (profile: string) => logGroupStatus(reader, name, profile, region),
+      }),
+    ),
     ...unique(dossier.resources.lambdas).map((name) => ({
       kind: 'lambda' as const,
       name,
@@ -59,9 +74,22 @@ export async function verifyAws(
   ];
   const checks: VerifyCheck[] = new Array<VerifyCheck>(targets.length);
   await new GOConcurrencyPool(CONCURRENCY).runEach(targets, async (target, index) => {
-    checks[index] = { kind: target.kind, name: target.name, ...(await acrossProfiles(target.probe, profiles)) };
+    const environment = target.kind === 'alarm' ? alarmEnvironment(target.name) : undefined;
+    checks[index] = {
+      kind: target.kind,
+      name: target.name,
+      ...(environment === undefined ? {} : { environment }),
+      ...(await acrossProfiles(target.probe, profiles)),
+    };
   });
-  return checks;
+  return [...checks, ...failures];
+}
+
+/** A log group written with the `<env>` placeholder, once per environment; any other name as it is. */
+function perEnvironment(name: string, environments: ReadonlyArray<string>): ReadonlyArray<string> {
+  return unique(
+    environments.map((environment) => canonicalLogGroup(name.replace(ENVIRONMENT_PLACEHOLDER, environment))),
+  );
 }
 
 async function acrossProfiles(
@@ -75,11 +103,7 @@ async function acrossProfiles(
       if (status === 'FOUND') return { status, profile };
       outcomes.push({ status });
     } catch (error: unknown) {
-      const kind = error instanceof AwsReadError ? error.kind : 'ERROR';
-      outcomes.push({
-        status: kind === 'DENIED' ? 'DENIED' : 'ERROR',
-        detail: error instanceof Error ? error.message : String(error),
-      });
+      outcomes.push(readFailure(error));
     }
   }
   if (outcomes.every((outcome) => outcome.status === 'ABSENT')) return { status: 'ABSENT' };
@@ -88,15 +112,60 @@ async function acrossProfiles(
   return { status: failure?.status ?? 'ERROR', ...(failure?.detail === undefined ? {} : { detail: failure.detail }) };
 }
 
+function readFailure(error: unknown): { readonly status: VerifyStatus; readonly detail: string } {
+  return {
+    status: error instanceof AwsReadError && error.kind === 'DENIED' ? 'DENIED' : 'ERROR',
+    detail: error instanceof Error ? error.message : String(error),
+  };
+}
+
+/**
+ * The alarms AWS has for the name a source documents: that name and its siblings of the other environments. The name
+ * itself stays when nothing matches. Each profile that cannot list the alarms is a failed check of its own, because the
+ * alarms of its environment are unknown.
+ */
+async function siblingAlarms(
+  name: string,
+  reader: AwsReader,
+  profiles: ReadonlyArray<string>,
+  region: string,
+): Promise<{ readonly alarms: ReadonlyArray<string>; readonly failures: ReadonlyArray<VerifyCheck> }> {
+  const generic = genericAlarmName(name);
+  const listed = await Promise.allSettled(profiles.map(async (profile) => listAlarms(reader, [], profile, region)));
+  const siblings = listed
+    .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+    .filter((candidate) => genericAlarmName(candidate) === generic)
+    .sort();
+  const failures = listed.flatMap((result, index): ReadonlyArray<VerifyCheck> => {
+    const profile = profiles[index];
+    if (result.status === 'fulfilled' || profile === undefined) return [];
+    const { status, detail } = readFailure(result.reason);
+    return [{ kind: 'alarm', name, status, profile, detail: `Alarm search by environment failed: ${detail}` }];
+  });
+  return { alarms: siblings.length > 0 ? siblings : [name], failures };
+}
+
 async function alarmStatus(reader: AwsReader, name: string, profile: string, region: string): Promise<VerifyStatus> {
+  return (await listAlarms(reader, ['--alarm-names', name], profile, region)).length > 0 ? 'FOUND' : 'ABSENT';
+}
+
+async function listAlarms(
+  reader: AwsReader,
+  filter: ReadonlyArray<string>,
+  profile: string,
+  region: string,
+): Promise<ReadonlyArray<string>> {
   const result = (await reader.read(
     'cloudwatch',
     'describe-alarms',
-    ['--alarm-names', name, '--alarm-types', 'MetricAlarm', 'CompositeAlarm'],
+    [...filter, '--alarm-types', 'MetricAlarm', 'CompositeAlarm'],
     profile,
     region,
-  )) as { readonly MetricAlarms?: ReadonlyArray<unknown>; readonly CompositeAlarms?: ReadonlyArray<unknown> };
-  return (result.MetricAlarms?.length ?? 0) + (result.CompositeAlarms?.length ?? 0) > 0 ? 'FOUND' : 'ABSENT';
+  )) as {
+    readonly MetricAlarms?: ReadonlyArray<{ readonly AlarmName?: string }>;
+    readonly CompositeAlarms?: ReadonlyArray<{ readonly AlarmName?: string }>;
+  };
+  return [...(result.MetricAlarms ?? []), ...(result.CompositeAlarms ?? [])].flatMap((alarm) => alarm.AlarmName ?? []);
 }
 
 /**

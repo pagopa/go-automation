@@ -238,6 +238,99 @@ const DOCUMENTED_CASES: ReadonlyArray<CaseEvidence> = [
       ],
     ],
   },
+  {
+    // From the runbook page: the execution log of 2026-11-19 is no longer retained.
+    id: 'SEND_APIGW_PDB2BAGA_API-LAM-INV-500',
+    vars: { apiGwStatusCode: '500', apiGwErrorMessage: 'Internal server error' },
+    steps: [
+      [
+        'query-api-gw-execution-logs',
+        [
+          '(request-id) Failed to extract AWS Integration Endpoint RequestId',
+          '(request-id) Lambda invocation failed with status: 500. Lambda request id: N/A',
+        ],
+      ],
+    ],
+  },
+  {
+    // Observed in UAT on 2026-12-13.
+    id: 'SEND_APIGW_PDB2BAGA_PN-DEL-RIC-HTM',
+    steps: [
+      [
+        'query-pn-delivery',
+        [
+          'Error in call url=http://alb.confidential.pn.internal:8080/datavault-private/v1/recipients/internal?internalId=PF-id ' +
+            'method=GET statusCode=503 SERVICE_UNAVAILABLE and body=<html>\r\n' +
+            '<head><title>503 Service Temporarily Unavailable</title></head>',
+        ],
+      ],
+    ],
+  },
+  {
+    // Observed in production on 2026-12-02.
+    id: 'SEND_APIGW_PDB2BAGA_DAT-VAU-TRA-CON',
+    steps: [
+      [
+        'query-pn-data-vault',
+        [
+          'Caused by: software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException: Transaction cancelled, ' +
+            'please refer cancellation reasons for specific reasons [TransactionConflict] (Service: DynamoDb, Status Code: 400)',
+        ],
+      ],
+    ],
+  },
+  {
+    // Observed in production on 2026-12-03.
+    id: 'SEND_APIGW_PDB2BAGA_DEL-DIR-BUF-MEM',
+    steps: [
+      [
+        'query-pn-delivery',
+        [
+          'reactor.netty.ReactorNetty$InternalNettyException: java.lang.OutOfMemoryError: Cannot reserve 65536 bytes of ' +
+            'direct buffer memory (allocated: 10448986, limit: 10485760)',
+        ],
+      ],
+    ],
+  },
+  {
+    // Observed in production on 2026-11-27.
+    id: 'SEND_APIGW_PDB2BAGA_SAF-STO-DIR-BUF-MEM',
+    steps: [
+      [
+        'query-pn-safestorage',
+        [
+          'getErrorResponse() : other error Unable to execute HTTP request: Cannot reserve 8192 bytes of direct buffer ' +
+            'memory (allocated: 134210840, limit: 134217728)',
+        ],
+      ],
+    ],
+  },
+  {
+    // Observed in UAT on 2026-12-16.
+    id: 'SEND_APIGW_PDB2BAGA_DAT-VAU-SEL-502',
+    steps: [
+      [
+        'query-pn-data-vault',
+        [
+          '[DOWNSTREAM] Service SelfcarePG returned errors=502 Bad Gateway from GET ' +
+            'https://api.uat.selfcare.pagopa.it/external/data-vault/v1/institutions/id',
+        ],
+      ],
+    ],
+  },
+  {
+    // Observed in UAT on 2026-12-16.
+    id: 'SEND_APIGW_PDB2BAGA_EXT-REG-SEL-502',
+    steps: [
+      [
+        'query-pn-external-registries',
+        [
+          '[DOWNSTREAM] Service SelfcarePA returned errors=502 Bad Gateway from GET ' +
+            'https://api.uat.selfcare.pagopa.it/external/v2/user-groups',
+        ],
+      ],
+    ],
+  },
 ];
 
 describe('pn-delivery-B2B-ApiGwAlarm known errors', () => {
@@ -425,5 +518,42 @@ describe('pn-delivery-B2B-ApiGwAlarm known errors', () => {
 
       assert.deepStrictEqual(matches, [expected]);
     }
+  });
+
+  it('recognizes the pn-data-vault ReadTimeout on both recipients endpoints', () => {
+    const expected = 'SEND_APIGW_PDB2BAGA_DEL-DAT-VAU-REA-TIM';
+    for (const [request, matched] of [
+      ['POST request for "http://alb.confidential.pn.internal:8080/datavault-private/v1/recipients/external/PG"', true],
+      ['GET request for "http://alb.confidential.pn.internal:8080/datavault-private/v1/recipients/internal"', true],
+      ['GET request for "http://internal.example:8080/ext-registry-private/pa/v1/groups-all"', false],
+    ] as const) {
+      const evidence = context({
+        id: expected,
+        vars: { dataVaultLogCount: '0' },
+        steps: [['query-pn-delivery', [`I/O error on ${request}: Read timed out`]]],
+      });
+      const codes = KNOWN_ERRORS.filter((knownError) => evaluator.evaluate(knownError.condition, evidence)).map(
+        (knownError) => knownError.code,
+      );
+      assert.deepStrictEqual(codes, matched ? [expected] : [], request);
+    }
+  });
+
+  it('never takes a 503 with a JSON body for an HTML answer', () => {
+    const evidence = context({
+      id: 'json-body',
+      steps: [
+        [
+          'query-pn-delivery',
+          [
+            'method=GET statusCode=503 SERVICE_UNAVAILABLE and body={"detail":"See logs for details in PN-DELIVERY-PUSH"}',
+          ],
+        ],
+      ],
+    });
+    assert.deepStrictEqual(
+      KNOWN_ERRORS.filter((knownError) => evaluator.evaluate(knownError.condition, evidence)),
+      [],
+    );
   });
 });

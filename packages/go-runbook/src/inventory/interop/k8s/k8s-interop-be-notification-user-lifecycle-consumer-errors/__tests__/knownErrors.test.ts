@@ -36,10 +36,7 @@ const CASE_FIXTURES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /** Cases documented for production only. */
-const PROD_ONLY: ReadonlySet<string> = new Set([
-  'INTEROP_K8S_K8IBNULCE_NOT-KAF-NO-BRO',
-  'INTEROP_K8S_K8IBNULCE_NOT-KAF-REA-TIM',
-]);
+const PROD_ONLY: ReadonlySet<string> = new Set(['INTEROP_K8S_K8IBNULCE_NOT-KAF-NO-BRO']);
 
 /** Open cases reported alongside the duplicate in a mixed window. */
 const OPEN_ALONGSIDE_DUPLICATE: ReadonlySet<string> = new Set([
@@ -97,8 +94,27 @@ describe('INTEROP notification user lifecycle known errors', () => {
     for (const [id, message] of CASE_FIXTURES.filter(([knownErrorCode]) => PROD_ONLY.has(knownErrorCode))) {
       for (const environment of ['att', 'test']) assert.ok(!matches([message], environment).includes(id), id);
     }
-    const replica = CASE_FIXTURES.find(([id]) => id === 'INTEROP_K8S_K8IBNULCE_NOT-KAF-REP-RET-EXH')?.[1] ?? '';
-    assert.ok(matches([replica], 'test').includes('INTEROP_K8S_K8IBNULCE_NOT-KAF-REP-RET-EXH'));
+    for (const id of ['INTEROP_K8S_K8IBNULCE_NOT-KAF-REP-RET-EXH', 'INTEROP_K8S_K8IBNULCE_NOT-KAF-MET-TIM']) {
+      const message = CASE_FIXTURES.find(([knownErrorCode]) => knownErrorCode === id)?.[1] ?? '';
+      for (const environment of ['prod', 'att', 'test']) assert.deepStrictEqual(matches([message], environment), [id]);
+    }
+    const readTimeout = '2026-12-11T02:33:20.889Z ERROR -  Connection error: read ETIMEDOUT';
+    assert.deepStrictEqual(matches([readTimeout], 'att'), ['INTEROP_K8S_K8IBNULCE_NOT-KAF-REA-TIM']);
+    assert.deepStrictEqual(matches([readTimeout], 'test'), []);
+  });
+
+  it('recognizes the 409 of a role removal for every role and environment', () => {
+    const removal = (role: string): string =>
+      `2026-12-14T11:25:36.475Z ERROR -  Error when calling eachMessage - Error:      [SID=00000000_prod-interop_${role}] Error handling Kafka message. Topic: sc-users. Partition number: 9. Offset: 178253. Message: Error consuming message in partition 9 with offset 178253. Reason: Error: Error removing role ${role} from notification config for user 00000000-0000-4000-8000-000000000001 in tenant 00000000-0000-4000-8000-000000000002. Reason: AxiosError: Request failed with status code 409`;
+    for (const [role, environment] of [
+      ['security', 'prod'],
+      ['admin', 'test'],
+      ['api', 'att'],
+    ] as const) {
+      const row = JSON.stringify({ log: removal(role), pod_app: alarm.podApp, stream: 'stderr' });
+      assert.deepStrictEqual(matches([row], environment), ['INTEROP_K8S_K8IBNULCE_NOT-REM-API-ROL-CON'], role);
+    }
+    assert.deepStrictEqual(matches([removal('security').replace('code 409', 'code 500')]), []);
   });
 
   it('does not classify a generic connection reset or another duplicate-key error', () => {
@@ -147,5 +163,44 @@ describe('INTEROP notification user lifecycle known errors', () => {
       );
     }
     assert.deepStrictEqual(matches([message.replace('code 409', 'code 500')], 'test'), []);
+  });
+
+  it('recognizes the other Kafka and notification config failures observed in the logs', () => {
+    const kafka: ReadonlyArray<readonly [string, string]> = [
+      [
+        'INTEROP_K8S_K8IBNULCE_NOT-KAF-UNK-MEM',
+        '2026-12-11T08:17:28.942Z ERROR -  Response Heartbeat(key: 12, version: 3) - The coordinator is not aware of this member',
+      ],
+      [
+        'INTEROP_K8S_K8IBNULCE_NOT-KAF-UNK-MEM',
+        '2026-12-11T08:17:38.210Z ERROR -  The coordinator is not aware of this member, re-joining the group - The coordinator is not aware of this member',
+      ],
+      [
+        'INTEROP_K8S_K8IBNULCE_NOT-KAF-REQ-TIM',
+        '2026-12-11T03:46:49.996Z ERROR -  Crash: KafkaJSNumberOfRetriesExceeded: Request Heartbeat(key: 12, version: 3) timed out',
+      ],
+      [
+        'INTEROP_K8S_K8IBNULCE_NOT-KAF-REQ-TIM',
+        '2026-12-11T08:52:48.089Z ERROR -  Crash: KafkaJSNumberOfRetriesExceeded: Request Fetch(key: 1, version: 11) timed out',
+      ],
+      [
+        'INTEROP_K8S_K8IBNULCE_NOT-KAF-LEA-GRO-FAI',
+        '2026-12-16T07:40:07.995Z ERROR -  Response LeaveGroup(key: 13, version: 3) - The request timed out',
+      ],
+      [
+        'INTEROP_K8S_K8IBNULCE_NOT-KAF-LEA-GRO-FAI',
+        "2026-11-18T17:15:56.878Z ERROR -  Response LeaveGroup(key: 13, version: 3) - The coordinator is loading and hence can't process requests for this group",
+      ],
+    ];
+    for (const [id, message] of kafka) {
+      for (const environment of ['prod', 'att', 'test']) {
+        assert.deepStrictEqual(matches([JSON.stringify({ log: message })], environment), [id], message);
+      }
+    }
+
+    const refused =
+      '2026-11-18T18:27:16.584Z ERROR -  Error when calling eachMessage - Error:      [SID=00000000_prod-interop-coll_admin] Error handling Kafka message. Topic: sc-users. Partition number: 4. Offset: 167122. Message: Error consuming message in partition 4 with offset 167122. Reason: Error: Error in request to ensure a notification config exists for user 00000000-0000-4000-8000-000000000001 in tenant 00000000-0000-4000-8000-000000000002 with role admin. Reason: Error: connect ECONNREFUSED 10.0.0.1:8088';
+    assert.deepStrictEqual(matches([refused], 'test'), ['INTEROP_K8S_K8IBNULCE_NOT-ENS-CON-CON-REF']);
+    assert.deepStrictEqual(matches([refused], 'prod'), []);
   });
 });

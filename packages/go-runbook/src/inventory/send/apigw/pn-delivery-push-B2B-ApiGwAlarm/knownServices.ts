@@ -29,6 +29,11 @@ export const ENTRY_SERVICE: apigw.ApiGwService = {
  */
 export const REACHABLE_SERVICES: ReadonlyArray<apigw.ApiGwService> = [
   {
+    name: 'pn-delivery',
+    logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/ecs/pn-delivery' },
+    varPrefix: 'delivery',
+  },
+  {
     name: 'pn-safestorage',
     logGroup: { account: SEND_ACCOUNTS.confinfo, name: '/aws/ecs/pn-safe-storage' },
     varPrefix: 'safestorage',

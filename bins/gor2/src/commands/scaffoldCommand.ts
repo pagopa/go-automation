@@ -5,9 +5,10 @@ import { GOBinaryFileExporter } from '@pagopa/go-common/exporters';
 import { GOBinaryFileImporter } from '@pagopa/go-common/importers';
 import * as prettier from 'prettier';
 
+import { genericAlarmName } from '../alarms/alarmNames.js';
 import { INVENTORY_DIR, REPO_ROOT } from '../constants.js';
 import { RunStore } from '../run/RunStore.js';
-import { FAMILY_RULES, accountOfField, alarmNamesOf, renderField } from '../scaffold/familyRules.js';
+import { FAMILY_RULES, SEND_ENVIRONMENTS, accountOfField, alarmNamesOf, renderField } from '../scaffold/familyRules.js';
 import { catalogNames, listRunbookFolders } from '../scaffold/inventory.js';
 import { applyManifestRegistration } from '../scaffold/manifestRegistration.js';
 import { accountDataError, constPrefixOf, keyError } from '../scaffold/naming.js';
@@ -97,7 +98,7 @@ export async function scaffoldCommand(
           : readField(source, field.property, field.scope);
       return found === undefined || found.length < MIN_DONOR_VALUE ? [] : [found];
     });
-  const rewritten = rewrite(sources, donor, rule, key, fields, url);
+  const rewritten = rewrite(sources, donor, rule, key, fields, url, aliases);
   const generated = new Map<string, string>();
   for (const [name, content] of rewritten.files) generated.set(name, await format(content, path.join(donor.dir, name)));
   const accountError = accountDataError(generated);
@@ -182,7 +183,7 @@ function resolveFields(
 }
 
 function aliasesOf(rule: FamilyRule, key: string, fields: Readonly<Record<string, string>>): ReadonlyArray<string> {
-  if (rule.product === 'SEND') return [key];
+  if (rule.product === 'SEND') return alarmNamesOf(fields['alarm-name'] ?? '{key}', key, SEND_ENVIRONMENTS);
   const environments = (fields['environments'] ?? INTEROP_ENVIRONMENTS.join(',')).split(',');
   return alarmNamesOf(fields['alarm-name'] ?? '{key}-{env}', key, environments);
 }
@@ -194,6 +195,7 @@ function rewrite(
   key: string,
   fields: Readonly<Record<string, string>>,
   url: string,
+  aliases: ReadonlyArray<string>,
 ): { readonly files: ReadonlyMap<string, string>; readonly removedKnownErrors: number } {
   const donorPrefix = /export const (\w+)_REGISTRATION\b/.exec(sources.get('registration.ts') ?? '')?.[1];
   const donorPod = readField(sources.get(rule.fieldFile) ?? '', 'podApp');
@@ -218,6 +220,11 @@ function rewrite(
       const kept = keepSharedKnownErrors(content);
       content = kept.source;
       removedKnownErrors = kept.removed;
+    }
+    if (name === 'registration.ts' && rule.product === 'SEND') {
+      const keyConstant = propertyConstant(content, 'key');
+      const names = aliases.map((alias) => (alias === key && keyConstant !== undefined ? keyConstant : `'${alias}'`));
+      content = setProperty(content, 'alarmNames', `[${names.join(', ')}]`);
     }
     if (name === 'runbook.ts' && readStringProperty(content, 'version') !== undefined) {
       content = setProperty(content, 'version', "'1.0.0'");
@@ -269,7 +276,7 @@ function setFields(source: string, rule: FamilyRule, fields: Readonly<Record<str
 function proposeDonors(folders: ReadonlyArray<Donor>, dossier: Dossier): Record<string, unknown> {
   const words = new Set(
     [...dossier.resources.logGroups, ...dossier.resources.lambdas, ...dossier.resources.services, dossier.alarm.name]
-      .flatMap((name) => name.toLowerCase().split(/[^a-z0-9]+/))
+      .flatMap((name) => genericAlarmName(name).split(/[^a-z0-9]+/))
       .filter((word) => word.length > 2),
   );
   const ranked = folders

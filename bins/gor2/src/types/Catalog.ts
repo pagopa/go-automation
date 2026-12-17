@@ -4,4 +4,5 @@ import type { CatalogDescriptor } from './CatalogDescriptor.js';
 export interface Catalog {
   resolveByAlarmName(alarmName: string): { readonly descriptor: CatalogDescriptor } | undefined;
   resolveByKey(key: string): { readonly descriptor: CatalogDescriptor } | undefined;
+  listDescriptors(): ReadonlyArray<CatalogDescriptor>;
 }
