@@ -1,4 +1,4 @@
-import { any, anyStepEvidenceMatches, not, type KnownError } from '../../../../engine/index.js';
+import { any, anyStepEvidenceMatches, not, stepEvidenceMatches, type KnownError } from '../../../../engine/index.js';
 import { createInteropApiGwKnownErrorFactory } from '../../../../toolkits/interop/index.js';
 
 import { INTEROP_API_1_0_5XX_ALARM as alarm } from './alarmDefinition.js';
@@ -10,6 +10,9 @@ const knownError = createInteropApiGwKnownErrorFactory({
   applicationLogsLabel: 'Log API gateway',
 });
 const LOG_STEP_IDS = [alarm.stepIds.queryApplicationLogs, alarm.stepIds.queryCidTracker];
+/** Read on the CID tracker, where each element holds the rows of one request. */
+const UNAUTHORIZED_WITHOUT_EXPIRED_TOKEN =
+  '^(?!.*TokenExpiredError: jwt expired).*Token verification failed - status 401';
 
 export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
   knownError({
@@ -145,6 +148,7 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     // The 401 alone does not tell the two token errors apart: with an expired token it is not a missing public key.
     guard: any(
       anyStepEvidenceMatches(LOG_STEP_IDS, 'Error getting public key'),
+      stepEvidenceMatches(alarm.stepIds.queryCidTracker, UNAUTHORIZED_WITHOUT_EXPIRED_TOKEN),
       not(anyStepEvidenceMatches(LOG_STEP_IDS, 'TokenExpiredError: jwt expired')),
     ),
     resolution: 'Risoluzione non documentata.',

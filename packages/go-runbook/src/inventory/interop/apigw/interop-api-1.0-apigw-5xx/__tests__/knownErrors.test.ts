@@ -178,6 +178,33 @@ describe('INTEROP API 1.0 5xx known errors', () => {
     ]);
   });
 
+  it('keeps the missing public key of a request when the token of another request is expired', async () => {
+    const unauthorized = `${UNEXPECTED} Token verification failed - status 401`;
+    const expired = 'Token verification failed: TokenExpiredError: jwt expired';
+    const line = (service: string, cid: string, text: string): LogRows[number] =>
+      row({ '@message': logLine('WARN', service, cid, text), pod_app: `interop-be-${service}`, cid });
+    const matched = async (tracker: LogRows): Promise<ReadonlyArray<string>> =>
+      (
+        await executeAlarmWithLogs(buildRunbook(), 'interop-api-1.0-prod-apigw-5xx', (query, groups) => {
+          if (groups[0]?.startsWith('amazon-apigateway') === true) return [row({ count: '2', status: '500' })];
+          return isCidTrackerQuery(query)
+            ? tracker
+            : [line('api-gateway', 'cid-a', unauthorized), line('api-gateway', 'cid-b', unauthorized)];
+        })
+      ).matchedIds;
+    const expiredRequest = (cid: string): LogRows => [
+      line('tenant-process', cid, expired),
+      line('api-gateway', cid, unauthorized),
+    ];
+    assert.deepStrictEqual(await matched([...expiredRequest('cid-a'), line('api-gateway', 'cid-b', unauthorized)]), [
+      'INTEROP_APIGW_IA10PA5_TOK-EXP',
+      'INTEROP_APIGW_IA10PA5_ERR-GET-PUB-KEY',
+    ]);
+    assert.deepStrictEqual(await matched([...expiredRequest('cid-a'), ...expiredRequest('cid-b')]), [
+      'INTEROP_APIGW_IA10PA5_TOK-EXP',
+    ]);
+  });
+
   it('recognizes the socket hang up of interop-be-api-gateway towards purpose-process', async () => {
     const message = JSON.stringify({
       log:
