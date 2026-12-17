@@ -81,7 +81,7 @@ describe('verifyAws', () => {
     );
     assert.deepEqual(
       checks.map((check) => check.status),
-      ['ERROR', 'DENIED'],
+      ['ERROR', 'DENIED', 'ERROR', 'ERROR'],
     );
   });
 
@@ -151,6 +151,27 @@ describe('verifyAws', () => {
     assert.deepEqual(await verify('interop-x-prod-apigw-5xx'), found);
     assert.deepEqual(await verify('interop-att-z-att-apigw-4xx'), [['interop-att-z-att-apigw-4xx', 'FOUND']]);
     assert.deepEqual(await verify('interop-w-errors'), [['interop-w-errors', 'ABSENT']]);
+  });
+
+  it('reports each profile that cannot list the alarms, even when another one finds the alarm of the source', async () => {
+    for (const status of ['DENIED', 'ERROR'] as const) {
+      const checks = await verifyAws(
+        { ...DOSSIER, alarm: { name: 'interop-x-prod-apigw-5xx', environments: [] }, resources: noResources },
+        reader(async (service, operation, args, profile) => {
+          if (profile === 'att') throw new AwsReadError('No list', status);
+          return alarms.read(service, operation, args, profile, 'eu-south-1');
+        }),
+        ['prod', 'att'],
+        'eu-south-1',
+      );
+      assert.deepEqual(
+        checks.map((check) => [check.name, check.status, check.profile, check.detail]),
+        [
+          ['interop-x-prod-apigw-5xx', 'FOUND', 'prod', undefined],
+          ['interop-x-prod-apigw-5xx', status, 'att', 'Alarm search by environment failed: No list'],
+        ],
+      );
+    }
   });
 
   it('needs at least one profile', async () => {

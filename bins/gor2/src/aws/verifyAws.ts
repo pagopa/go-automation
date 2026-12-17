@@ -42,7 +42,10 @@ export async function verifyAws(
   if (profiles.length === 0) throw new Error('verify-aws needs --aws-profiles');
   const apiNames = memoByProfile(async (profile) => restAndHttpApiNames(reader, profile, region));
   const { alarmNames = [], logGroups = true } = options;
-  const alarms = alarmNames.length > 0 ? alarmNames : await siblingAlarms(dossier.alarm.name, reader, profiles, region);
+  const { alarms, failures } =
+    alarmNames.length > 0
+      ? { alarms: alarmNames, failures: [] }
+      : await siblingAlarms(dossier.alarm.name, reader, profiles, region);
   const named = unique(alarms.flatMap((name) => alarmEnvironment(name) ?? []));
   const environments = named.length > 0 ? named : INTEROP_ENVIRONMENTS;
   const targets: { readonly kind: VerifyResourceKind; readonly name: string; readonly probe: ProbeFn }[] = [
@@ -79,7 +82,7 @@ export async function verifyAws(
       ...(await acrossProfiles(target.probe, profiles)),
     };
   });
-  return checks;
+  return [...checks, ...failures];
 }
 
 /** A log group written with the `<env>` placeholder, once per environment; any other name as it is. */
@@ -100,11 +103,7 @@ async function acrossProfiles(
       if (status === 'FOUND') return { status, profile };
       outcomes.push({ status });
     } catch (error: unknown) {
-      const kind = error instanceof AwsReadError ? error.kind : 'ERROR';
-      outcomes.push({
-        status: kind === 'DENIED' ? 'DENIED' : 'ERROR',
-        detail: error instanceof Error ? error.message : String(error),
-      });
+      outcomes.push(readFailure(error));
     }
   }
   if (outcomes.every((outcome) => outcome.status === 'ABSENT')) return { status: 'ABSENT' };
@@ -113,25 +112,37 @@ async function acrossProfiles(
   return { status: failure?.status ?? 'ERROR', ...(failure?.detail === undefined ? {} : { detail: failure.detail }) };
 }
 
+function readFailure(error: unknown): { readonly status: VerifyStatus; readonly detail: string } {
+  return {
+    status: error instanceof AwsReadError && error.kind === 'DENIED' ? 'DENIED' : 'ERROR',
+    detail: error instanceof Error ? error.message : String(error),
+  };
+}
+
 /**
  * The alarms AWS has for the name a source documents: that name and its siblings of the other environments. The name
- * itself stays when nothing matches or a profile cannot list the alarms, so its own check reports the problem.
+ * itself stays when nothing matches. Each profile that cannot list the alarms is a failed check of its own, because the
+ * alarms of its environment are unknown.
  */
 async function siblingAlarms(
   name: string,
   reader: AwsReader,
   profiles: ReadonlyArray<string>,
   region: string,
-): Promise<ReadonlyArray<string>> {
+): Promise<{ readonly alarms: ReadonlyArray<string>; readonly failures: ReadonlyArray<VerifyCheck> }> {
   const generic = genericAlarmName(name);
   const listed = await Promise.allSettled(profiles.map(async (profile) => listAlarms(reader, [], profile, region)));
   const siblings = listed
     .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
     .filter((candidate) => genericAlarmName(candidate) === generic)
     .sort();
-  return siblings.length > 0 && listed.every((result) => result.status === 'fulfilled')
-    ? siblings
-    : [...siblings, name];
+  const failures = listed.flatMap((result, index): ReadonlyArray<VerifyCheck> => {
+    const profile = profiles[index];
+    if (result.status === 'fulfilled' || profile === undefined) return [];
+    const { status, detail } = readFailure(result.reason);
+    return [{ kind: 'alarm', name, status, profile, detail: `Alarm search by environment failed: ${detail}` }];
+  });
+  return { alarms: siblings.length > 0 ? siblings : [name], failures };
 }
 
 async function alarmStatus(reader: AwsReader, name: string, profile: string, region: string): Promise<VerifyStatus> {
