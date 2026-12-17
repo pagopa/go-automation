@@ -32,6 +32,40 @@ describe('applyEditPlan', () => {
     assert.throws(() => apply([{ op: 'replace', node: 'p9', find: 'x', replace: 'y' }]), /0 matches/);
   });
 
+  it('replaces the occurrence asked for, when the text is repeated across tags', () => {
+    const page = PAGE.replace(
+      '<p local-id="p3">Nota finale</p>',
+      '<p local-id="p3">Allarme <code>pn-x-prod-Alarm</code> della lambda <code>pn-x</code></p>',
+    );
+    const plan = (occurrence?: number): ReturnType<typeof parseEditPlan> =>
+      parseEditPlan({
+        operations: [{ op: 'replace', node: 'p3', find: 'pn-x', replace: 'pn-x-prod', occurrence }],
+        revision: 'x',
+      });
+    assert.ok(
+      applyEditPlan(page, plan(2), AUTHOR, []).body.includes(
+        'Allarme <code>pn-x-prod-Alarm</code> della lambda <code>pn-x-prod</code>',
+      ),
+    );
+    assert.throws(() => applyEditPlan(page, plan(), AUTHOR, []), /occurs more than once/);
+    assert.throws(() => applyEditPlan(page, plan(3), AUTHOR, []), /occurs only 2 times/);
+    assert.throws(() => plan(0), /an integer from 1/);
+  });
+
+  it('points a link pasted as a URL to a section of the same page', () => {
+    const page = PAGE.replace(
+      '<p local-id="p3">Nota finale</p>',
+      '<p local-id="p3">andare a <a href="https://example.atlassian.net/wiki/pages/1#Casi-noti">Casi noti</a>.</p>',
+    );
+    const operation = { op: 'link-to-section', node: 'p3', link: 'Casi noti', section: 'Casi noti' };
+    const result = applyEditPlan(page, parseEditPlan({ operations: [operation], revision: 'x' }), AUTHOR, []);
+    assert.ok(
+      result.body.includes(
+        'andare a <ac:link ac:anchor="Casi-noti"><ac:link-body>Casi noti</ac:link-body></ac:link>.</p>',
+      ),
+    );
+  });
+
   it('points a link copied from another page to a section of the same page', () => {
     const page = PAGE.replace(
       '<p local-id="p3">Nota finale</p>',

@@ -1,11 +1,11 @@
 import { WatchtowerClient, type WatchtowerAuthCredentials } from '@go-automation/go-watchtower-client';
 
+import { genericAlarmName, isWatchtowerEnvironment, watchtowerEnvironmentsOf } from '../alarms/alarmNames.js';
 import type { RtaPair } from '../types/RtaPair.js';
 import type { WatchtowerTarget } from '../types/WatchtowerTarget.js';
 import type { WatchtowerTargets } from '../types/WatchtowerTargets.js';
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
-const NAME_TOKEN_SEPARATOR = /[-_.]/;
 
 /**
  * Builds the Watchtower client from the environment only, checked before any request: the URL from
@@ -61,17 +61,22 @@ export function watchtowerCredentials(env: NodeJS.ProcessEnv): WatchtowerAuthCre
  *
  * @param client - Authenticated client
  * @param alarmNames - The alarm names of the runbook (main alarm and aliases)
- * @returns Targets, missing names and ambiguous names
+ * @returns Targets, missing names, ambiguous names and siblings not among the names given
  */
 export async function resolveWatchtowerTargets(
   client: Pick<WatchtowerClient, 'listProducts' | 'listProductAlarms'>,
   alarmNames: ReadonlyArray<string>,
 ): Promise<WatchtowerTargets> {
   const wanted = new Set(alarmNames);
+  const generic = new Set(alarmNames.map(genericAlarmName));
+  const siblings = new Set<string>();
   const found = new Map<string, WatchtowerTarget[]>();
   for (const product of await client.listProducts()) {
     for (const alarm of await client.listProductAlarms(product.id)) {
-      if (!wanted.has(alarm.name)) continue;
+      if (!wanted.has(alarm.name)) {
+        if (generic.has(genericAlarmName(alarm.name))) siblings.add(alarm.name);
+        continue;
+      }
       const list = found.get(alarm.name) ?? [];
       list.push({ productId: product.id, productName: product.name, alarmId: alarm.id, alarmName: alarm.name });
       found.set(alarm.name, list);
@@ -86,17 +91,16 @@ export async function resolveWatchtowerTargets(
     else if (matches.length > 1) ambiguous.push(name);
     else targets.push(...matches);
   }
-  return { targets, missing, ambiguous };
+  return { targets, missing, ambiguous, siblings: [...siblings].sort() };
 }
 
 /**
- * Pairs every alarm with the environments it fires in, as the runbook definitions say: an alarm whose name carries the
- * name of one of its product's environments (the INTEROP aliases, one per environment) belongs to that environment
- * only; any other alarm belongs to every environment of its product.
+ * Pairs every alarm with the environments it fires in: an alarm whose name writes an environment (the INTEROP aliases,
+ * one per environment) belongs to that environment only; a generic alarm belongs to every environment of its product.
  *
  * @param client - Authenticated client
  * @param targets - The resolved alarms
- * @param environment - Keep only the environment with this name, case ignored
+ * @param environment - Keep only this environment, by its Watchtower name or as alarm names write it, case ignored
  * @returns The pairs, in the order of the targets and of the environments
  */
 export async function environmentPairs(
@@ -112,10 +116,15 @@ export async function environmentPairs(
       environments = (await client.listProductEnvironments(target.productId)).toSorted((a, b) => a.order - b.order);
       byProduct.set(target.productId, environments);
     }
-    const tokens = new Set(target.alarmName.toLowerCase().split(NAME_TOKEN_SEPARATOR));
-    const named = environments.filter((env) => tokens.has(env.name.toLowerCase()));
-    for (const env of named.length > 0 ? named : environments) {
-      if (environment !== undefined && env.name.toLowerCase() !== environment.toLowerCase()) continue;
+    const names = new Set(
+      watchtowerEnvironmentsOf(
+        target.alarmName,
+        environments.map((env) => env.name),
+      ),
+    );
+    for (const env of environments) {
+      if (!names.has(env.name)) continue;
+      if (environment !== undefined && !isWatchtowerEnvironment(env.name, environment)) continue;
       pairs.push({ target, environmentId: env.id, environmentName: env.name });
     }
   }

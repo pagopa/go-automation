@@ -22,17 +22,18 @@ export function buildRunbook(): Runbook {
     metadata: {
       name: 'pn-delivery-B2B-ApiGwAlarm',
       description: 'Analizza gli errori 5xx della API pubblica B2B di pn-delivery e i servizi correlati.',
-      version: '4.2.0',
+      version: '4.3.0',
       type: 'alarm-resolution',
       team: 'GO',
       tags: [
         'api-gateway',
         'pn-delivery',
         'pn-external-registries',
+        'pn-delivery-push',
         'pn-data-vault',
         'pn-f24',
         'pn-safestorage',
-        'pn-b2bAuthorizerLambda',
+        'pn-ApiKeyAuthorizerV2Lambda',
       ],
     },
     apiGwLogGroup: API_GW_LOG_GROUP,
@@ -40,7 +41,7 @@ export function buildRunbook(): Runbook {
     services: REACHABLE_SERVICES,
     knownUrls: KNOWN_URLS,
     authorizerFailureCheck: {
-      defaultAuthorizer: apigw.API_GW_AUTHORIZER_LAMBDAS['pn-b2bAuthorizerLambda'],
+      defaultAuthorizer: apigw.API_GW_AUTHORIZER_LAMBDAS['pn-ApiKeyAuthorizerV2Lambda'],
     },
     executionLogAnalysisMode: 'best-effort',
     hooks: [

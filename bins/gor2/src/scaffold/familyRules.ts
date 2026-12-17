@@ -12,7 +12,8 @@ const ALARM_NAME = /^[\w{}.-]+$/;
 const ENVIRONMENTS = /^(?:prod|att|test)(?:,(?:prod|att|test))*$/;
 const SEND_SCOPES = ['ENTRY_SERVICE', 'SERVICE'];
 const SEND_ACCOUNT_NAMES: ReadonlySet<string> = new Set(['core', 'confinfo']);
-const SEND_ENVIRONMENTS = ['prod', 'uat'];
+/** The environments of SEND, as its alarms and log groups write them. */
+export const SEND_ENVIRONMENTS: ReadonlyArray<string> = ['prod', 'uat'];
 const LOG_GROUP_PER_ENVIRONMENT: Pick<RegExp, 'test'> = {
   test: (value) => {
     const entries = value.split(',').map((entry) => entry.split('='));
@@ -23,6 +24,9 @@ const LOG_GROUP_PER_ENVIRONMENT: Pick<RegExp, 'test'> = {
       SEND_ENVIRONMENTS.every((environment) => names.includes(environment))
     );
   },
+};
+const SEND_LOG_GROUP: Pick<RegExp, 'test'> = {
+  test: (value) => LOG_GROUP.test(value) || LOG_GROUP_PER_ENVIRONMENT.test(value),
 };
 
 /** The files a donor may have: a runbook with other files carries logic of its own and is not copied. */
@@ -69,7 +73,7 @@ function sendService(
       kind: 'property',
       scope,
       required: true,
-      pattern: LOG_GROUP,
+      pattern: SEND_LOG_GROUP,
       render: 'sendLogGroup',
       accountFlag: 'account',
       derive: (values) => (values[flag] === undefined ? undefined : `${logGroupRoot}${values[flag]}`),
@@ -287,13 +291,14 @@ export function renderField(
       return `(${value.includes('{key}') ? 'runbookKey' : '_runbookKey'}, ${value.includes('{env}') ? 'environment' : '_environment'}) => \`${body}\``;
     }
     case 'sendLogGroup':
-      return `{ account: SEND_ACCOUNTS.${accountOfField(field, values) ?? ''}, name: ${quote(value)} }`;
     case 'sendLogGroupByEnvironment': {
+      const account = `SEND_ACCOUNTS.${accountOfField(field, values) ?? ''}`;
+      if (!value.includes('=')) return `{ account: ${account}, name: ${quote(value)} }`;
       const names = value
         .split(',')
         .map((pair) => pair.split('='))
         .map(([environment = '', name = '']) => `${environment}: ${quote(name)}`);
-      return `{ account: SEND_ACCOUNTS.${accountOfField(field, values) ?? ''}, name: { ${names.join(', ')} } }`;
+      return `{ account: ${account}, name: { ${names.join(', ')} } }`;
     }
     case 'apiGwAlarmName':
       return value.includes('{env}')
@@ -311,8 +316,10 @@ export function renderField(
  * @param key - The runbook key
  * @param environments - The environments
  * @returns The names
+ * @throws Error when the pattern has characters an alarm name cannot have
  */
 export function alarmNamesOf(pattern: string, key: string, environments: ReadonlyArray<string>): ReadonlyArray<string> {
+  if (!ALARM_NAME.test(pattern)) throw new Error(`--alarm-name: invalid value "${pattern}"`);
   return [
     ...new Set(environments.map((environment) => pattern.replace(/\{key\}/g, key).replace(/\{env\}/g, environment))),
   ];

@@ -22,7 +22,10 @@ type EvidenceKind =
   | 'external-registries-connection-aborted'
   | 'f24-gone'
   | 'missing-payment'
-  | 'selfcare-500';
+  | 'selfcare-500'
+  | 'delivery-push-html'
+  | 'lambda-invocation-500'
+  | 'authorizer-timeout';
 
 interface RealOccurrence {
   readonly firedAt: string;
@@ -75,6 +78,21 @@ const REAL_OCCURRENCES: ReadonlyArray<RealOccurrence> = [
     firedAt: '2026-08-05T10:31:49.963Z',
     kind: 'selfcare-500',
     expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_DAT-VAU-SEL-500',
+  },
+  {
+    firedAt: '2026-12-11T16:34:00.000Z',
+    kind: 'delivery-push-html',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_PN-DEL-RIC-HTM',
+  },
+  {
+    firedAt: '2026-11-19T14:42:00.000Z',
+    kind: 'lambda-invocation-500',
+    expectedKnownErrorCode: 'SEND_APIGW_PDB2BAGA_API-LAM-INV-500',
+  },
+  {
+    firedAt: '2026-12-14T07:51:00.000Z',
+    kind: 'authorizer-timeout',
+    expectedKnownErrorCode: 'SEND_APIGW_COMMON_API-GW-AUT-TIM',
   },
 ];
 
@@ -143,6 +161,29 @@ function accessLogRow(kind: EvidenceKind): GOLogsInsightsResultField[] {
         httpMethod: 'POST',
         path: '/delivery/v2.3/requests',
       });
+    case 'delivery-push-html':
+      return row({
+        ...common,
+        status: '503',
+        errorMessage: '-',
+        path: '/delivery/v2.9/notifications/sent/IUN',
+      });
+    case 'lambda-invocation-500':
+      return row({
+        ...common,
+        status: '500',
+        errorMessage: 'Internal server error',
+        path: '/delivery/v2.8/notifications/sent/IUN',
+      });
+    case 'authorizer-timeout':
+      return row({
+        ...common,
+        status: '500',
+        errorMessage: '-',
+        authorizerStatus: '500',
+        authorizerLatency: '10012',
+        path: '/delivery/v2.6/notifications/sent/IUN',
+      });
     default:
       return assertNever(kind);
   }
@@ -154,7 +195,20 @@ function deliveryRows(kind: EvidenceKind): ReadonlyArray<ReadonlyArray<GOLogsIns
     case 'no-application-logs-internal-error':
     case 'timeout-empty-execution':
     case 'timeout-expired-execution':
+    case 'lambda-invocation-500':
+    case 'authorizer-timeout':
       return [];
+    case 'delivery-push-html':
+      return [
+        row({
+          level: 'ERROR',
+          '@message':
+            'Error in call url=http://internal.example:8080/delivery-push-private/IUN/history?numberOfRecipients=1 ' +
+            'method=GET statusCode=503 SERVICE_UNAVAILABLE and ' +
+            'body={"detail":"See logs for details in PN-DELIVERY-PUSH"}',
+          trace_id: '1-6a7593ba-7496b2865ca36ac86dcb98e3',
+        }),
+      ];
     case 'external-registries-selfcare-timeout':
     case 'external-registries-connection-aborted':
       return [
@@ -223,6 +277,14 @@ function createServices(kind: EvidenceKind, calls: string[]): ServiceRegistry {
             ) {
               throw new Error('MalformedQueryException: time range exceeds the log groups log retention settings');
             }
+            if (kind === 'lambda-invocation-500') {
+              return [
+                row({
+                  '@message':
+                    '(request-lambda-invocation-500) Lambda invocation failed with status: 500. Lambda request id: N/A',
+                }),
+              ];
+            }
             return [];
           }
           if (logGroup === '/aws/ecs/pn-delivery') return deliveryRows(kind);
@@ -254,6 +316,17 @@ function createServices(kind: EvidenceKind, calls: string[]): ServiceRegistry {
                 }),
               ];
             }
+          }
+          if (logGroup === '/aws/ecs/pn-delivery-push' && kind === 'delivery-push-html') {
+            return [
+              row({
+                level: 'ERROR',
+                '@message':
+                  'Error in call url=http://internal.example:8080/timeline-service-private/history/IUN?numberOfRecipients=1 ' +
+                  'method=GET statusCode=503 SERVICE_UNAVAILABLE and body=<html>\r\n<head>',
+                trace_id: '1-6a7593ba-7496b2865ca36ac86dcb98e3',
+              }),
+            ];
           }
           if (logGroup === '/aws/ecs/pn-f24' && kind === 'f24-gone') {
             return [
@@ -300,8 +373,12 @@ describe('pn-delivery-B2B real occurrence regressions', () => {
       );
 
       assert.strictEqual(result.status, 'completed');
-      assert.strictEqual(result.detections[0]?.knownError.code, occurrence.expectedKnownErrorCode);
-      assert.ok(calls.includes('/aws/ecs/pn-delivery'));
+      assert.deepStrictEqual(
+        result.detections.map((detection) => detection.knownError.code),
+        [occurrence.expectedKnownErrorCode],
+      );
+      // A failed authorizer never reaches the service.
+      assert.strictEqual(calls.includes('/aws/ecs/pn-delivery'), occurrence.kind !== 'authorizer-timeout');
 
       if (occurrence.kind === 'no-application-logs' || occurrence.kind === 'no-application-logs-internal-error') {
         assert.ok(calls.includes(logGroupIn(VERSIONING_LAMBDA_LOG_GROUP)));

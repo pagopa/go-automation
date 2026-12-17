@@ -11,6 +11,12 @@ export const KNOWN_URLS: ReadonlyArray<apigw.KnownUrl> = [
     description: 'Endpoint interno di pn-external-registries per gruppi e anagrafiche PA.',
   },
   {
+    url: '^https?://[^/:]+(?::\\d+)?/delivery-push-private(?:/|$)',
+    matchType: 'regex',
+    target: 'pn-delivery-push',
+    description: 'Endpoint interno di pn-delivery-push per storico e costi della notifica.',
+  },
+  {
     url: '^https?://[^/:]+(?::\\d+)?/f24-private(?:/|$)',
     matchType: 'regex',
     target: 'pn-f24',

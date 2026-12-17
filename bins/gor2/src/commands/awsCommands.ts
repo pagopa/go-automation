@@ -7,6 +7,7 @@ import { AWSProvider } from '@pagopa/go-aws/all';
 import { GOBinaryFileImporter } from '@pagopa/go-common/importers';
 import type { LogTarget } from '@pagopa/go-runbook/toolkits/common';
 
+import { runAlarmNames } from '../alarms/runAlarmNames.js';
 import { albErrors } from '../aws/albErrors.js';
 import { AwsCliReader } from '../aws/AwsCliReader.js';
 import { queryCompleteness, queryWindow } from '../aws/logsQuery.js';
@@ -44,9 +45,10 @@ export function awsOptions(profiles: string | undefined, region: string | undefi
 }
 
 /**
- * `verify-aws`: checks the resources the source names and prints the counts and every check that is not `FOUND`. For a
- * registered SEND runbook (the key of `scaffold.json`, then of `code.json`) the log groups come from the runbook, read
- * per environment in their own account; otherwise from the source, as names searched with every profile.
+ * `verify-aws`: checks the resources the source names and prints the counts and every check that is not `FOUND`. When
+ * the runbook is in the code, the alarms are those it answers to, one per environment for INTEROP. For a registered
+ * SEND runbook (the key of `scaffold.json`, then of `code.json`) the log groups come from the runbook too, read per
+ * environment in their own account; otherwise from the source, as names searched with every profile.
  *
  * @param dir - The run folder
  * @param options - Profiles and region
@@ -59,6 +61,7 @@ export async function verifyAwsCommand(
   accounts: AccountOptions,
 ): Promise<Record<string, unknown>> {
   const dossier = await RunStore.readJson<Dossier>(dir, 'dossier.json');
+  const alarmNames = await runAlarmNames(dir);
   const reader = new AwsCliReader();
   const runbook = await sendRunbookLogTargets(dir);
   if (runbook !== undefined && accounts.directory.length === 0) {
@@ -67,7 +70,7 @@ export async function verifyAwsCommand(
     );
   }
   const [sourceChecks, runbookChecks] = await Promise.all([
-    verifyAws(dossier, reader, options.profiles, options.region, runbook === undefined),
+    verifyAws(dossier, reader, options.profiles, options.region, { alarmNames, logGroups: runbook === undefined }),
     runbook === undefined
       ? []
       : verifyRunbookLogGroups(runbook.runtime, runbook.targets, {

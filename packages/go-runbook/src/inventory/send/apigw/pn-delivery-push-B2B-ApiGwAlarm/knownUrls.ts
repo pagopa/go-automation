@@ -5,6 +5,12 @@ import type { apigw } from '../../../../toolkits/send/index.js';
 
 export const KNOWN_URLS: ReadonlyArray<apigw.KnownUrl> = [
   {
+    url: '^https?://[^/:]+(?::\\d+)?/delivery-private(?:/|$)',
+    matchType: 'regex',
+    target: 'pn-delivery',
+    description: 'Endpoint interno di pn-delivery per leggere la notifica.',
+  },
+  {
     url: '^https?://[^/:]+(?::\\d+)?/(?:[^/]+/)?safe-storage/v1/files(?:/|$)',
     matchType: 'regex',
     target: 'pn-safestorage',

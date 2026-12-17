@@ -38,6 +38,10 @@ vede anche il codice non compilato.
 | INTEROP k8s     | `--pod-app`; `--var-prefix` ricavato; facoltativi `--alarm-name` (con `{key}`, `{env}`) e `--environments prod,att,test`                                                                                                                                                            |
 | INTEROP apigw   | `--service`, `--api-gw-profile`, `--api-gw-ids prod=<id>,att=<id>`, `--alarm-name`; facoltativo `--pod-app`                                                                                                                                                                         |
 
+Se un allarme SEND scrive l'ambiente nel nome, `--alarm-name` dà il modello con `{env}`
+(`pn-foo-lambda-{env}-LogInvocationErrors-Alarm`): la chiave resta generica e gli alias sono quelli di prod e uat.
+`--log-group` accetta un nome solo oppure `prod=<nome>,uat=<nome>`.
+
 Per SEND `--account` e `--api-account` valgono `core` o `confinfo`: l'account AWS in cui stanno i log del servizio e
 dell'API. I nomi per ambiente si verificano su AWS, prima di scrivere.
 

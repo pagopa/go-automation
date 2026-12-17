@@ -239,7 +239,7 @@ export const scaffoldRules: ReadonlyArray<ScaffoldRule> = [
       if (typeof deps !== 'object' || deps === null) {
         return { rule: 'No direct @aws-sdk/* dependencies (use go-aws)', passed: true };
       }
-      const awsSdkPackages = Object.keys(deps as Record<string, unknown>).filter((key) => key.startsWith('@aws-sdk/'));
+      const awsSdkPackages = Object.keys(deps).filter((key) => key.startsWith('@aws-sdk/'));
       if (awsSdkPackages.length > 0) {
         const firstPkg = awsSdkPackages[0];
         return {
@@ -264,9 +264,7 @@ export const scaffoldRules: ReadonlyArray<ScaffoldRule> = [
       if (typeof devDeps !== 'object' || devDeps === null) {
         return { rule: 'No inherited devDependencies from root workspace', passed: true };
       }
-      const found = Object.keys(devDeps as Record<string, unknown>).filter((key) =>
-        INHERITED_DEV_DEPENDENCIES.includes(key),
-      );
+      const found = Object.keys(devDeps).filter((key) => INHERITED_DEV_DEPENDENCIES.includes(key));
       if (found.length > 0) {
         const firstPkg = found[0];
         return {
