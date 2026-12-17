@@ -221,8 +221,10 @@ function rewrite(
       content = kept.source;
       removedKnownErrors = kept.removed;
     }
-    if (name === 'registration.ts' && rule.product === 'SEND' && fields['alarm-name'] !== undefined) {
-      content = setProperty(content, 'alarmNames', `[${aliases.map((alias) => `'${alias}'`).join(', ')}]`);
+    if (name === 'registration.ts' && rule.product === 'SEND') {
+      const keyConstant = propertyConstant(content, 'key');
+      const names = aliases.map((alias) => (alias === key && keyConstant !== undefined ? keyConstant : `'${alias}'`));
+      content = setProperty(content, 'alarmNames', `[${names.join(', ')}]`);
     }
     if (name === 'runbook.ts' && readStringProperty(content, 'version') !== undefined) {
       content = setProperty(content, 'version', "'1.0.0'");

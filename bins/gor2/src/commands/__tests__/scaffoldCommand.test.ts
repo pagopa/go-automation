@@ -169,6 +169,28 @@ describe('scaffoldCommand', () => {
     );
   });
 
+  it('does not keep the alarm names of a SEND donor that lists them by environment without --alarm-name', async () => {
+    const dir = await run();
+    const key = 'pn-fooLambda-LogInvocationErrors-Alarm';
+    const result = await scaffoldCommand(
+      dir,
+      {
+        from: 'pn-Warning-Notification-Dispatcher-lambda-LogInvocationErrors-Alarm',
+        key,
+        lambda: 'pn-fooLambda',
+        account: 'core',
+        'confluence-url': URL,
+        'dry-run': 'true',
+      },
+      {},
+    );
+    assert.deepStrictEqual(result['aliases'], [key]);
+    const registration = await preview(dir, 'registration.ts');
+    assert.match(registration, /const KEY = 'pn-fooLambda-LogInvocationErrors-Alarm';/);
+    assert.match(registration, /alarmNames: \[KEY\]/);
+    assert.doesNotMatch(registration, /Warning-Notification-Dispatcher/);
+  });
+
   it('previews an INTEROP k8s copy with the alarm names of each environment', async () => {
     const dir = await run();
     const result = await scaffoldCommand(
