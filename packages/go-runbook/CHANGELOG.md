@@ -1,5 +1,27 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.13
+
+### Minor Changes
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`df3438c`](https://github.com/pagopa/go-automation/commit/df3438ca6beb7231be9b9ec43fb6323af657d084) - Aggiunge il runbook pn-kafka-bridge-ErrorFatalLogs-Alarm, per Produzione e UAT: riconosce i messaggi ignorabili della SDK di Kafka, gli eventi di pagamento con la data in formato errato e quelli privi di un campo obbligatorio.
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`220942a`](https://github.com/pagopa/go-automation/commit/220942a870d7871049e89a11289f3d9c66bea320) - Aggiunge il runbook pn-Warning-Notification-Dispatcher-lambda-LogInvocationErrors-Alarm, per Produzione e UAT: riconosce la rotta mancante, il parametro delle rotte non leggibile dalla cache e il canale Slack non trovato.
+
+### Patch Changes
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`be998bd`](https://github.com/pagopa/go-automation/commit/be998bdd3f2d8e8361437b760222ff6b847c0516) - Aggiorna i client AWS SDK alla 3.1191.0 in go-aws e go-runbook.
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`220942a`](https://github.com/pagopa/go-automation/commit/220942a870d7871049e89a11289f3d9c66bea320) - Il runbook `pn-delivery-B2B-ApiGwAlarm` riconosce sette nuovi errori (risposta HTML al posto del JSON, transazione DynamoDB in conflitto su pn-data-vault, memoria direct buffer esaurita su pn-delivery e Safe Storage, 502 di SelfcarePG e SelfcarePA, invocazione della Lambda fallita con 500), legge anche i log di pn-delivery-push e riconosce il timeout verso pn-data-vault anche alla lettura dei destinatari. L’authorizer dell’API è ora quello reale, `pn-ApiKeyAuthorizerV2Lambda`: i suoi timeout a 10 secondi non sono più classificati come errori.
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`220942a`](https://github.com/pagopa/go-automation/commit/220942a870d7871049e89a11289f3d9c66bea320) - Il runbook `pn-delivery-push-B2B-ApiGwAlarm` riconosce sette nuovi errori (documento rimosso da Safe Storage, conflitto S3 409 sul restore, fileKey malformata, memoria direct buffer esaurita su Safe Storage, 503 di pn-delivery, pn-data-vault non disponibile o in timeout) e legge anche i log di pn-delivery. L’authorizer dell’API è ora quello reale, `pn-ApiKeyAuthorizerV2Lambda`: i suoi timeout a 10 secondi non sono più classificati come errori. Rimosso il caso 403 per header Authorization malformato: l’allarme scatta solo sui 5xx e quel caso poteva nascondere un errore non riconosciuto.
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`d80e65c`](https://github.com/pagopa/go-automation/commit/d80e65c53c9f9632f4e9c15038544c3be1f52c61) - Nel runbook interop-api-1.0-apigw-5xx aggiunge quattro casi: connessione rifiutata o scaduta verso un altro microservizio, 503 del backend, connessione interrotta fra API Gateway e il backend e 500 del microservizio chiamato. Un token scaduto non viene più segnalato anche come errore nel recupero della chiave pubblica.
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`5bf045d`](https://github.com/pagopa/go-automation/commit/5bf045df384fcdd81378a2329fdd55481c265f22) - Nel runbook k8s-interop-be-notification-user-lifecycle-consumer-errors riconosce il 409 sulla rimozione di qualsiasi ruolo dalla configurazione delle notifiche, estende gli ambienti dei casi Kafka già documentati e aggiunge quattro casi: consumer non riconosciuto dal coordinator, timeout di Heartbeat e Fetch, uscita dal gruppo non riuscita e connessione rifiutata dal servizio di configurazione delle notifiche.
+- Updated dependencies [[`be998bd`](https://github.com/pagopa/go-automation/commit/be998bdd3f2d8e8361437b760222ff6b847c0516)]:
+  - @pagopa/go-aws@1.0.0-next.11
+
 ## 1.0.0-next.12
 
 ### Patch Changes
