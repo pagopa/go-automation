@@ -55,6 +55,8 @@ rmdir_if_empty() {
   fi
 }
 
+# The content is JavaScript: nothing in it is for the shell to expand.
+# shellcheck disable=SC2016
 JSONC_PARSER_JS='
 const fs = require("fs");
 
