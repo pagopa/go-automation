@@ -1,5 +1,11 @@
 # @pagopa/go-aws
 
+## 1.0.0-next.11
+
+### Patch Changes
+
+- [#337](https://github.com/pagopa/go-automation/pull/337) [`be998bd`](https://github.com/pagopa/go-automation/commit/be998bdd3f2d8e8361437b760222ff6b847c0516) - Aggiorna i client AWS SDK alla 3.1191.0 in go-aws e go-runbook.
+
 ## 1.0.0-next.10
 
 ### Patch Changes
