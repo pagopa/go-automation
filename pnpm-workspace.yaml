@@ -75,7 +75,7 @@ catalog:
   'mammoth': '^1.13.1'
   'node-forge': '^1.4.4'
   'openapi-typescript': '7.13.0'
-  'prettier': '3.10.2'
+  'prettier': '3.10.3'
   'publint': '0.3.25'
   'semver': '7.8.6'
   'read-excel-file': '^9.3.26'
