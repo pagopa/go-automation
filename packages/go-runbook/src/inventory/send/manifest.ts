@@ -55,6 +55,7 @@ import { DELAYER_SENDER_LIMIT_JOB_REGISTRATION } from './service/pn-delayer-send
 import { LOGSAVER_REGISTRATION } from './service/pn-logsaver-be-FailedInvocation-Alarm/registration.js';
 import { SPIDHUB_EXTERNAL_ELB_REGISTRATION } from './service/spidhub-prod-ExternalELBAlarm/registration.js';
 import { SERVICE_DESK_ALB_ALARM_REGISTRATION } from './service/pn-service-desk-alb-alarm/registration.js';
+import { KAFKA_BRIDGE_ERROR_FATAL_LOGS_REGISTRATION } from './service/pn-kafka-bridge-ErrorFatalLogs-Alarm/registration.js';
 
 export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   // API Gateway
@@ -104,4 +105,5 @@ export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   LOGSAVER_REGISTRATION, // bespoke: nessun builder di famiglia
   SPIDHUB_EXTERNAL_ELB_REGISTRATION, // bespoke: nessun builder di famiglia
   SERVICE_DESK_ALB_ALARM_REGISTRATION,
+  KAFKA_BRIDGE_ERROR_FATAL_LOGS_REGISTRATION,
 ];
