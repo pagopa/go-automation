@@ -2735,7 +2735,7 @@ Oggi lo usa la famiglia SEND API Gateway (§19.12).
 | `read`          | La **lettura** del livello (`TreeLevelReader`): una query per un lotto di identificativi dello stesso tipo, in `OR`. Assente per la radice                           |
 | `attribute`     | Per un identificativo, il test delle righe della lettura raggruppata che gli appartengono: costruito una volta per identificativo del lotto; obbligatorio con `read` |
 | `batchSize`     | Identificativi per lettura (default 50)                                                                                                                              |
-| `rowIdentity`   | Identità di una riga (`@ptr`, oppure tutti i campi): unisce due tentativi ed esclude le righe degli antenati                                                         |
+| `rowIdentity`   | Identità di una riga (`@ptr`, oppure tutti i campi; nei runbook di servizio orario, `trace_id` e messaggio): unisce due tentativi ed esclude le righe degli antenati |
 | `secondAttempt` | Secondo tentativo sullo stesso livello con un identificativo migliore trovato dal primo (§19.4)                                                                      |
 | `enumerate`     | L'**enumeratore**: divide le righe lette in nodi d'errore (`ErrorNodeSpec`) e, se servono, in uno pseudo-nodo `routing` (§19.5)                                      |
 | `perNode`       | Step eseguiti nel contesto di ogni nodo; decidono le sue discese                                                                                                     |
