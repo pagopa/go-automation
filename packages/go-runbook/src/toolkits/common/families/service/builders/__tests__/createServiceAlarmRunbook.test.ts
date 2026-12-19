@@ -267,9 +267,17 @@ describe('createServiceAlarmRunbook', () => {
     });
 
     it('does not repeat the scanned error when the scan leaves out the raw event', async () => {
-      const queryOverride = `filter @message like 'x' | fields @timestamp, level, trace_id, message | limit 1000`;
       const { '@message': _raw, ...scanned } = event('TimeoutException', 'scan');
-      assert.deepStrictEqual(await traceErrors({ queryOverride }, scanned, [event('TimeoutException', 'trace-1')]), []);
+      for (const queryOverride of [
+        `filter @message like 'x' | fields @timestamp, level, trace_id, message | limit 1000`,
+        'fields @timestamp, @message, message, trace_id | display @timestamp, message, trace_id',
+        'display @timestamp, @message | display @timestamp, message, trace_id',
+      ]) {
+        assert.deepStrictEqual(
+          await traceErrors({ queryOverride }, scanned, [event('TimeoutException', 'trace-1')]),
+          [],
+        );
+      }
     });
   });
 

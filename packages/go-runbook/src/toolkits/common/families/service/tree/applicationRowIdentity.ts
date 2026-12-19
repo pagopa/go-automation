@@ -52,10 +52,16 @@ export function serviceRowIdentity(errorQuery: string, traceQuery: string): Tree
   return returnsRawEvent(errorQuery) && returnsRawEvent(traceQuery) ? rawEventIdentity : applicationRowIdentity;
 }
 
-/** Whether a query returns `@message`: it selects it, or it selects no field and Logs Insights returns it. */
+/**
+ * Whether a query returns `@message`: its last `display` decides alone, otherwise any of its `fields`; a query that
+ * selects no field returns it by default.
+ */
 function returnsRawEvent(query: string): boolean {
-  const selections = query.split('|').filter((command) => /^\s*(?:fields|display)\s/u.test(command));
-  return selections.length === 0 || selections.some((command) => command.includes('@message'));
+  const commands = query.split('|').map((command) => command.trim());
+  const display = commands.filter((command) => /^display\s/u.test(command)).at(-1);
+  if (display !== undefined) return display.includes('@message');
+  const fields = commands.filter((command) => /^fields\s/u.test(command));
+  return fields.length === 0 || fields.some((command) => command.includes('@message'));
 }
 
 /** Time and whole event of a row; without one of them, its fields. */
