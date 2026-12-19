@@ -1,5 +1,17 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.14
+
+### Minor Changes
+
+- [#339](https://github.com/pagopa/go-automation/pull/339) [`f762280`](https://github.com/pagopa/go-automation/commit/f762280085b137b37091ffe9f686df1736d0e55b) - Aggiunge il runbook pn-mandate-acceptance-failure-f04-Alarm, che riconosce la validazione fallita dei dati CIE (KO_EXC_GENERATE_CMSSIGNEDDATA) durante l'accettazione delle deleghe.
+
+### Patch Changes
+
+- [#339](https://github.com/pagopa/go-automation/pull/339) [`f762280`](https://github.com/pagopa/go-automation/commit/f762280085b137b37091ffe9f686df1736d0e55b) - Nei runbook di servizio l'errore che ha fatto partire l'analisi non viene più contato una seconda volta fra gli errori della sua traccia quando CloudWatch restituisce lo stesso log con un identificativo diverso.
+- Updated dependencies [[`cd8727c`](https://github.com/pagopa/go-automation/commit/cd8727c0084855cee26b9760edfbb22e30860a2a)]:
+  - @pagopa/go-aws@1.0.0-next.12
+
 ## 1.0.0-next.13
 
 ### Minor Changes

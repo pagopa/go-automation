@@ -1,5 +1,11 @@
 # @pagopa/go-aws
 
+## 1.0.0-next.12
+
+### Minor Changes
+
+- [#339](https://github.com/pagopa/go-automation/pull/339) [`cd8727c`](https://github.com/pagopa/go-automation/commit/cd8727c0084855cee26b9760edfbb22e30860a2a) - `AWSCloudWatchMetricsService` legge molte metriche insieme, anche di altri account, e dice di ciascuna se la lettura è completa (`getMetricSeries`), ed elenca le metriche di un namespace (`listMetrics`).
+
 ## 1.0.0-next.11
 
 ### Patch Changes
