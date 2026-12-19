@@ -12,6 +12,9 @@ export declare class AWSCloudWatchMetricsService {
         readonly start: Date;
         readonly end: Date;
     }, periodSeconds?: number, stat?: string, signal?: AbortSignal): Promise<ReadonlyArray<MetricDatapoint>>;
+    getMetricSeries(queries: ReadonlyArray<MetricQuery>, timeRange: MetricTimeRange, signal?: AbortSignal): Promise<ReadonlyArray<MetricSeries>>;
+    listMetrics(filter: MetricFilter, signal?: AbortSignal): Promise<ReadonlyArray<MetricDescriptor>>;
+    private readBatch;
 }
 ```
 
@@ -40,12 +43,69 @@ export interface MetricDatapoint {
 }
 ```
 
+### `MetricDescriptor` (type)
+
+```ts
+export interface MetricDescriptor {
+    readonly namespace: string;
+    readonly metricName: string;
+    readonly dimensions: ReadonlyArray<MetricDimension>;
+}
+```
+
 ### `MetricDimension` (type)
 
 ```ts
 export interface MetricDimension {
     readonly name: string;
     readonly value: string;
+}
+```
+
+### `MetricFilter` (type)
+
+```ts
+export interface MetricFilter {
+    readonly namespace: string;
+    readonly metricName?: string;
+    readonly accountId?: string;
+}
+```
+
+### `MetricQuery` (type)
+
+```ts
+export interface MetricQuery {
+    readonly namespace: string;
+    readonly metricName: string;
+    readonly dimensions: ReadonlyArray<MetricDimension>;
+    readonly periodSeconds: number;
+    readonly stat: string;
+    readonly accountId?: string;
+}
+```
+
+### `MetricSeries` (type)
+
+```ts
+export interface MetricSeries {
+    readonly status: MetricSeriesStatus;
+    readonly datapoints: ReadonlyArray<MetricDatapoint>;
+}
+```
+
+### `MetricSeriesStatus` (type)
+
+```ts
+export type MetricSeriesStatus = 'complete' | 'partial' | 'forbidden' | 'failed';
+```
+
+### `MetricTimeRange` (type)
+
+```ts
+export interface MetricTimeRange {
+    readonly start: Date;
+    readonly end: Date;
 }
 ```
 

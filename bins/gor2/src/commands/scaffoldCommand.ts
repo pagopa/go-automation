@@ -88,6 +88,8 @@ export async function scaffoldCommand(
   if (folders.some((folder) => folder.key === key)) throw new Error(`A runbook folder ${key} already exists`);
   const url = values['confluence-url'] ?? (await pageUrl(dir, env));
 
+  // A donor value the new runbook asks for too is right there: both may watch the same service.
+  const requested = new Set(rule.fields.map((field) => fields[field.flag]));
   const donorValues = rule.fields
     .filter((field) => field.flag !== 'key')
     .flatMap((field) => {
@@ -96,7 +98,8 @@ export async function scaffoldCommand(
         field.kind === 'constant'
           ? constantText(source, field.property)
           : readField(source, field.property, field.scope);
-      return found === undefined || found.length < MIN_DONOR_VALUE ? [] : [found];
+      const foreign = found !== undefined && !requested.has(found);
+      return foreign && found.length >= MIN_DONOR_VALUE ? [found] : [];
     });
   const rewritten = rewrite(sources, donor, rule, key, fields, url, aliases);
   const generated = new Map<string, string>();

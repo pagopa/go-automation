@@ -216,6 +216,63 @@ describe('createServiceAlarmRunbook', () => {
     });
   }
 
+  describe('the trace read returns the scanned error again, with another pointer', () => {
+    const traceId = '1-6b24aa96-0575131c473fe2676016ee0c';
+    const event = (stackTrace: string, pointer: string): Readonly<Record<string, string>> => ({
+      '@timestamp': '2026-12-18 03:37:58.998',
+      level: 'ERROR',
+      message: 'Exception caught',
+      trace_id: traceId,
+      '@message': JSON.stringify({ message: 'Exception caught', trace_id: traceId, stack_trace: stackTrace }),
+      '@ptr': pointer,
+    });
+
+    /** The errors found below the scanned one. */
+    async function traceErrors(
+      service: { readonly queryOverride?: string },
+      scanned: Readonly<Record<string, string>>,
+      trace: ReadonlyArray<Readonly<Record<string, string>>>,
+    ): Promise<ReadonlyArray<unknown>> {
+      let reads = 0;
+      const base = baseConfig();
+      const result = await new RunbookEngine(new GOLogger()).execute(
+        createServiceAlarmRunbook({ ...base, service: { ...base.service, ...service } }),
+        new Map([
+          ['startTime', '2026-12-18T03:30:00Z'],
+          ['endTime', '2026-12-18T03:40:00Z'],
+        ]),
+        createTestServiceRegistry({
+          cloudWatchLogs: {
+            // eslint-disable-next-line @typescript-eslint/require-await
+            async queryWithStatistics() {
+              reads += 1;
+              const rows = (reads === 1 ? [scanned] : trace).map((fields) => logRow(fields));
+              return {
+                rows,
+                statistics: { bytesScanned: 1, recordsScanned: rows.length, recordsMatched: rows.length },
+                queryExecutions: [],
+              };
+            },
+          },
+        }),
+      );
+      assert.strictEqual(result.status, 'completed');
+      assert.strictEqual(reads, 2);
+      return (result.tree ?? []).filter((node) => node.parentId !== undefined);
+    }
+
+    it('keeps only the error with the same time, trace and message but another stack trace', async () => {
+      const trace = [event('TimeoutException', 'trace-1'), event('IllegalStateException', 'trace-2')];
+      assert.strictEqual((await traceErrors({}, event('TimeoutException', 'scan'), trace)).length, 1);
+    });
+
+    it('does not repeat the scanned error when the scan leaves out the raw event', async () => {
+      const queryOverride = `filter @message like 'x' | fields @timestamp, level, trace_id, message | limit 1000`;
+      const { '@message': _raw, ...scanned } = event('TimeoutException', 'scan');
+      assert.deepStrictEqual(await traceErrors({ queryOverride }, scanned, [event('TimeoutException', 'trace-1')]), []);
+    });
+  });
+
   it('rejects a service.name that is not a slug (would break step ids)', () => {
     assert.throws(
       () =>

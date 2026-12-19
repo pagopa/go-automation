@@ -56,6 +56,7 @@ import { LOGSAVER_REGISTRATION } from './service/pn-logsaver-be-FailedInvocation
 import { SPIDHUB_EXTERNAL_ELB_REGISTRATION } from './service/spidhub-prod-ExternalELBAlarm/registration.js';
 import { SERVICE_DESK_ALB_ALARM_REGISTRATION } from './service/pn-service-desk-alb-alarm/registration.js';
 import { KAFKA_BRIDGE_ERROR_FATAL_LOGS_REGISTRATION } from './service/pn-kafka-bridge-ErrorFatalLogs-Alarm/registration.js';
+import { MANDATE_ACCEPTANCE_FAILURE_F04_REGISTRATION } from './service/pn-mandate-acceptance-failure-f04-Alarm/registration.js';
 
 export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   // API Gateway
@@ -106,4 +107,5 @@ export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   SPIDHUB_EXTERNAL_ELB_REGISTRATION, // bespoke: nessun builder di famiglia
   SERVICE_DESK_ALB_ALARM_REGISTRATION,
   KAFKA_BRIDGE_ERROR_FATAL_LOGS_REGISTRATION,
+  MANDATE_ACCEPTANCE_FAILURE_F04_REGISTRATION,
 ];

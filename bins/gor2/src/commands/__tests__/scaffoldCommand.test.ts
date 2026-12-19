@@ -86,6 +86,25 @@ describe('scaffoldCommand', () => {
     assert.doesNotMatch(runbook, /atlassian\.net\/wiki\/(?!pages\/viewpage\.action\?pageId=1)/);
   });
 
+  it('reports as leftovers only the donor values the new runbook did not ask for', async () => {
+    const fields = {
+      from: 'pn-mandate-acceptance-failure-tech-Alarm',
+      account: 'core',
+      'confluence-url': URL,
+      'dry-run': 'true',
+    };
+    const same = await scaffoldCommand(
+      await run(),
+      { ...fields, key: 'pn-mandate-foo-Alarm', service: 'pn-mandate' },
+      {},
+    );
+    assert.deepStrictEqual(same['leftovers'], {});
+    for (const service of ['pn-foo', 'pn-mandate-foo']) {
+      const other = await scaffoldCommand(await run(), { ...fields, key: `${service}-Alarm`, service }, {});
+      assert.ok(Object.keys(other['leftovers'] as Record<string, unknown>).includes('mandate'), service);
+    }
+  });
+
   it('asks the execution log group of the new API only when the copied runbook reads one, and its account', async () => {
     const fields = {
       key: 'pn-foo-IO-ApiGwAlarm',
