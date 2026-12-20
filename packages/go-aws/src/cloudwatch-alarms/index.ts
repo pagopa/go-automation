@@ -3,6 +3,7 @@
  */
 
 export { CLOUDWATCH_CLIENT } from '../cloudwatch-metrics/CLOUDWATCH_CLIENT.js';
+export type { AWSCloudWatchAlarmDefinitions } from './AWSCloudWatchAlarmDefinitions.js';
 export {
   AWSCloudWatchAlarmsService,
   getAlarmHistoryIsoTimestamps,
@@ -16,4 +17,12 @@ export type {
   AWSCloudWatchAlarmHistoryTimeRange,
   AWSCloudWatchAlarmStateTransitionOptions,
 } from './AWSCloudWatchAlarmsService.js';
-export type { AlarmHistoryItem, AlarmType, HistoryItemType, ScanBy } from '@aws-sdk/client-cloudwatch';
+export type {
+  AlarmHistoryItem,
+  AlarmType,
+  CompositeAlarm,
+  HistoryItemType,
+  LogAlarm,
+  MetricAlarm,
+  ScanBy,
+} from '@aws-sdk/client-cloudwatch';

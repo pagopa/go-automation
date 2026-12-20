@@ -1,15 +1,23 @@
-import { DescribeAlarmHistoryCommand } from '@aws-sdk/client-cloudwatch';
+import { DescribeAlarmHistoryCommand, DescribeAlarmsCommand } from '@aws-sdk/client-cloudwatch';
 import type {
   AlarmHistoryItem,
   AlarmType,
   CloudWatchClient,
+  CompositeAlarm,
   DescribeAlarmHistoryCommandInput,
+  DescribeAlarmsCommandOutput,
   HistoryItemType,
+  LogAlarm,
+  MetricAlarm,
   ScanBy,
 } from '@aws-sdk/client-cloudwatch';
 
+import type { AWSCloudWatchAlarmDefinitions } from './AWSCloudWatchAlarmDefinitions.js';
+
 const DEFAULT_PAGE_SIZE = 100;
 const DEFAULT_ALARM_TYPES: ReadonlyArray<AlarmType> = ['CompositeAlarm', 'MetricAlarm'];
+/** Without them CloudWatch lists the metric alarms only. */
+const EVERY_ALARM_TYPE: ReadonlyArray<AlarmType> = ['MetricAlarm', 'CompositeAlarm', 'LogAlarm'];
 
 export interface AWSCloudWatchAlarmHistoryTimeRange {
   readonly start: Date;
@@ -31,9 +39,52 @@ export type AWSCloudWatchAlarmHistoryStringKey = {
   [K in keyof AlarmHistoryItem]-?: NonNullable<AlarmHistoryItem[K]> extends string ? K : never;
 }[keyof AlarmHistoryItem];
 
-/** Queries CloudWatch alarm history through the shared AWS client provider. */
+/** Reads CloudWatch alarms and their history through the shared AWS client provider. */
 export class AWSCloudWatchAlarmsService {
   constructor(private readonly client: CloudWatchClient) {}
+
+  /**
+   * Reads the definition of every alarm of the account and region of the client, following every page.
+   * Complexity: O(N) where N is the number of alarms
+   *
+   * @param signal - Optional abort signal to cancel the requests
+   * @returns The whole list: an alarm that is not in it does not exist
+   * @throws The error of the AWS client when a request is refused, or an error when a page repeats itself
+   *
+   * @example
+   * ```typescript
+   * const { metricAlarms } = await service.describeAlarms();
+   * console.log(metricAlarms.map((alarm) => alarm.AlarmName));
+   * ```
+   */
+  async describeAlarms(signal?: AbortSignal): Promise<AWSCloudWatchAlarmDefinitions> {
+    const metricAlarms: MetricAlarm[] = [];
+    const compositeAlarms: CompositeAlarm[] = [];
+    const logAlarms: LogAlarm[] = [];
+    let nextToken: string | undefined;
+
+    do {
+      const response: DescribeAlarmsCommandOutput = await this.client.send(
+        new DescribeAlarmsCommand({
+          AlarmTypes: [...EVERY_ALARM_TYPE],
+          MaxRecords: DEFAULT_PAGE_SIZE,
+          ...(nextToken === undefined ? {} : { NextToken: nextToken }),
+        }),
+        signal === undefined ? {} : { abortSignal: signal },
+      );
+      metricAlarms.push(...(response.MetricAlarms ?? []));
+      compositeAlarms.push(...(response.CompositeAlarms ?? []));
+      logAlarms.push(...(response.LogAlarms ?? []));
+      const returnedToken = response.NextToken === '' ? undefined : response.NextToken;
+      // A shorter list would look whole: the caller would take the alarms left out for deleted ones.
+      if (returnedToken !== undefined && returnedToken === nextToken) {
+        throw new Error('CloudWatch repeated a page of the alarms: the list is not whole');
+      }
+      nextToken = returnedToken;
+    } while (nextToken !== undefined);
+
+    return { metricAlarms, compositeAlarms, logAlarms };
+  }
 
   /** Retrieves every page of alarm history without mutating the supplied options. */
   async describeAlarmHistory(

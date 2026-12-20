@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { DescribeAlarmHistoryCommand } from '@aws-sdk/client-cloudwatch';
+import { DescribeAlarmHistoryCommand, DescribeAlarmsCommand } from '@aws-sdk/client-cloudwatch';
 import type { AlarmHistoryItem, CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 
 import { FakeAwsClient } from '../../__tests__/helpers/FakeAwsClient.js';
@@ -17,6 +17,44 @@ import {
 function serviceOf(client: FakeAwsClient): AWSCloudWatchAlarmsService {
   return new AWSCloudWatchAlarmsService(client.as<CloudWatchClient>());
 }
+
+describe('AWSCloudWatchAlarmsService — definitions', () => {
+  it('reads every page of every type of alarm and forwards the abort signal', async () => {
+    const client = new FakeAwsClient([
+      { MetricAlarms: [{ AlarmName: 'metric-a' }], CompositeAlarms: [{ AlarmName: 'composite' }], NextToken: 'next' },
+      { MetricAlarms: [{ AlarmName: 'metric-b' }], LogAlarms: [{ AlarmName: 'log' }] },
+    ]);
+    const controller = new AbortController();
+
+    const definitions = await serviceOf(client).describeAlarms(controller.signal);
+
+    assert.deepStrictEqual(definitions, {
+      metricAlarms: [{ AlarmName: 'metric-a' }, { AlarmName: 'metric-b' }],
+      compositeAlarms: [{ AlarmName: 'composite' }],
+      logAlarms: [{ AlarmName: 'log' }],
+    });
+    const request = { AlarmTypes: ['MetricAlarm', 'CompositeAlarm', 'LogAlarm'], MaxRecords: 100 };
+    assert.deepStrictEqual(client.inputs(DescribeAlarmsCommand), [request, { ...request, NextToken: 'next' }]);
+    assert.deepStrictEqual(client.sendOptions, [
+      { abortSignal: controller.signal },
+      { abortSignal: controller.signal },
+    ]);
+  });
+
+  it('returns empty lists for an account without alarms', async () => {
+    const definitions = await serviceOf(new FakeAwsClient([{ NextToken: '' }])).describeAlarms();
+
+    assert.deepStrictEqual(definitions, { metricAlarms: [], compositeAlarms: [], logAlarms: [] });
+  });
+
+  it('fails instead of returning a list that is not whole', async () => {
+    const repeated = new FakeAwsClient([{ NextToken: 'same' }, { NextToken: 'same' }]);
+    const refused = new FakeAwsClient([{ MetricAlarms: [{ AlarmName: 'a' }], NextToken: 'next' }, new Error('denied')]);
+
+    await assert.rejects(serviceOf(repeated).describeAlarms(), /not whole/u);
+    await assert.rejects(serviceOf(refused).describeAlarms(), /denied/u);
+  });
+});
 
 describe('AWSCloudWatchAlarmsService', () => {
   it('retrieves every page without mutating options and forwards the abort signal', async () => {

@@ -1,6 +1,7 @@
-import { GetCallerIdentityCommand } from '@aws-sdk/client-sts';
+import { AssumeRoleCommand, GetCallerIdentityCommand } from '@aws-sdk/client-sts';
 import { fromIni } from '@aws-sdk/credential-provider-ini';
 
+import type { AWSAssumedRole } from './AWSAssumedRole.js';
 import type { AWSCallerIdentity } from './AWSCallerIdentity.js';
 import type { AWSClientBaseConfig } from './AWSClientBaseConfig.js';
 import type { AWSClientFactory } from './AWSClientFactory.js';
@@ -38,10 +39,14 @@ export class AWSProfileClientCache implements AWSProfileClients {
     const profile = config.profile?.trim();
     this.profile = profile !== undefined && profile.length > 0 ? profile : undefined;
     this.region = config.region ?? AWS_REGION;
-    this.clientConfig =
+    const profileConfig: AWSClientBaseConfig =
       this.profile === undefined
         ? { region: this.region }
         : { region: this.region, credentials: fromIni({ profile: this.profile }) };
+    this.clientConfig =
+      config.role === undefined
+        ? profileConfig
+        : { region: this.region, credentials: assumedRoleCredentials(config.role, profileConfig) };
   }
 
   /**
@@ -129,4 +134,34 @@ export class AWSProfileClientCache implements AWSProfileClients {
     this.clients.clear();
     this.cachedIdentity = undefined;
   }
+}
+
+/**
+ * Credentials of a role, assumed with those of the profile. Each client keeps them until they are about to expire, then
+ * asks for new ones.
+ *
+ * @param role - Role to assume
+ * @param config - Region and credentials that assume it
+ * @returns The credential provider of the role
+ */
+function assumedRoleCredentials(role: AWSAssumedRole, config: AWSClientBaseConfig): ReturnType<typeof fromIni> {
+  return async () => {
+    const sts = STS_CLIENT.create(config);
+    try {
+      const { Credentials: credentials } = await sts.send(
+        new AssumeRoleCommand({ RoleArn: role.roleArn, RoleSessionName: role.sessionName }),
+      );
+      if (credentials?.AccessKeyId === undefined || credentials.SecretAccessKey === undefined) {
+        throw new Error(`AssumeRole returned no credentials for the role '${role.roleArn}'`);
+      }
+      return {
+        accessKeyId: credentials.AccessKeyId,
+        secretAccessKey: credentials.SecretAccessKey,
+        ...(credentials.SessionToken === undefined ? {} : { sessionToken: credentials.SessionToken }),
+        ...(credentials.Expiration === undefined ? {} : { expiration: credentials.Expiration }),
+      };
+    } finally {
+      sts.destroy();
+    }
+  };
 }
