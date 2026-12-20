@@ -1,5 +1,18 @@
 # @pagopa/go-aws
 
+## 1.0.0-next.13
+
+### Major Changes
+
+- [#341](https://github.com/pagopa/go-automation/pull/341) [`9eda180`](https://github.com/pagopa/go-automation/commit/9eda18084507e659f4003f1462dc609b8e4d0c0c) - Le letture di CloudWatch non restituiscono più dati incompleti come se fossero interi.
+
+  - **`getMetricData` fallisce se la metrica non è letta per intero.** Prima, con un esito `PartialData`, `Forbidden` o `InternalError`, restituiva i dati disponibili o un elenco vuoto, e leggeva solo la prima pagina. Ora segue tutte le pagine. Chi vuole anche i dati parziali usa `getMetricSeries`, che dice di ogni metrica come è finita la lettura.
+  - **Una pagina che si ripete è un errore** per `getMetricData`, `getMetricSeries`, `listMetrics` e `describeAlarmHistory`. Prima `getMetricSeries`, `listMetrics` e `describeAlarmHistory` si fermavano e restituivano quanto letto fino a lì.
+
+### Minor Changes
+
+- [#341](https://github.com/pagopa/go-automation/pull/341) [`aa89d43`](https://github.com/pagopa/go-automation/commit/aa89d43b17f478d71883896fb9febe48a65b4501) - `AWSCloudWatchAlarmsService` legge la definizione di tutti gli allarmi di un account (`describeAlarms`), e `AWSProfileClientCache` può entrare in un account con un ruolo (`role`).
+
 ## 1.0.0-next.12
 
 ### Minor Changes
