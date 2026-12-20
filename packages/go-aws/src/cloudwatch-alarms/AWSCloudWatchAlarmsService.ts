@@ -5,6 +5,7 @@ import type {
   CloudWatchClient,
   CompositeAlarm,
   DescribeAlarmHistoryCommandInput,
+  DescribeAlarmHistoryCommandOutput,
   DescribeAlarmsCommandOutput,
   HistoryItemType,
   LogAlarm,
@@ -12,6 +13,7 @@ import type {
   ScanBy,
 } from '@aws-sdk/client-cloudwatch';
 
+import { followingToken } from '../cloudwatch-metrics/followingToken.js';
 import type { AWSCloudWatchAlarmDefinitions } from './AWSCloudWatchAlarmDefinitions.js';
 
 const DEFAULT_PAGE_SIZE = 100;
@@ -44,11 +46,12 @@ export class AWSCloudWatchAlarmsService {
   constructor(private readonly client: CloudWatchClient) {}
 
   /**
-   * Reads the definition of every alarm of the account and region of the client, following every page.
+   * Reads the definition of every alarm of the account and region of the client, following every page. The credentials
+   * need `cloudwatch:DescribeAlarms` on `*`: with a narrower scope CloudWatch leaves the composite alarms out.
    * Complexity: O(N) where N is the number of alarms
    *
    * @param signal - Optional abort signal to cancel the requests
-   * @returns The whole list: an alarm that is not in it does not exist
+   * @returns The alarms that CloudWatch listed; one created during the read may not be there
    * @throws The error of the AWS client when a request is refused, or an error when a page repeats itself
    *
    * @example
@@ -61,6 +64,7 @@ export class AWSCloudWatchAlarmsService {
     const metricAlarms: MetricAlarm[] = [];
     const compositeAlarms: CompositeAlarm[] = [];
     const logAlarms: LogAlarm[] = [];
+    const seenTokens = new Set<string>();
     let nextToken: string | undefined;
 
     do {
@@ -75,28 +79,26 @@ export class AWSCloudWatchAlarmsService {
       metricAlarms.push(...(response.MetricAlarms ?? []));
       compositeAlarms.push(...(response.CompositeAlarms ?? []));
       logAlarms.push(...(response.LogAlarms ?? []));
-      const returnedToken = response.NextToken === '' ? undefined : response.NextToken;
-      // A shorter list would look whole: the caller would take the alarms left out for deleted ones.
-      if (returnedToken !== undefined && returnedToken === nextToken) {
-        throw new Error('CloudWatch repeated a page of the alarms: the list is not whole');
-      }
-      nextToken = returnedToken;
+      nextToken = followingToken(response.NextToken, seenTokens);
     } while (nextToken !== undefined);
 
     return { metricAlarms, compositeAlarms, logAlarms };
   }
 
-  /** Retrieves every page of alarm history without mutating the supplied options. */
+  /**
+   * Retrieves every page of alarm history without mutating the supplied options, and fails when a page repeats itself.
+   */
   async describeAlarmHistory(
     options: AWSCloudWatchAlarmHistoryOptions,
     signal?: AbortSignal,
   ): Promise<ReadonlyArray<AlarmHistoryItem>> {
     const input = buildDescribeAlarmHistoryInput(options);
     const items: AlarmHistoryItem[] = [];
+    const seenTokens = new Set<string>();
     let nextToken: string | undefined;
 
-    while (true) {
-      const response = await this.client.send(
+    do {
+      const response: DescribeAlarmHistoryCommandOutput = await this.client.send(
         new DescribeAlarmHistoryCommand({
           ...input,
           ...(nextToken === undefined ? {} : { NextToken: nextToken }),
@@ -104,11 +106,8 @@ export class AWSCloudWatchAlarmsService {
         signal === undefined ? {} : { abortSignal: signal },
       );
       items.push(...(response.AlarmHistoryItems ?? []));
-
-      const returnedToken = response.NextToken;
-      if (returnedToken === undefined || returnedToken === '' || returnedToken === nextToken) break;
-      nextToken = returnedToken;
-    }
+      nextToken = followingToken(response.NextToken, seenTokens);
+    } while (nextToken !== undefined);
 
     return items;
   }

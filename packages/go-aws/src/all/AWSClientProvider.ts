@@ -124,9 +124,9 @@ export class AWSClientProvider implements AWSProfileClients {
   }
 
   /**
-   * Resolves the AWS account id backing this profile via `sts:GetCallerIdentity`.
+   * Resolves the AWS account id that the clients work in, via `sts:GetCallerIdentity`: with a role, that of the role.
    *
-   * @returns The 12-digit AWS account id owning the profile credentials
+   * @returns The 12-digit AWS account id of the credentials of the clients
    * @throws Error when the identity cannot be resolved
    */
   async resolveAccountId(): Promise<string> {
@@ -134,9 +134,10 @@ export class AWSClientProvider implements AWSProfileClients {
   }
 
   /**
-   * Resolves the identity backing this profile (account id and caller ARN) via `sts:GetCallerIdentity`.
+   * Resolves the identity that the clients use (account id and caller ARN) via `sts:GetCallerIdentity`: with a role,
+   * that of the role.
    *
-   * @returns The caller identity of the profile credentials
+   * @returns The caller identity of the credentials of the clients
    * @throws Error when the identity cannot be resolved
    */
   async resolveIdentity(): Promise<AWSCallerIdentity> {

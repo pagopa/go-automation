@@ -67,11 +67,11 @@ export class AWSProfileClientCache implements AWSProfileClients {
   }
 
   /**
-   * Resolves the AWS account id backing this profile via `sts:GetCallerIdentity`.
+   * Resolves the AWS account id that the clients work in, via `sts:GetCallerIdentity`: with a role, that of the role.
    *
    * Shares the single lookup of {@link resolveIdentity}.
    *
-   * @returns The 12-digit AWS account id owning the profile credentials
+   * @returns The 12-digit AWS account id of the credentials of the clients
    * @throws Error when the identity cannot be resolved
    */
   async resolveAccountId(): Promise<string> {
@@ -79,13 +79,13 @@ export class AWSProfileClientCache implements AWSProfileClients {
   }
 
   /**
-   * Resolves the identity backing this profile via `sts:GetCallerIdentity`:
-   * the account id and, when STS returns it, the caller ARN.
+   * Resolves the identity that the clients use via `sts:GetCallerIdentity`:
+   * the account id and, when STS returns it, the caller ARN. With a role, it is that of the role.
    *
    * The in-flight promise is cached, so concurrent callers share a single API
    * call and the identity is resolved at most once per cache.
    *
-   * @returns The caller identity of the profile credentials
+   * @returns The caller identity of the credentials of the clients
    * @throws Error when the identity cannot be resolved
    */
   async resolveIdentity(): Promise<AWSCallerIdentity> {
@@ -148,17 +148,19 @@ function assumedRoleCredentials(role: AWSAssumedRole, config: AWSClientBaseConfi
   return async () => {
     const sts = STS_CLIENT.create(config);
     try {
-      const { Credentials: credentials } = await sts.send(
+      const { Credentials: credentials, AssumedRoleUser: user } = await sts.send(
         new AssumeRoleCommand({ RoleArn: role.roleArn, RoleSessionName: role.sessionName }),
       );
       if (credentials?.AccessKeyId === undefined || credentials.SecretAccessKey === undefined) {
         throw new Error(`AssumeRole returned no credentials for the role '${role.roleArn}'`);
       }
+      const accountId = user?.Arn?.split(':')[4];
       return {
         accessKeyId: credentials.AccessKeyId,
         secretAccessKey: credentials.SecretAccessKey,
         ...(credentials.SessionToken === undefined ? {} : { sessionToken: credentials.SessionToken }),
         ...(credentials.Expiration === undefined ? {} : { expiration: credentials.Expiration }),
+        ...(accountId === undefined || accountId === '' ? {} : { accountId }),
       };
     } finally {
       sts.destroy();

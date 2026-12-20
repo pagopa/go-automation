@@ -6,9 +6,11 @@ import type {
   Metric,
   MetricDataQuery,
   MetricDataResult,
+  ScanBy,
   StatusCode,
 } from '@aws-sdk/client-cloudwatch';
 
+import { followingToken } from './followingToken.js';
 import type { MetricDatapoint } from './models/MetricDatapoint.js';
 import type { MetricDescriptor } from './models/MetricDescriptor.js';
 import type { MetricDimension } from './models/MetricDimension.js';
@@ -46,7 +48,7 @@ export class AWSCloudWatchMetricsService {
   constructor(private readonly client: CloudWatchClient) {}
 
   /**
-   * Retrieves metric datapoints from CloudWatch.
+   * Retrieves every datapoint of one metric from CloudWatch, following every page.
    *
    * @param namespace - CloudWatch namespace, e.g. `AWS/ApiGateway`
    * @param metricName - Metric name, e.g. `5XXError`
@@ -55,7 +57,8 @@ export class AWSCloudWatchMetricsService {
    * @param periodSeconds - Aggregation period in seconds
    * @param stat - Statistic to retrieve
    * @param signal - Optional abort signal to cancel the request
-   * @returns Metric datapoints
+   * @returns Metric datapoints, newest first
+   * @throws The error of the AWS client when the request is refused, or an error when the metric is not read in full
    */
   async getMetricData(
     namespace: string,
@@ -66,33 +69,14 @@ export class AWSCloudWatchMetricsService {
     stat: string = 'Sum',
     signal?: AbortSignal,
   ): Promise<ReadonlyArray<MetricDatapoint>> {
-    const response = await this.client.send(
-      new GetMetricDataCommand({
-        StartTime: timeRange.start,
-        EndTime: timeRange.end,
-        MetricDataQueries: [
-          {
-            Id: 'query',
-            MetricStat: {
-              Metric: {
-                Namespace: namespace,
-                MetricName: metricName,
-                Dimensions: dimensions.map((dimension) => ({
-                  Name: dimension.name,
-                  Value: dimension.value,
-                })),
-              },
-              Period: periodSeconds,
-              Stat: stat,
-            },
-          },
-        ],
-      }),
-      ...(signal !== undefined ? [{ abortSignal: signal }] : []),
-    );
-
-    const result = response.MetricDataResults?.[0];
-    return result === undefined ? [] : datapointsOf(result);
+    const query: MetricQuery = { namespace, metricName, dimensions, periodSeconds, stat };
+    const [series] = await this.readBatch([query], timeRange, 'TimestampDescending', signal);
+    if (series?.status !== 'complete') {
+      throw new Error(
+        `CloudWatch did not return the whole metric ${namespace}/${metricName}: ${series?.status ?? 'failed'}`,
+      );
+    }
+    return series.datapoints;
   }
 
   /**
@@ -103,7 +87,7 @@ export class AWSCloudWatchMetricsService {
    * @param timeRange - Time range, the same for every metric
    * @param signal - Optional abort signal to cancel the requests
    * @returns One series per query, in the same order, each with how its read ended
-   * @throws The error of the AWS client when a whole request is refused
+   * @throws The error of the AWS client when a whole request is refused, or an error when a page repeats itself
    *
    * @example
    * ```typescript
@@ -131,7 +115,7 @@ export class AWSCloudWatchMetricsService {
     const series: MetricSeries[] = [];
     for (let start = 0; start < queries.length; start += MAX_QUERIES_PER_REQUEST) {
       const batch = queries.slice(start, start + MAX_QUERIES_PER_REQUEST);
-      series.push(...(await this.readBatch(batch, timeRange, signal)));
+      series.push(...(await this.readBatch(batch, timeRange, 'TimestampAscending', signal)));
     }
     return series;
   }
@@ -143,7 +127,7 @@ export class AWSCloudWatchMetricsService {
    * @param filter - Namespace to list, with an optional metric name and source account
    * @param signal - Optional abort signal to cancel the requests
    * @returns The metrics found, with their dimensions
-   * @throws The error of the AWS client when a request is refused
+   * @throws The error of the AWS client when a request is refused, or an error when a page repeats itself
    *
    * @example
    * ```typescript
@@ -153,6 +137,7 @@ export class AWSCloudWatchMetricsService {
    */
   async listMetrics(filter: MetricFilter, signal?: AbortSignal): Promise<ReadonlyArray<MetricDescriptor>> {
     const metrics: MetricDescriptor[] = [];
+    const seenTokens = new Set<string>();
     let nextToken: string | undefined;
 
     do {
@@ -166,7 +151,7 @@ export class AWSCloudWatchMetricsService {
         signal === undefined ? {} : { abortSignal: signal },
       );
       metrics.push(...(response.Metrics ?? []).flatMap(metricDescriptorsOf));
-      nextToken = followingToken(response.NextToken, nextToken);
+      nextToken = followingToken(response.NextToken, seenTokens);
     } while (nextToken !== undefined);
 
     return metrics;
@@ -176,11 +161,13 @@ export class AWSCloudWatchMetricsService {
   private async readBatch(
     queries: ReadonlyArray<MetricQuery>,
     timeRange: MetricTimeRange,
+    scanBy: ScanBy,
     signal?: AbortSignal,
   ): Promise<ReadonlyArray<MetricSeries>> {
     const dataQueries = queries.map((query, index) => ({ ...metricDataQueryOf(query), Id: metricIdOf(index) }));
     const datapoints = new Map<string, MetricDatapoint[]>();
     const statuses = new Map<string, MetricSeriesStatus>();
+    const seenTokens = new Set<string>();
     let nextToken: string | undefined;
 
     do {
@@ -188,7 +175,7 @@ export class AWSCloudWatchMetricsService {
         new GetMetricDataCommand({
           StartTime: timeRange.start,
           EndTime: timeRange.end,
-          ScanBy: 'TimestampAscending',
+          ScanBy: scanBy,
           MetricDataQueries: dataQueries,
           ...(nextToken === undefined ? {} : { NextToken: nextToken }),
         }),
@@ -201,7 +188,7 @@ export class AWSCloudWatchMetricsService {
         datapoints.set(id, read);
         statuses.set(id, SERIES_STATUSES[result.StatusCode ?? 'InternalError']);
       }
-      nextToken = followingToken(response.NextToken, nextToken);
+      nextToken = followingToken(response.NextToken, seenTokens);
     } while (nextToken !== undefined);
 
     return queries.map((_, index) => ({
@@ -254,9 +241,4 @@ function datapointsOf(result: MetricDataResult): ReadonlyArray<MetricDatapoint> 
     const value = values[index];
     return value === undefined ? [] : [{ timestamp, value }];
   });
-}
-
-/** The token of the next page, or `undefined` at the last one; a token that repeats itself would never end. */
-function followingToken(returned: string | undefined, current: string | undefined): string | undefined {
-  return returned === '' || returned === current ? undefined : returned;
 }

@@ -3,8 +3,10 @@ import { describe, it } from 'node:test';
 
 import { GetMetricDataCommand, ListMetricsCommand, type CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 
+import { assertSignals } from '../../__tests__/helpers/assertSignals.js';
 import { FakeAwsClient } from '../../__tests__/helpers/FakeAwsClient.js';
 import { AWSCloudWatchMetricsService } from '../AWSCloudWatchMetricsService.js';
+import type { MetricDatapoint } from '../models/MetricDatapoint.js';
 import type { MetricQuery } from '../models/MetricQuery.js';
 
 const RANGE = { start: new Date('2026-05-18T09:00:00.000Z'), end: new Date('2026-05-18T12:00:00.000Z') };
@@ -24,21 +26,67 @@ function queryOf(functionName: string, accountId?: string): MetricQuery {
 }
 
 describe('AWSCloudWatchMetricsService', () => {
-  it('maps CloudWatch metric timestamps and values to datapoints', async () => {
-    const timestamp = new Date('2026-05-18T10:00:00.000Z');
-    const client = new FakeAwsClient([{ MetricDataResults: [{ Timestamps: [timestamp], Values: [42] }] }]);
+  it('reads every page of one metric, newest first', async () => {
+    const client = new FakeAwsClient([
+      {
+        NextToken: 'next',
+        MetricDataResults: [{ Id: 'm0', StatusCode: 'PartialData', Timestamps: [TEN], Values: [42] }],
+      },
+      { MetricDataResults: [{ Id: 'm0', StatusCode: 'Complete', Timestamps: [NINE], Values: [7] }] },
+    ]);
+    const { signal } = new AbortController();
 
-    const results = await new AWSCloudWatchMetricsService(client.as<CloudWatchClient>()).getMetricData(
+    const datapoints = await new AWSCloudWatchMetricsService(client.as<CloudWatchClient>()).getMetricData(
       'AWS/ApiGateway',
       '5XXError',
       [{ name: 'ApiName', value: 'pn-api' }],
-      { start: new Date('2026-05-18T09:00:00.000Z'), end: new Date('2026-05-18T11:00:00.000Z') },
+      RANGE,
       60,
       'Sum',
+      signal,
     );
 
-    assert.deepStrictEqual(results, [{ timestamp, value: 42 }]);
-    assert.strictEqual(client.sent(GetMetricDataCommand).length, 1);
+    assert.deepStrictEqual(datapoints, [
+      { timestamp: TEN, value: 42 },
+      { timestamp: NINE, value: 7 },
+    ]);
+    const request = {
+      StartTime: RANGE.start,
+      EndTime: RANGE.end,
+      ScanBy: 'TimestampDescending',
+      MetricDataQueries: [
+        {
+          Id: 'm0',
+          MetricStat: {
+            Metric: {
+              Namespace: 'AWS/ApiGateway',
+              MetricName: '5XXError',
+              Dimensions: [{ Name: 'ApiName', Value: 'pn-api' }],
+            },
+            Period: 60,
+            Stat: 'Sum',
+          },
+        },
+      ],
+    };
+    assert.deepStrictEqual(client.inputs(GetMetricDataCommand), [request, { ...request, NextToken: 'next' }]);
+    assertSignals(client, [signal, signal]);
+  });
+
+  it('returns no datapoints for one metric without data, and fails when it is not read in full', async () => {
+    const read = async (...results: ReadonlyArray<object>): Promise<ReadonlyArray<MetricDatapoint>> =>
+      new AWSCloudWatchMetricsService(
+        new FakeAwsClient([{ MetricDataResults: results }]).as<CloudWatchClient>(),
+      ).getMetricData('AWS/ApiGateway', '5XXError', [], RANGE);
+
+    assert.deepStrictEqual(await read({ Id: 'm0', StatusCode: 'Complete', Timestamps: [], Values: [] }), []);
+    await assert.rejects(
+      read({ Id: 'm0', StatusCode: 'PartialData', Timestamps: [NINE], Values: [1] }),
+      /AWS\/ApiGateway\/5XXError: partial/u,
+    );
+    await assert.rejects(read({ Id: 'm0', StatusCode: 'Forbidden' }), /forbidden/u);
+    await assert.rejects(read({ Id: 'm0', StatusCode: 'InternalError' }), /failed/u);
+    await assert.rejects(read(), /failed/u);
   });
 
   it('asks many metrics together, each in its own account', async () => {
@@ -96,7 +144,7 @@ describe('AWSCloudWatchMetricsService', () => {
         ],
       },
     ]);
-    assert.deepStrictEqual(client.sendOptions, [{ abortSignal: signal }]);
+    assertSignals(client, [signal]);
   });
 
   it('follows the pages, and a metric ends as its last page says', async () => {
@@ -224,20 +272,29 @@ describe('AWSCloudWatchMetricsService', () => {
     assert.deepStrictEqual(client.inputs(ListMetricsCommand), [filter, { ...filter, NextToken: 'next' }]);
   });
 
-  it('stops listing when the token of the next page repeats itself', async () => {
+  it('fails when a page repeats itself, instead of leaving the others out', async () => {
     const client = new FakeAwsClient(() => ({ NextToken: 'same' }));
+    const service = new AWSCloudWatchMetricsService(client.as<CloudWatchClient>());
     const { signal } = new AbortController();
 
-    const metrics = await new AWSCloudWatchMetricsService(client.as<CloudWatchClient>()).listMetrics(
-      { namespace: 'AWS/Lambda' },
-      signal,
-    );
+    await assert.rejects(service.listMetrics({ namespace: 'AWS/Lambda' }, signal), /not whole/u);
+    await assert.rejects(service.getMetricSeries([queryOf('first')], RANGE, signal), /not whole/u);
 
-    assert.deepStrictEqual(metrics, []);
     assert.deepStrictEqual(client.inputs(ListMetricsCommand), [
       { Namespace: 'AWS/Lambda' },
       { Namespace: 'AWS/Lambda', NextToken: 'same' },
     ]);
-    assert.deepStrictEqual(client.sendOptions, [{ abortSignal: signal }, { abortSignal: signal }]);
+    assertSignals(client, [signal, signal, signal, signal]);
+  });
+
+  it('fails when the pages repeat themselves in a cycle', async () => {
+    const serviceOfCycle = (): AWSCloudWatchMetricsService =>
+      new AWSCloudWatchMetricsService(
+        new FakeAwsClient(['a', 'b', 'a'].map((token) => ({ NextToken: token }))).as<CloudWatchClient>(),
+      );
+
+    await assert.rejects(serviceOfCycle().listMetrics({ namespace: 'AWS/Lambda' }), /not whole/u);
+    await assert.rejects(serviceOfCycle().getMetricSeries([queryOf('first')], RANGE), /not whole/u);
+    await assert.rejects(serviceOfCycle().getMetricData('AWS/Lambda', 'Invocations', [], RANGE), /not whole/u);
   });
 });

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { DescribeAlarmHistoryCommand, DescribeAlarmsCommand } from '@aws-sdk/client-cloudwatch';
 import type { AlarmHistoryItem, CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 
+import { assertSignals } from '../../__tests__/helpers/assertSignals.js';
 import { FakeAwsClient } from '../../__tests__/helpers/FakeAwsClient.js';
 
 import {
@@ -35,10 +36,7 @@ describe('AWSCloudWatchAlarmsService — definitions', () => {
     });
     const request = { AlarmTypes: ['MetricAlarm', 'CompositeAlarm', 'LogAlarm'], MaxRecords: 100 };
     assert.deepStrictEqual(client.inputs(DescribeAlarmsCommand), [request, { ...request, NextToken: 'next' }]);
-    assert.deepStrictEqual(client.sendOptions, [
-      { abortSignal: controller.signal },
-      { abortSignal: controller.signal },
-    ]);
+    assertSignals(client, [controller.signal, controller.signal]);
   });
 
   it('returns empty lists for an account without alarms', async () => {
@@ -53,6 +51,17 @@ describe('AWSCloudWatchAlarmsService — definitions', () => {
 
     await assert.rejects(serviceOf(repeated).describeAlarms(), /not whole/u);
     await assert.rejects(serviceOf(refused).describeAlarms(), /denied/u);
+  });
+
+  it('fails when the pages repeat themselves in a cycle, for the alarms and for their history', async () => {
+    const cycle = (): FakeAwsClient => new FakeAwsClient(['a', 'b', 'a'].map((token) => ({ NextToken: token })));
+    const date = new Date('2026-07-01T00:00:00Z');
+
+    await assert.rejects(serviceOf(cycle()).describeAlarms(), /not whole/u);
+    await assert.rejects(
+      serviceOf(cycle()).describeAlarmHistory({ timeRange: { start: date, end: date } }),
+      /not whole/u,
+    );
   });
 });
 
@@ -89,7 +98,7 @@ describe('AWSCloudWatchAlarmsService', () => {
       HistoryItemType: 'Action',
     });
     assert.strictEqual(second?.['NextToken'], 'next-page');
-    assert.deepStrictEqual(client.sendOptions[0], { abortSignal: controller.signal });
+    assertSignals(client, [controller.signal, controller.signal]);
     assert.strictEqual(options.alarmName, '  alarm-a  ');
     assert.strictEqual(options.timeRange.start, start);
     assert.strictEqual(options.timeRange.end, end);

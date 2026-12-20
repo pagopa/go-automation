@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { AssumeRoleCommand } from '@aws-sdk/client-sts';
@@ -112,9 +115,36 @@ describe('AWSProfileClientCache — assumed role', () => {
   const role = { roleArn: 'arn:aws:iam::123456789012:role/readonly', sessionName: 'reader' };
 
   it('gives every client the credentials of the role, assumed with those of the profile', async (t) => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'go-aws-role-'));
+    const files = {
+      AWS_SHARED_CREDENTIALS_FILE: path.join(directory, 'credentials'),
+      AWS_CONFIG_FILE: path.join(directory, 'config'),
+    };
+    await fs.writeFile(
+      files.AWS_SHARED_CREDENTIALS_FILE,
+      ['default', 'source']
+        .map((name) => `[${name}]\naws_access_key_id = ${name}-id\naws_secret_access_key = ${name}-secret\n`)
+        .join('\n'),
+    );
+    await fs.writeFile(files.AWS_CONFIG_FILE, '');
+    const previous = Object.keys(files).map((name) => [name, process.env[name]] as const);
+    Object.assign(process.env, files);
+    t.after(async () => {
+      for (const [name, value] of previous) {
+        if (value === undefined) Reflect.deleteProperty(process.env, name);
+        else process.env[name] = value;
+      }
+      await fs.rm(directory, { recursive: true });
+    });
     const expiration = new Date('2026-12-20T11:00:00Z');
     const sts = new FakeAwsClient([
-      { Credentials: { AccessKeyId: 'id', SecretAccessKey: 'secret', SessionToken: 'token', Expiration: expiration } },
+      {
+        Credentials: { AccessKeyId: 'id', SecretAccessKey: 'secret', SessionToken: 'token', Expiration: expiration },
+        AssumedRoleUser: {
+          AssumedRoleId: 'role:reader',
+          Arn: 'arn:aws:sts::123456789012:assumed-role/readonly/reader',
+        },
+      },
     ]);
     const destroy = t.mock.fn();
     const create = t.mock.method(STS_CLIENT, 'create', () => Object.assign(sts, { destroy }).as<STSClient>());
@@ -128,12 +158,12 @@ describe('AWSProfileClientCache — assumed role', () => {
       secretAccessKey: 'secret',
       sessionToken: 'token',
       expiration,
+      accountId: '123456789012',
     });
     assert.deepStrictEqual(sts.inputs(AssumeRoleCommand), [{ RoleArn: role.roleArn, RoleSessionName: 'reader' }]);
     const source = create.mock.calls[0]?.arguments[0];
     assert.strictEqual(source?.region, 'eu-south-1');
-    assert.strictEqual(typeof source.credentials, 'function');
-    assert.notStrictEqual(source.credentials, credentials);
+    assert.strictEqual((await source.credentials?.())?.accessKeyId, 'source-id');
     assert.strictEqual(destroy.mock.callCount(), 1);
   });
 

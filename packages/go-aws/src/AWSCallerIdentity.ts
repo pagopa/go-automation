@@ -1,4 +1,7 @@
-/** The identity behind one profile's credentials, as returned by `sts:GetCallerIdentity`. */
+/**
+ * The identity of the credentials that the clients use, as returned by `sts:GetCallerIdentity`: with a role, that of
+ * the role.
+ */
 export interface AWSCallerIdentity {
   /** 12-digit AWS account id owning the credentials. */
   readonly accountId: string;
