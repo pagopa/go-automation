@@ -36,6 +36,15 @@ export declare class AWSActiveOperationRegistry {
 }
 ```
 
+### `AWSAssumedRole` (type)
+
+```ts
+export interface AWSAssumedRole {
+    readonly roleArn: string;
+    readonly sessionName: string;
+}
+```
+
 ### `AWSCallerIdentity` (type)
 
 ```ts
@@ -69,6 +78,7 @@ export interface AWSClientFactory<TClient extends AWSDestroyableClient> {
 export interface AWSClientProviderConfig {
     readonly profile?: string;
     readonly region?: string;
+    readonly role?: AWSAssumedRole;
 }
 ```
 

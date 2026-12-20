@@ -18,14 +18,14 @@ export interface AWSProfileClients {
   client<TClient extends AWSDestroyableClient>(factory: AWSClientFactory<TClient>): TClient;
 
   /**
-   * Resolves the AWS account id backing this profile.
+   * Resolves the AWS account id that the clients work in: with a role, that of the role.
    *
    * @returns The 12-digit AWS account id
    */
   resolveAccountId(): Promise<string>;
 
   /**
-   * Resolves the identity backing this profile: account id and caller ARN.
+   * Resolves the identity that the clients use, account id and caller ARN: with a role, that of the role.
    *
    * @returns The caller identity
    */

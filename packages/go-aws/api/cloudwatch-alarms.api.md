@@ -28,6 +28,16 @@ const AlarmType: {
 export type AlarmType = (typeof AlarmType)[keyof typeof AlarmType];
 ```
 
+### `AWSCloudWatchAlarmDefinitions` (type)
+
+```ts
+export interface AWSCloudWatchAlarmDefinitions {
+    readonly metricAlarms: ReadonlyArray<MetricAlarm>;
+    readonly compositeAlarms: ReadonlyArray<CompositeAlarm>;
+    readonly logAlarms: ReadonlyArray<LogAlarm>;
+}
+```
+
 ### `AWSCloudWatchAlarmHistoryOptions` (type)
 
 ```ts
@@ -64,6 +74,7 @@ export interface AWSCloudWatchAlarmHistoryTimeRange {
 export declare class AWSCloudWatchAlarmsService {
     private readonly client;
     constructor(client: CloudWatchClient);
+    describeAlarms(signal?: AbortSignal): Promise<AWSCloudWatchAlarmDefinitions>;
     describeAlarmHistory(options: AWSCloudWatchAlarmHistoryOptions, signal?: AbortSignal): Promise<ReadonlyArray<AlarmHistoryItem>>;
     describeAlarmStateTransitions(options: AWSCloudWatchAlarmStateTransitionOptions, signal?: AbortSignal): Promise<ReadonlyArray<AlarmHistoryItem>>;
 }
@@ -79,6 +90,33 @@ export type AWSCloudWatchAlarmStateTransitionOptions = Omit<AWSCloudWatchAlarmHi
 
 ```ts
 const CLOUDWATCH_CLIENT: AWSClientFactory<CloudWatchClient>;
+```
+
+### `CompositeAlarm` (type)
+
+```ts
+export interface CompositeAlarm {
+    ActionsEnabled?: boolean | undefined;
+    AlarmActions?: string[] | undefined;
+    AlarmArn?: string | undefined;
+    AlarmConfigurationUpdatedTimestamp?: Date | undefined;
+    AlarmDescription?: string | undefined;
+    AlarmName?: string | undefined;
+    AlarmRule?: string | undefined;
+    InsufficientDataActions?: string[] | undefined;
+    OKActions?: string[] | undefined;
+    StateReason?: string | undefined;
+    StateReasonData?: string | undefined;
+    StateUpdatedTimestamp?: Date | undefined;
+    StateValue?: StateValue | undefined;
+    StateTransitionedTimestamp?: Date | undefined;
+    ActionsSuppressedBy?: ActionsSuppressedBy | undefined;
+    ActionsSuppressedReason?: string | undefined;
+    ActionsSuppressor?: string | undefined;
+    ActionsSuppressorWaitPeriod?: number | undefined;
+    ActionsSuppressorExtensionPeriod?: number | undefined;
+    ActionConfiguration?: ActionConfiguration | undefined;
+}
 ```
 
 ### `getAlarmHistoryIsoTimestamps` (value)
@@ -110,6 +148,78 @@ export type HistoryItemType = (typeof HistoryItemType)[keyof typeof HistoryItemT
 
 ```ts
 export declare function isCloudWatchAlarmStateTransition(item: AlarmHistoryItem): boolean;
+```
+
+### `LogAlarm` (type)
+
+```ts
+export interface LogAlarm {
+    AlarmName?: string | undefined;
+    AlarmArn?: string | undefined;
+    AlarmDescription?: string | undefined;
+    AlarmConfigurationUpdatedTimestamp?: Date | undefined;
+    ActionsEnabled?: boolean | undefined;
+    OKActions?: string[] | undefined;
+    AlarmActions?: string[] | undefined;
+    InsufficientDataActions?: string[] | undefined;
+    StateValue?: StateValue | undefined;
+    StateReason?: string | undefined;
+    StateReasonData?: string | undefined;
+    StateUpdatedTimestamp?: Date | undefined;
+    ScheduledQueryConfiguration?: ScheduledQueryConfiguration | undefined;
+    QueryResultsToEvaluate?: number | undefined;
+    QueryResultsToAlarm?: number | undefined;
+    Threshold?: number | undefined;
+    ComparisonOperator?: ComparisonOperator | undefined;
+    TreatMissingData?: string | undefined;
+    StateTransitionedTimestamp?: Date | undefined;
+    EvaluationState?: EvaluationState | undefined;
+    ActionLogLineCount?: number | undefined;
+    ActionLogLineRoleArn?: string | undefined;
+    WarmUpConfiguration?: WarmUpConfiguration | undefined;
+    ActionConfiguration?: ActionConfiguration | undefined;
+}
+```
+
+### `MetricAlarm` (type)
+
+```ts
+export interface MetricAlarm {
+    AlarmName?: string | undefined;
+    AlarmArn?: string | undefined;
+    AlarmDescription?: string | undefined;
+    AlarmConfigurationUpdatedTimestamp?: Date | undefined;
+    ActionsEnabled?: boolean | undefined;
+    OKActions?: string[] | undefined;
+    AlarmActions?: string[] | undefined;
+    InsufficientDataActions?: string[] | undefined;
+    StateValue?: StateValue | undefined;
+    StateReason?: string | undefined;
+    StateReasonData?: string | undefined;
+    StateUpdatedTimestamp?: Date | undefined;
+    MetricName?: string | undefined;
+    Namespace?: string | undefined;
+    Statistic?: Statistic | undefined;
+    ExtendedStatistic?: string | undefined;
+    Dimensions?: Dimension[] | undefined;
+    Period?: number | undefined;
+    Unit?: StandardUnit | undefined;
+    EvaluationPeriods?: number | undefined;
+    DatapointsToAlarm?: number | undefined;
+    Threshold?: number | undefined;
+    ComparisonOperator?: ComparisonOperator | undefined;
+    TreatMissingData?: string | undefined;
+    EvaluateLowSampleCountPercentile?: string | undefined;
+    Metrics?: MetricDataQuery[] | undefined;
+    ThresholdMetricId?: string | undefined;
+    EvaluationState?: EvaluationState | undefined;
+    StateTransitionedTimestamp?: Date | undefined;
+    EvaluationWindow?: EvaluationWindow | undefined;
+    WarmUpConfiguration?: WarmUpConfiguration | undefined;
+    EvaluationCriteria?: EvaluationCriteria | undefined;
+    EvaluationInterval?: number | undefined;
+    ActionConfiguration?: ActionConfiguration | undefined;
+}
 ```
 
 ### `ScanBy` (type)

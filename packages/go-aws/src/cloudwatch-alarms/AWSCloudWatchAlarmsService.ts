@@ -1,15 +1,25 @@
-import { DescribeAlarmHistoryCommand } from '@aws-sdk/client-cloudwatch';
+import { DescribeAlarmHistoryCommand, DescribeAlarmsCommand } from '@aws-sdk/client-cloudwatch';
 import type {
   AlarmHistoryItem,
   AlarmType,
   CloudWatchClient,
+  CompositeAlarm,
   DescribeAlarmHistoryCommandInput,
+  DescribeAlarmHistoryCommandOutput,
+  DescribeAlarmsCommandOutput,
   HistoryItemType,
+  LogAlarm,
+  MetricAlarm,
   ScanBy,
 } from '@aws-sdk/client-cloudwatch';
 
+import { followingToken } from '../cloudwatch-metrics/followingToken.js';
+import type { AWSCloudWatchAlarmDefinitions } from './AWSCloudWatchAlarmDefinitions.js';
+
 const DEFAULT_PAGE_SIZE = 100;
 const DEFAULT_ALARM_TYPES: ReadonlyArray<AlarmType> = ['CompositeAlarm', 'MetricAlarm'];
+/** Without them CloudWatch lists the metric alarms only. */
+const EVERY_ALARM_TYPE: ReadonlyArray<AlarmType> = ['MetricAlarm', 'CompositeAlarm', 'LogAlarm'];
 
 export interface AWSCloudWatchAlarmHistoryTimeRange {
   readonly start: Date;
@@ -31,21 +41,64 @@ export type AWSCloudWatchAlarmHistoryStringKey = {
   [K in keyof AlarmHistoryItem]-?: NonNullable<AlarmHistoryItem[K]> extends string ? K : never;
 }[keyof AlarmHistoryItem];
 
-/** Queries CloudWatch alarm history through the shared AWS client provider. */
+/** Reads CloudWatch alarms and their history through the shared AWS client provider. */
 export class AWSCloudWatchAlarmsService {
   constructor(private readonly client: CloudWatchClient) {}
 
-  /** Retrieves every page of alarm history without mutating the supplied options. */
+  /**
+   * Reads the definition of every alarm of the account and region of the client, following every page. The credentials
+   * need `cloudwatch:DescribeAlarms` on `*`: with a narrower scope CloudWatch leaves the composite alarms out.
+   * Complexity: O(N) where N is the number of alarms
+   *
+   * @param signal - Optional abort signal to cancel the requests
+   * @returns The alarms that CloudWatch listed; one created during the read may not be there
+   * @throws The error of the AWS client when a request is refused, or an error when a page repeats itself
+   *
+   * @example
+   * ```typescript
+   * const { metricAlarms } = await service.describeAlarms();
+   * console.log(metricAlarms.map((alarm) => alarm.AlarmName));
+   * ```
+   */
+  async describeAlarms(signal?: AbortSignal): Promise<AWSCloudWatchAlarmDefinitions> {
+    const metricAlarms: MetricAlarm[] = [];
+    const compositeAlarms: CompositeAlarm[] = [];
+    const logAlarms: LogAlarm[] = [];
+    const seenTokens = new Set<string>();
+    let nextToken: string | undefined;
+
+    do {
+      const response: DescribeAlarmsCommandOutput = await this.client.send(
+        new DescribeAlarmsCommand({
+          AlarmTypes: [...EVERY_ALARM_TYPE],
+          MaxRecords: DEFAULT_PAGE_SIZE,
+          ...(nextToken === undefined ? {} : { NextToken: nextToken }),
+        }),
+        signal === undefined ? {} : { abortSignal: signal },
+      );
+      metricAlarms.push(...(response.MetricAlarms ?? []));
+      compositeAlarms.push(...(response.CompositeAlarms ?? []));
+      logAlarms.push(...(response.LogAlarms ?? []));
+      nextToken = followingToken(response.NextToken, seenTokens);
+    } while (nextToken !== undefined);
+
+    return { metricAlarms, compositeAlarms, logAlarms };
+  }
+
+  /**
+   * Retrieves every page of alarm history without mutating the supplied options, and fails when a page repeats itself.
+   */
   async describeAlarmHistory(
     options: AWSCloudWatchAlarmHistoryOptions,
     signal?: AbortSignal,
   ): Promise<ReadonlyArray<AlarmHistoryItem>> {
     const input = buildDescribeAlarmHistoryInput(options);
     const items: AlarmHistoryItem[] = [];
+    const seenTokens = new Set<string>();
     let nextToken: string | undefined;
 
-    while (true) {
-      const response = await this.client.send(
+    do {
+      const response: DescribeAlarmHistoryCommandOutput = await this.client.send(
         new DescribeAlarmHistoryCommand({
           ...input,
           ...(nextToken === undefined ? {} : { NextToken: nextToken }),
@@ -53,11 +106,8 @@ export class AWSCloudWatchAlarmsService {
         signal === undefined ? {} : { abortSignal: signal },
       );
       items.push(...(response.AlarmHistoryItems ?? []));
-
-      const returnedToken = response.NextToken;
-      if (returnedToken === undefined || returnedToken === '' || returnedToken === nextToken) break;
-      nextToken = returnedToken;
-    }
+      nextToken = followingToken(response.NextToken, seenTokens);
+    } while (nextToken !== undefined);
 
     return items;
   }

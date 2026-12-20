@@ -11,6 +11,7 @@ export { AWS_REGION } from './AWSRegion.js';
 export type { AWSRegion } from './AWSRegion.js';
 
 // Clients of one profile
+export type { AWSAssumedRole } from './AWSAssumedRole.js';
 export type { AWSClientProviderConfig } from './AWSClientProviderConfig.js';
 export type { AWSClientBaseConfig } from './AWSClientBaseConfig.js';
 export type { AWSClientFactory } from './AWSClientFactory.js';
