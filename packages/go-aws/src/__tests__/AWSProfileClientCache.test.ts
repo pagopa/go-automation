@@ -167,6 +167,27 @@ describe('AWSProfileClientCache — assumed role', () => {
     assert.strictEqual(destroy.mock.callCount(), 1);
   });
 
+  it('resolves the identity of the role, not that of the account it is assumed from', async (t) => {
+    const arn = 'arn:aws:sts::123456789012:assumed-role/readonly/reader';
+    t.mock.method(STS_CLIENT, 'create', (config: AWSClientBaseConfig) => {
+      const sts = new FakeAwsClient(async (command) => {
+        if (command instanceof AssumeRoleCommand) {
+          return { Credentials: { AccessKeyId: 'role-id', SecretAccessKey: 'secret' }, AssumedRoleUser: { Arn: arn } };
+        }
+        const isRole = (await config.credentials?.())?.accessKeyId === 'role-id';
+        return isRole ? { Account: '123456789012', Arn: arn } : { Account: '000000000000' };
+      });
+      return Object.assign(sts, { destroy: t.mock.fn() }).as<STSClient>();
+    });
+
+    const source = new AWSProfileClientCache({ region: 'eu-south-1' });
+    const assumed = new AWSProfileClientCache({ region: 'eu-south-1', role });
+
+    assert.deepStrictEqual(await source.resolveIdentity(), { accountId: '000000000000' });
+    assert.deepStrictEqual(await assumed.resolveIdentity(), { accountId: '123456789012', arn });
+    assert.strictEqual(await assumed.resolveAccountId(), '123456789012');
+  });
+
   it('fails when the role is refused or returns no credentials, and closes its client', async (t) => {
     const sts = new FakeAwsClient([new Error('AccessDenied'), {}]);
     const destroy = t.mock.fn();
