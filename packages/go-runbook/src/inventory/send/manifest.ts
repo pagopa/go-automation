@@ -18,6 +18,7 @@ import { BFF_INFO_PA_REGISTRATION } from './apigw/pn-bff-WEB-noextension-InfoPa-
 import { BFF_WEB_NOEXTENSION_NOTIFICATION_RECEIVED_COMP_5XX_API_GW_ALARM_REGISTRATION } from './apigw/pn-bff-WEB-noextension-NotificationReceived-comp-5xx-ApiGwAlarm/registration.js';
 import { STREAM_DELIVERY_PROGRESS_B2B_API_GW_ALARM_REGISTRATION } from './apigw/pn-stream-delivery-progress-B2B-ApiGwAlarm/registration.js';
 import { BFF_WEB_NOEXTENSION_ADDRESSES_COMP_5XX_API_GW_ALARM_REGISTRATION } from './apigw/pn-bff-WEB-noextension-Addresses-comp-5xx-ApiGwAlarm/registration.js';
+import { BFF_WEB_NOEXTENSION_USER_CONSENTS_COMP_5XX_API_GW_ALARM_REGISTRATION } from './apigw/pn-bff-WEB-noextension-UserConsents-comp-5xx-ApiGwAlarm/registration.js';
 // Lambda
 import { IO_AUTHORIZER_LAMBDA_REGISTRATION } from './lambda/pn-ioAuthorizerLambda-LogInvocationErrors-Alarm/registration.js';
 import { TOKEN_EXCHANGE_LAMBDA_REGISTRATION } from './lambda/pn-tokenExchangeLambda-LogInvocationErrors-Alarm/registration.js';
@@ -70,6 +71,7 @@ export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   BFF_WEB_NOEXTENSION_NOTIFICATION_RECEIVED_COMP_5XX_API_GW_ALARM_REGISTRATION,
   STREAM_DELIVERY_PROGRESS_B2B_API_GW_ALARM_REGISTRATION,
   BFF_WEB_NOEXTENSION_ADDRESSES_COMP_5XX_API_GW_ALARM_REGISTRATION,
+  BFF_WEB_NOEXTENSION_USER_CONSENTS_COMP_5XX_API_GW_ALARM_REGISTRATION,
   // Lambda
   IO_AUTHORIZER_LAMBDA_REGISTRATION,
   TOKEN_EXCHANGE_LAMBDA_REGISTRATION,
