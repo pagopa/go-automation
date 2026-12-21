@@ -31,6 +31,17 @@ describe('OneTrust notices known errors', () => {
     });
   }
 
+  it('keeps the uncertain relation of the SSL error in the analysis draft', async () => {
+    const { draft } = await run({ messages: [SSL] });
+    assert.strictEqual(draft?.kind, 'KNOWN_CASE');
+    assert.strictEqual(draft.conclusionNotes, 'Risoluzione non documentata.');
+    assert.match(
+      draft.errorDetails ?? '',
+      /osservato su stderr; la sua relazione con l’allarme resta da approfondire/u,
+    );
+    assert.ok(draft.links.some(({ url }) => url === 'https://pagopa.atlassian.net/browse/PIN-6760'));
+  });
+
   it('does not classify another service’s tracker errors as a OneTrust case', async () => {
     const { matchedIds } = await run({
       messages: ['ERROR - Unknown OneTrust error'],
@@ -50,6 +61,7 @@ describe('OneTrust notices known errors', () => {
       'Error: Error while connecting to OneTrust',
       'AxiosError: Request failed with status code 504',
       'AxiosError: Request failed with status code 5030',
+      'TypeError: There was an error establishing an SSL connection',
       'AccessDenied',
     ]) {
       assert.deepStrictEqual((await run({ messages: [message] })).matchedIds, [], message);

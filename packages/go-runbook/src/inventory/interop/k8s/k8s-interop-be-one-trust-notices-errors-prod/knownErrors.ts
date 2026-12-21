@@ -72,11 +72,13 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
   interopK8sKnownError(REFS, {
     code: 'INTEROP_K8S_K8IBOTNEP_ONE-TRU-SSL-CON',
     description: 'Errore di connessione SSL nei log di interop-be-one-trust-notices',
-    regex: 'Error: There was an error establishing an SSL connection\\b',
+    regex: '(?<![A-Za-z])Error: There was an error establishing an SSL connection\\b',
     evidence: 'APPLICATION_LOGS',
     resolution: 'Risoluzione non documentata.',
     details: DETAILS,
     extraDetails: [['Nota', 'Errore osservato su stderr; il collegamento con l’allarme resta da approfondire.']],
+    errorDetails:
+      'Il messaggio di errore è stato osservato su stderr; la sua relazione con l’allarme resta da approfondire.',
     proposedStatus: 'IN_PROGRESS',
     analysisType: 'ANALYZABLE',
     downstreams: [INTEROP_DOWNSTREAMS.ONE_TRUST],

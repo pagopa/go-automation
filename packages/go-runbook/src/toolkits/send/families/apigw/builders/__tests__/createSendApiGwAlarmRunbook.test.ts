@@ -56,6 +56,14 @@ function baseConfig(overrides: Partial<ApiGwAlarmConfig> = {}): ApiGwAlarmConfig
   };
 }
 
+const INTEGRATION_LAMBDA = { name: 'pn-l', logGroup: { account: SEND_ACCOUNTS.core, name: '/aws/lambda/pn-l' } };
+
+/** An API integrated by a Lambda: no entry service, no service below it. */
+function lambdaConfig(overrides: Partial<ApiGwAlarmConfig> = {}): ApiGwAlarmConfig {
+  const { id, metadata, apiGwLogGroup, knownUrls, knownErrors } = baseConfig();
+  return { id, metadata, apiGwLogGroup, knownUrls, knownErrors, integrationLambda: INTEGRATION_LAMBDA, ...overrides };
+}
+
 function stepIds(runbook: Runbook): ReadonlyArray<string> {
   return runbook.steps.map((descriptor) => descriptor.step.id);
 }
@@ -246,6 +254,36 @@ describe('createSendApiGwAlarmRunbook structure', () => {
 
     const custom = { type: 'log', level: 'error', title: 'custom' } as const;
     assert.deepStrictEqual(createSendApiGwAlarmRunbook(baseConfig({ fallbackAction: custom })).fallbackAction, custom);
+  });
+});
+
+describe('createSendApiGwAlarmRunbook integration Lambda', () => {
+  it('reads the Lambda once for the window and divides it among the requests, without service levels', () => {
+    const runbook = createSendApiGwAlarmRunbook(lambdaConfig());
+    assert.deepEqual(stepIds(runbook), ['prepare-api-gw-section', 'query-api-gw-logs', 'query-pn-l']);
+    assert.ok(runbook.tree?.root.scopedSteps?.includes('query-pn-l'));
+    assert.ok(!requestStepIds(runbook).includes('descend-api-gateway'));
+    assert.deepEqual(runbook.tree?.levels, []);
+  });
+
+  it('rejects both entries, no entry, and services below a Lambda', () => {
+    assert.throws(
+      () => createSendApiGwAlarmRunbook(baseConfig({ integrationLambda: INTEGRATION_LAMBDA })),
+      /exactly one of entryService and integrationLambda/,
+    );
+    const { id, metadata, apiGwLogGroup, knownUrls, knownErrors } = baseConfig();
+    assert.throws(
+      () => createSendApiGwAlarmRunbook({ id, metadata, apiGwLogGroup, knownUrls, knownErrors }),
+      /exactly one of entryService and integrationLambda/,
+    );
+    assert.throws(
+      () => createSendApiGwAlarmRunbook(lambdaConfig({ services: [{ name: 'pn-b', logGroup: '/b', varPrefix: 'b' }] })),
+      /an integrationLambda has none/,
+    );
+    assert.throws(
+      () => createSendApiGwAlarmRunbook(lambdaConfig({ hooks: [hook('after-read', 'after-entry-read')] })),
+      /never reaches: after-entry-read/,
+    );
   });
 });
 

@@ -246,6 +246,8 @@ export default tseslint.config(
       '**/node_modules/',
       // Archived scripts and functions: kept for reference, outside the workspace
       'archive/',
+      // Output of the local tools (gitignored), such as the scaffold previews of gor2
+      'data/',
       '**/.sst/',
       'packages/go-watchtower-client/src/generated/',
       'dist/',

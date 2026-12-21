@@ -173,7 +173,8 @@ export interface ApiGwAlarmConfig {
     readonly minStatusCode?: number;
     readonly fallbackMinStatusCode?: number;
     readonly paginateAccessLogResults?: boolean;
-    readonly entryService: ApiGwService;
+    readonly entryService?: ApiGwService;
+    readonly integrationLambda?: ApiGwIntegrationLambda;
     readonly services?: ReadonlyArray<ApiGwService>;
     readonly knownUrls: ReadonlyArray<KnownUrl>;
     readonly authorizerFailureCheck?: ApiGwAuthorizerFailureCheckConfig;
@@ -338,6 +339,15 @@ export interface ApiGwExecutionLogsOutput {
     readonly logCount?: number;
     readonly unavailableReason?: string;
     readonly requestIds: ReadonlyArray<ApiGwExecutionLogRequest>;
+}
+```
+
+### `apigw.ApiGwIntegrationLambda` (type)
+
+```ts
+export interface ApiGwIntegrationLambda {
+    readonly name: string;
+    readonly logGroup: AccountLogGroup;
 }
 ```
 
@@ -696,6 +706,36 @@ export declare class QueryApiGwExecutionLogsStep extends OperationalStep<CloudWa
 }
 ```
 
+### `apigw.QueryApiGwLambdaLogsConfig` (type)
+
+```ts
+export interface QueryApiGwLambdaLogsConfig {
+    readonly id: string;
+    readonly label: string;
+    readonly logGroup: AccountLogGroup;
+    readonly requestIdField: 'authorizerRequestId' | 'integrationRequestId';
+    readonly pathPattern?: RegExp;
+}
+```
+
+### `apigw.QueryApiGwLambdaLogsStep` (value)
+
+```ts
+export declare class QueryApiGwLambdaLogsStep extends OperationalStep<CloudWatchLogsRows> implements Step<CloudWatchLogsRows> {
+    private readonly config;
+    readonly id: string;
+    readonly label: string;
+    readonly kind: "data";
+    private readonly pathPattern;
+    constructor(config: QueryApiGwLambdaLogsConfig);
+    getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
+    requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
+    execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
+}
+```
+
 ### `apigw.QueryServiceLogsConfig` (type)
 
 ```ts
@@ -891,6 +931,29 @@ export declare function buildRunbookOutput(runbook: Runbook, result: RunbookExec
 ```ts
 export interface CloudWatchLogsBatchedReadResult extends ExecutedCloudWatchLogsQuery {
     readonly failures: ReadonlyArray<Error>;
+}
+```
+
+### `CloudWatchLogsQueryStep` (value)
+
+```ts
+export declare class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchLogsRows> implements Step<CloudWatchLogsRows> {
+    readonly id: string;
+    readonly label: string;
+    readonly kind: StepKind;
+    private readonly logGroups;
+    private readonly query;
+    private readonly emptyResultFallbackQuery;
+    private readonly timeRangeFromParams;
+    private readonly traceMetadata;
+    private readonly logGroupResolutionMode;
+    private readonly paginateResults;
+    constructor(config: CloudWatchLogsQueryConfig);
+    getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
+    requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
+    execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
 }
 ```
 
@@ -1166,6 +1229,7 @@ export interface LambdaAlarmBuildContext {
 export interface LambdaAlarmConfig {
     readonly id: string;
     readonly metadata: Omit<RunbookMetadata, 'id'>;
+    readonly occurrenceTimeWindow?: OccurrenceTimeWindow;
     readonly lambda: LambdaFunction;
     readonly downstreams?: ReadonlyArray<LambdaDownstream>;
     readonly downstreamErrorPatterns?: ReadonlyArray<DownstreamErrorPattern>;

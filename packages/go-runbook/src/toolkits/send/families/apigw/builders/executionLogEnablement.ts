@@ -17,7 +17,7 @@ import { isBlankLogGroup } from '../../../../common/accounts/accountLogGroups.js
  * @returns il log group trimmato, oppure `undefined` se assente/vuoto
  */
 export function getEffectiveExecutionLogGroup(config: ApiGwAlarmConfig): string | AccountLogGroup | undefined {
-  const raw = config.entryService.executionLogGroup;
+  const raw = config.entryService?.executionLogGroup;
   if (raw === undefined || isBlankLogGroup(raw)) return undefined;
   return typeof raw === 'string' ? raw.trim() : raw;
 }

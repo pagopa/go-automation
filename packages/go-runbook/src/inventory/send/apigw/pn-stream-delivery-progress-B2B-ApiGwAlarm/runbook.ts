@@ -8,7 +8,6 @@ import type { Runbook } from '../../../../engine/index.js';
 import { API_GW_LOG_GROUP, AUTHORIZER_LOG_GROUP, ENTRY_SERVICE, VERSIONING_LOG_GROUP } from './knownServices.js';
 import { KNOWN_URLS } from './knownUrls.js';
 import { KNOWN_ERRORS } from './knownErrors.js';
-import { QueryStreamLambdaLogsStep } from './QueryStreamLambdaLogsStep.js';
 
 /**
  * Builds the pn-stream-delivery-progress-B2B-ApiGwAlarm runbook definition.
@@ -37,7 +36,7 @@ export function buildRunbook(): Runbook {
     hooks: [
       {
         at: 'before-service-traversal',
-        step: new QueryStreamLambdaLogsStep({
+        step: new apigw.QueryApiGwLambdaLogsStep({
           id: 'query-stream-authorizer-lambda',
           label: 'Log authorizer pn-ApiKeyAuthorizerV2Lambda',
           logGroup: AUTHORIZER_LOG_GROUP,
@@ -54,11 +53,13 @@ export function buildRunbook(): Runbook {
       },
       {
         at: 'before-service-traversal',
-        step: new QueryStreamLambdaLogsStep({
+        step: new apigw.QueryApiGwLambdaLogsStep({
           id: 'query-stream-versioning-lambda',
           label: 'Log pn-versioningV1V2StreamLambda',
           logGroup: VERSIONING_LOG_GROUP,
           requestIdField: 'integrationRequestId',
+          // The v2.9 routes use HTTP integration rather than this Lambda.
+          pathPattern: /^\/delivery-progresses\/(?:v2\.[3-8]\/)?streams(?:\/|$)/,
         }),
         evidence: [
           {

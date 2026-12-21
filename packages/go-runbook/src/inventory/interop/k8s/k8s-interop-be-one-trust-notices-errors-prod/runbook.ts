@@ -47,6 +47,7 @@ export function buildRunbook(): Runbook {
           name: ALARM.runbookKey,
           type: 'CONFLUENCE',
         },
+        { url: 'https://pagopa.atlassian.net/browse/PIN-6760', name: 'PIN-6760', type: 'JIRA' },
       ],
     },
   });

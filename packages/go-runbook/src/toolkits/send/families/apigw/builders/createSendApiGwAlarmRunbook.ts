@@ -18,6 +18,7 @@ import { serviceRowMatcher, traceIdOfFallbackRows } from '../tree/serviceLogRows
 import { logRowIdentity } from '../../../../common/steps/aws/cloudwatch-logs/logRowIdentity.js';
 import { QueryApiGwExecutionLogsStep } from '../../../../common/families/apigw/steps/QueryApiGwExecutionLogsStep.js';
 import { StopApiGwExecutionLogAnalysisStep } from '../../../../common/families/apigw/steps/StopApiGwExecutionLogAnalysisStep.js';
+import { QueryApiGwLambdaLogsStep } from '../steps/QueryApiGwLambdaLogsStep.js';
 import { EvaluateApiGwAuthorizerFailureStep } from '../../../../common/families/apigw/steps/EvaluateApiGwAuthorizerFailureStep.js';
 import { builtinApiGwAuthorizerKnownErrors } from '../../../../common/families/apigw/knownErrors/authorizerKnownErrors.js';
 import { defaultSendApiGwUnknownErrorFallback } from './defaultSendApiGwUnknownErrorFallback.js';
@@ -102,6 +103,31 @@ export function createSendApiGwAlarmRunbook(config: ApiGwAlarmConfig): Runbook {
     );
   }
 
+  // 3b. Logs of the integration Lambda, read for the invocations of every request in error and divided among the
+  // requests by `integrationRequestId`.
+  const lambdaStepId = config.integrationLambda === undefined ? undefined : `query-${config.integrationLambda.name}`;
+  if (config.integrationLambda !== undefined && lambdaStepId !== undefined) {
+    builder.step(
+      new QueryApiGwLambdaLogsStep({
+        id: lambdaStepId,
+        label: `Log ${config.integrationLambda.name} per integrationRequestId`,
+        logGroup: config.integrationLambda.logGroup,
+        requestIdField: 'integrationRequestId',
+      }),
+      {
+        silent: true,
+        evidence: [
+          {
+            id: 'api-gw-integration-lambda',
+            label: `Log ${config.integrationLambda.name} per richiesta`,
+            type: 'log-sample',
+            retention: { mode: 'latest', limit: 5, timestampField: '@timestamp' },
+          },
+        ],
+      },
+    );
+  }
+
   // 4. Root level: one node per request in error. Each request is parsed, checked against the authorizer and its
   // execution log, then descends to the entry service.
   const traceIdContextVar = profile.accessLog.schema.traceIdContextVar;
@@ -141,21 +167,24 @@ export function createSendApiGwAlarmRunbook(config: ApiGwAlarmConfig): Runbook {
     });
   }
   requestSteps.push(...pipelineHooksAt(hooks, 'before-service-traversal', reachedAnchors));
-  requestSteps.push({
-    step: new DescendToServiceStep({
-      id: STEP_IDS.descend,
-      label: `Discesa verso ${config.entryService.name}`,
-      entryService: config.entryService.name,
-      servicesInRunbook,
-      traceIdContextVar,
-    }),
-    silent: true,
-  });
+  const { entryService } = config;
+  if (entryService !== undefined) {
+    requestSteps.push({
+      step: new DescendToServiceStep({
+        id: STEP_IDS.descend,
+        label: `Discesa verso ${entryService.name}`,
+        entryService: entryService.name,
+        servicesInRunbook,
+        traceIdContextVar,
+      }),
+      silent: true,
+    });
+  }
 
   // 5. One level per service: the errors of the service for each request, read for all of them at once.
   const serviceLevels = allServices.map((service): TreeLevel => {
     const readStepId = `query-${service.name}`;
-    const entry = service.name === config.entryService.name;
+    const entry = service.name === entryService?.name;
     const nodeVars = new Set(['ErrorMsg', 'NextUrl', 'NextUrlTarget'].map((suffix) => `${service.varPrefix}${suffix}`));
     return {
       target: service.name,
@@ -202,15 +231,21 @@ export function createSendApiGwAlarmRunbook(config: ApiGwAlarmConfig): Runbook {
   builder.errorTree({
     root: {
       target: 'api-gateway',
-      scopedSteps: [STEP_IDS.accessLog, ...(executionLogEnabled ? [executionLogStepId] : [])],
+      scopedSteps: [
+        STEP_IDS.accessLog,
+        ...(executionLogEnabled ? [executionLogStepId] : []),
+        ...(lambdaStepId !== undefined ? [lambdaStepId] : []),
+      ],
       enumerate: enumerateApiGwRequests({
         accessLogStepId: STEP_IDS.accessLog,
         ...(executionLogEnabled ? { executionLogStepId } : {}),
+        ...(lambdaStepId !== undefined ? { integrationLambdaStepId: lambdaStepId } : {}),
         minStatusCode: minStatus,
         schema: profile.accessLog.schema,
       }),
       perNode: requestSteps,
-      afterDescend: pipelineHooksAt(hooks, 'after-entry-read', reachedAnchors),
+      // Without an entry service nothing is read after the entry: the anchor stays unreached and is rejected.
+      afterDescend: entryService !== undefined ? pipelineHooksAt(hooks, 'after-entry-read', reachedAnchors) : [],
     },
     levels: serviceLevels,
   });
@@ -229,7 +264,7 @@ export function createSendApiGwAlarmRunbook(config: ApiGwAlarmConfig): Runbook {
         profile.accessLog.schema.traceIdLabel,
       ),
     runbookContext: { ...ctx.runbookContext },
-    primaryResource: config.entryService.name,
+    primaryResource: entryService?.name ?? config.integrationLambda?.name ?? '',
     anchors: { hooks, reached: reachedAnchors, pipelineName: 'API Gateway' },
   });
 }

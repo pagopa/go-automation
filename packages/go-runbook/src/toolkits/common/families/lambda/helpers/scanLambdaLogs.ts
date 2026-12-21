@@ -22,8 +22,12 @@ export interface LambdaErrorScan {
   readonly report?: LambdaReportInfo;
 }
 
+// A Lambda with JSON logs writes its runtime lines as `platform.*` records.
+const PLATFORM_LINE_RE = /^\{[^{}]*"type"\s*:\s*"platform\./;
+
 function isRuntimeLine(message: string): boolean {
-  return /^(START|END|REPORT)\b/.test(message.trim());
+  const trimmed = message.trim();
+  return /^(START|END|REPORT)\b/.test(trimmed) || PLATFORM_LINE_RE.test(trimmed);
 }
 
 /**
@@ -71,7 +75,7 @@ export function scanLambdaLogs(
     requestId ??= extractLambdaRequestId(message);
   }
 
-  const reportMessage = messages.find((message) => /^REPORT\b/.test(message));
+  const reportMessage = messages.find((message) => parseLambdaReportLine(message) !== undefined);
   const representative = messages.find((message) => !isRuntimeLine(message)) ?? reportMessage ?? messages[0] ?? '';
   let explicitRuntimeCategory: 'timeout' | 'out-of-memory' | undefined;
   for (const message of messages) {

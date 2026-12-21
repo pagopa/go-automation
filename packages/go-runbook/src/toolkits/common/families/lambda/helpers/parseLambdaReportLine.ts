@@ -1,3 +1,4 @@
+import { navigateFieldPath } from '@pagopa/go-common/json';
 import { omitUndefined } from '@pagopa/go-common/utils';
 /**
  * Structured fields extracted from a Lambda `REPORT` runtime log line.
@@ -14,6 +15,41 @@ export interface LambdaReportInfo {
 function firstGroup(text: string, pattern: RegExp): string | undefined {
   const match = pattern.exec(text);
   return match?.[1];
+}
+
+function finiteNumberAt(source: unknown, path: string): number | undefined {
+  const value = navigateFieldPath(source, path);
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function stringAt(source: unknown, path: string): string | undefined {
+  const value = navigateFieldPath(source, path);
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/**
+ * Reads the `platform.report` record a Lambda with JSON logs writes in place of the `REPORT` line.
+ *
+ * @param trimmed - A trimmed log line `@message`
+ * @returns The report fields, or `undefined` when the line is not a JSON `platform.report`
+ */
+function parsePlatformReport(trimmed: string): LambdaReportInfo | undefined {
+  if (!/^\{[^{}]*"type"\s*:\s*"platform\.report"/.test(trimmed)) return undefined;
+  let line: unknown;
+  try {
+    line = JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (navigateFieldPath(line, 'type') !== 'platform.report') return undefined;
+  return omitUndefined({
+    requestId: stringAt(line, 'record.requestId'),
+    durationMs: finiteNumberAt(line, 'record.metrics.durationMs'),
+    billedDurationMs: finiteNumberAt(line, 'record.metrics.billedDurationMs'),
+    memorySizeMb: finiteNumberAt(line, 'record.metrics.memorySizeMB'),
+    maxMemoryUsedMb: finiteNumberAt(line, 'record.metrics.maxMemoryUsedMB'),
+    status: stringAt(line, 'record.status'),
+  });
 }
 
 function firstNumber(text: string, pattern: RegExp): number | undefined {
@@ -36,7 +72,7 @@ function firstNumber(text: string, pattern: RegExp): number | undefined {
  */
 export function parseLambdaReportLine(message: string): LambdaReportInfo | undefined {
   const trimmed = message.trim();
-  if (!/^REPORT\b/.test(trimmed)) return undefined;
+  if (!/^REPORT\b/.test(trimmed)) return parsePlatformReport(trimmed);
 
   const requestId = firstGroup(trimmed, /RequestId:\s*([0-9a-fA-F-]{36})/);
   // Negative lookbehind so the standalone `Duration:` is matched, not `Billed Duration:`.
