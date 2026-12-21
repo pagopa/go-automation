@@ -32,7 +32,6 @@ export function buildRunbook(): Runbook {
     knownUrls: KNOWN_URLS,
     queryProfile: USER_CONSENTS_QUERY_PROFILE,
     paginateAccessLogResults: true,
-    fallbackMinStatusCode: 400,
     executionLogAnalysisMode: 'best-effort',
     authorizerFailureCheck: {
       defaultAuthorizer: apigw.API_GW_AUTHORIZER_LAMBDAS['pn-jwtAuthorizerLambda'],

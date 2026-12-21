@@ -18,7 +18,8 @@ import type { CloudWatchLogsRow } from '../../../../common/steps/aws/cloudwatch-
  * The enumerator of the root level of a SEND API Gateway runbook: one node per request in error of the access log.
  *
  * A request is identified by its request id; a row without a usable one is a request of its own, with a synthetic
- * key. Each node scopes its access-log rows and the execution-log rows of its request id, and is labelled with
+ * key. Each node scopes its access-log rows, the execution-log rows of its request id and the integration-Lambda rows
+ * of its `integrationRequestId`, and is labelled with
  * status, method and path. The nodes keep the order of the access log, which is the time order.
  *
  * Complexity: O(R + E) over the access-log and execution-log rows.
@@ -58,6 +59,17 @@ export function enumerateApiGwRequests(config: ApiGwRequestLevelConfig): TreeEnu
       }
     }
 
+    const lambdaRows = new Map<string, CloudWatchLogsRow[]>();
+    if (config.integrationLambdaStepId !== undefined) {
+      for (const row of asRows(context.stepResults.get(config.integrationLambdaStepId))) {
+        const invocationId = readRowField(row, '@requestId') ?? '';
+        if (invocationId === '') continue;
+        const group = lambdaRows.get(invocationId) ?? [];
+        group.push(row);
+        lambdaRows.set(invocationId, group);
+      }
+    }
+
     const nodes = [...requests.entries()].map(([key, requestRows]): ErrorNodeSpec => {
       const first = requestRows[0] ?? [];
       const requestId = key.startsWith('row:') ? undefined : safeCorrelationValue(key);
@@ -92,6 +104,9 @@ export function enumerateApiGwRequests(config: ApiGwRequestLevelConfig): TreeEnu
           ...(config.executionLogStepId !== undefined
             ? { [config.executionLogStepId]: executionRows.get(key) ?? [] }
             : {}),
+          ...(config.integrationLambdaStepId !== undefined
+            ? { [config.integrationLambdaStepId]: invocationRows(requestRows, lambdaRows) }
+            : {}),
         },
       };
     });
@@ -105,6 +120,15 @@ export function enumerateApiGwRequests(config: ApiGwRequestLevelConfig): TreeEnu
       },
     };
   };
+}
+
+/** The integration-Lambda rows of the invocations of a request, in the order of its access-log rows. */
+function invocationRows(
+  requestRows: ReadonlyArray<CloudWatchLogsRow>,
+  lambdaRows: ReadonlyMap<string, ReadonlyArray<CloudWatchLogsRow>>,
+): CloudWatchLogsRow[] {
+  const ids = new Set(requestRows.map((row) => readRowField(row, 'integrationRequestId') ?? ''));
+  return [...ids].flatMap((id) => lambdaRows.get(id) ?? []);
 }
 
 /** The rows of a step output, or none. */

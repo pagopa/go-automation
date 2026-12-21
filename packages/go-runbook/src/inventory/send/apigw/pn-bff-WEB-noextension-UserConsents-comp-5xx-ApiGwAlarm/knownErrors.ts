@@ -18,7 +18,6 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
       proposedStatus: 'IN_PROGRESS',
       analysisType: 'ANALYZABLE',
       finalActions: [],
-      resources: [{ name: 'pn-bff' }],
       links: [
         {
           url: 'https://pagopaspa.slack.com/archives/C087KRMD16E/p1761915621076719',
@@ -41,7 +40,6 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
       proposedStatus: 'IN_PROGRESS',
       analysisType: 'ANALYZABLE',
       finalActions: [],
-      resources: [{ name: 'pn-bff' }],
       links: [],
     },
   }),
@@ -58,7 +56,7 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
       proposedStatus: 'IN_PROGRESS',
       analysisType: 'ANALYZABLE',
       finalActions: [],
-      resources: [{ name: 'pn-bff' }, { name: 'pn-user-attributes' }],
+      resources: [{ name: 'pn-user-attributes' }],
       links: [],
     },
   }),

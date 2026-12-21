@@ -7,6 +7,7 @@ import type { ApiGwQueryProfile } from '../profiles/ApiGwQueryProfile.js';
 import type { ApiGwAuthorizerFailureCheckConfig } from '../../../../common/families/apigw/types/ApiGwAuthorizerFailureCheckConfig.js';
 import type { ApiGwExecutionLogAnalysisMode } from '../../../../common/families/apigw/types/ApiGwExecutionLogAnalysisMode.js';
 import type { AccountLogGroup } from '../../../../common/accounts/AccountLogGroup.js';
+import type { ApiGwIntegrationLambda } from './ApiGwIntegrationLambda.js';
 
 /**
  * Declarative configuration consumed by {@link createSendApiGwAlarmRunbook}.
@@ -41,9 +42,10 @@ export interface ApiGwAlarmConfig {
   readonly paginateAccessLogResults?: boolean;
   /**
    * Entry service: il primo microservizio analizzato per qualunque trace
-   * sopravvissuto al parsing del API Gateway. Obbligatorio.
+   * sopravvissuto al parsing del API Gateway. Obbligatorio, salvo con `integrationLambda`.
    */
-  readonly entryService: ApiGwService;
+  readonly entryService?: ApiGwService;
+  readonly integrationLambda?: ApiGwIntegrationLambda;
   /**
    * Microservizi aggiuntivi raggiungibili da {@link entryService}
    * attraverso URL noti. L'ordine non conta: ciascun servizio viene

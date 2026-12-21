@@ -52,7 +52,8 @@ export function resolveApiGwAlarmBuildContext(config: ApiGwAlarmConfig): ApiGwAl
     queryId: `${profile.id}.accessLog`,
   });
 
-  const allServices: ReadonlyArray<ApiGwService> = [config.entryService, ...(config.services ?? [])];
+  const allServices: ReadonlyArray<ApiGwService> =
+    config.entryService === undefined ? [] : [config.entryService, ...(config.services ?? [])];
   assertUniqueServiceNames(allServices);
 
   const effectiveExecutionLogGroup = getEffectiveExecutionLogGroup(config);

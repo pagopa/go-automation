@@ -6,6 +6,7 @@ export interface ApiGwRequestLevelConfig {
   readonly accessLogStepId: string;
   /** Step that read the execution log, whose rows carry the `requestId` of their request. */
   readonly executionLogStepId?: string;
+  readonly integrationLambdaStepId?: string;
   /** Lowest status of a request in error. */
   readonly minStatusCode: number;
   readonly schema: AccessLogSchema;

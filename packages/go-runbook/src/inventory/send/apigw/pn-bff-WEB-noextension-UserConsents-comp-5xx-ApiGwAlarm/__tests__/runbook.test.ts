@@ -11,11 +11,11 @@ import { logGroupIn } from '../../../../../__tests__/helpers/logGroupIn.js';
 // cases read.
 const ALARM = 'pn-bff-WEB-noextension-UserConsents-comp-5xx-ApiGwAlarm';
 const ROOT = '1-6b1b142a-7b17110d48ac518519adc97b';
-const ALB = 'internal-EcsA-20230522152202180500000011-96161141.eu-south-1.elb.amazonaws.com';
+const ALB = 'internal-test-alb.example.internal';
 const READ_TIMEOUT = 'nested exception is io.netty.handler.timeout.ReadTimeoutException';
 const WEB_CLIENT_READ_TIMEOUT = `org.springframework.web.reactive.function.client.WebClientRequestException: ${READ_TIMEOUT}`;
 
-const CONNECTION_MESSAGE = `[ad96fc3f-4, L:/10.10.40.155:54892 - R:${ALB}/10.10.20.177:8080] The connection observed an error`;
+const CONNECTION_MESSAGE = `[ad96fc3f-4, L:/192.0.2.10:54892 - R:${ALB}/192.0.2.20:8080] The connection observed an error`;
 const RETRIES_MESSAGE = `Retries exhausted 0, with last Exception: ${READ_TIMEOUT}`;
 const PN_EXCEPTION =
   'pn-exception 500 catched problem=class Problem {\n    type: GENERIC_ERROR\n    status: 500\n    title: Internal Server Error\n    detail: Errore generico\n    traceId: FALLBACK-UUID:64a9bbbd-97fb-4f67-aca9-9383896ea647\n    timestamp: 2026-12-10T21:05:54.800441227Z\n    errors: [class ProblemError {\n        code: PN_GENERIC_ERROR\n        element: null\n        detail: none\n    }]\n}';
@@ -52,7 +52,7 @@ const CONNECTION_ERROR = bffLine('WARN', CONNECTION_MESSAGE, 'io.netty.handler.t
 const RETRIES_EXHAUSTED = bffLine('WARN', RETRIES_MESSAGE);
 const ENDING_PROCESS = bffLine('WARN', `Ending process _getTosPrivacyV2 with errors=${READ_TIMEOUT}`);
 const DNS_FAILURE =
-  `Failed to resolve '${ALB}' and search domain query for configured domains failed as well: [eu-south-1.compute.internal]; ` +
+  `Failed to resolve '${ALB}' and search domain query for configured domains failed as well: [compute.example.internal]; ` +
   `nested exception is io.netty.resolver.dns.DnsResolveContext$SearchDomainUnknownHostException: Failed to resolve '${ALB}'`;
 
 const CON_OBS = 'SEND_APIGW_PBWEBNUCC5AGA_CON-OBS-AN-ERR';

@@ -121,11 +121,24 @@ function reservedStepIds(config: ApiGwAlarmConfig, profile: ApiGwQueryProfile): 
     ids.add(STEP_IDS.executionLog);
     if (config.executionLogAnalysisMode !== 'best-effort') ids.add(STEP_IDS.stopExecutionLog);
   }
-  for (const service of [config.entryService, ...(config.services ?? [])]) {
+  for (const service of config.entryService === undefined ? [] : [config.entryService, ...(config.services ?? [])]) {
     ids.add(`query-${service.name}`);
     ids.add(`descend-${service.name}`);
   }
+  if (config.integrationLambda !== undefined) ids.add(`query-${config.integrationLambda.name}`);
   return ids;
+}
+
+/**
+ * The entry of the API: a service or the integration Lambda, exactly one. A Lambda has no service below it.
+ */
+function validateEntry(config: ApiGwAlarmConfig): void {
+  if ((config.entryService === undefined) === (config.integrationLambda === undefined)) {
+    failAlarmConfig(context(config), 'exactly one of entryService and integrationLambda must be set.');
+  }
+  if (config.integrationLambda !== undefined && (config.services?.length ?? 0) > 0) {
+    failAlarmConfig(context(config), 'services are reached from the entry service: an integrationLambda has none.');
+  }
 }
 
 /**
@@ -152,6 +165,7 @@ function context(config: ApiGwAlarmConfig): AlarmConfigValidationContext {
  */
 export function validateApiGwAlarmConfig(config: ApiGwAlarmConfig, profile: ApiGwQueryProfile): void {
   validatePlaceholders(profile);
+  validateEntry(config);
   validateCapabilityParity(config, profile);
   validateExecutionLogAnalysisMode(config, profile);
   validateNoStepIdCollisions(config, profile);
