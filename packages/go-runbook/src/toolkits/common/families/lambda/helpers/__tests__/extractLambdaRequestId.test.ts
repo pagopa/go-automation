@@ -56,6 +56,21 @@ describe('extractLambdaRequestId', () => {
     );
   });
 
+  it('extracts the id of a JSON platform line from its record', () => {
+    for (const line of [
+      '{"time":"2026-12-10T22:21:16.521Z","type":"platform.report","record":{"requestId":"b0f7fd5d-0404-43ea-9150-6d34d286a931","metrics":{"durationMs":180000.0},"status":"timeout"}}',
+      '{"time":"2026-12-10T22:21:16.422Z","type":"platform.runtimeDone","record":{"requestId":"b0f7fd5d-0404-43ea-9150-6d34d286a931","status":"timeout"}}',
+    ]) {
+      assert.strictEqual(extractLambdaRequestId(line), 'b0f7fd5d-0404-43ea-9150-6d34d286a931', line);
+    }
+    assert.strictEqual(
+      extractLambdaRequestId(
+        '{"time":"2026-12-10T22:21:16.521Z","type":"custom","record":{"requestId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}}',
+      ),
+      undefined,
+    );
+  });
+
   it('returns undefined when no request id is present', () => {
     assert.strictEqual(extractLambdaRequestId('just a log line'), undefined);
   });

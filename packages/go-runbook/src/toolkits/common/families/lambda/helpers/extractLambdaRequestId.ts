@@ -11,6 +11,8 @@ const REQUEST_ID_PATTERNS: ReadonlyArray<RegExp> = [
   /^[^\t]+\t([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\t/,
   // A JSON structured line names its invocation among the top-level fields, before any nested object.
   /^\s*\{[^{}]*?"requestId"\s*:\s*"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/,
+  // A JSON platform line of the runtime names its invocation in its record.
+  /^\s*\{[^{}]*"type"\s*:\s*"platform\.\w+"[^{}]*"record"\s*:\s*\{[^{}]*?"requestId"\s*:\s*"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"/,
   /RequestId:\s*([0-9a-fA-F-]{36})/,
 ];
 

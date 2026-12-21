@@ -1229,6 +1229,7 @@ export interface LambdaAlarmBuildContext {
 export interface LambdaAlarmConfig {
     readonly id: string;
     readonly metadata: Omit<RunbookMetadata, 'id'>;
+    readonly occurrenceTimeWindow?: OccurrenceTimeWindow;
     readonly lambda: LambdaFunction;
     readonly downstreams?: ReadonlyArray<LambdaDownstream>;
     readonly downstreamErrorPatterns?: ReadonlyArray<DownstreamErrorPattern>;

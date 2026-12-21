@@ -6,6 +6,7 @@ import type { LambdaFunction } from './LambdaFunction.js';
 import type { LambdaDownstream } from './LambdaDownstream.js';
 import type { DownstreamErrorPattern } from './DownstreamErrorPattern.js';
 import type { LambdaQueryProfile } from '../profiles/LambdaQueryProfile.js';
+import type { OccurrenceTimeWindow } from '../../../time/occurrence/OccurrenceTimeWindow.js';
 
 /**
  * Declarative configuration consumed by `createLambdaAlarmRunbook`.
@@ -20,6 +21,7 @@ export interface LambdaAlarmConfig {
   readonly id: string;
   /** Metadata (the `id` is taken from {@link LambdaAlarmConfig.id}). */
   readonly metadata: Omit<RunbookMetadata, 'id'>;
+  readonly occurrenceTimeWindow?: OccurrenceTimeWindow;
   /** Entry Lambda whose log group is the primary source. */
   readonly lambda: LambdaFunction;
   /** Downstream microservices reachable from the Lambda. */
