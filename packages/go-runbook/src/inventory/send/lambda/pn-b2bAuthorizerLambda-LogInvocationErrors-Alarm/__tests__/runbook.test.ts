@@ -86,6 +86,21 @@ describe('B2B authorizer Lambda runbook', () => {
     }
   });
 
+  it('recognizes each real variant found only in the reconstructed invocation', async () => {
+    for (const message of [CLIENT_REQUEST, SOCKET]) {
+      const { result, draft, queries } = await execute(
+        ['Error: unrelated failure'],
+        [`2026-12-15T14:20:41.956Z\t${REQUEST_ID}\tERROR\t${message}`],
+      );
+      assert.strictEqual(queries.length, 2);
+      assert.deepStrictEqual(
+        result.detections.map((c) => c.knownError.code),
+        [CIRCULAR_CODE],
+      );
+      assert.strictEqual(draft?.kind, 'KNOWN_CASE');
+    }
+  });
+
   it('keeps empty logs and unrelated errors unknown', async () => {
     for (const messages of [[], ['Error: unknown failure']]) {
       const { result, draft } = await execute(messages);
@@ -95,11 +110,30 @@ describe('B2B authorizer Lambda runbook', () => {
   });
 
   it('requires the circular structure TypeError raised by JSON.stringify on one evidence row', () => {
+    const split = CLIENT_REQUEST.indexOf('    at JSON.stringify');
+    const fragments = [CLIENT_REQUEST.slice(0, split), CLIENT_REQUEST.slice(split)];
+    const joined = createTestContext({
+      stepResults: { 'query-lambda-errors': [[{ field: '@message', value: fragments.join('') }]] },
+    });
+    assert.deepStrictEqual(matchingKnownErrorCodes(KNOWN_ERRORS, joined), [CIRCULAR_CODE]);
     for (const messages of [
       ['TypeError: Converting circular structure to JSON'],
       [invokeError(['Converting circular structure to JSON'], ['    at Logger.error (index.js:32:37)'])],
       [invokeError(['Do not know how to serialize a BigInt'])],
-      ['TypeError: Converting circular structure to JSON', '    at JSON.stringify (<anonymous>)'],
+      fragments,
+      [CLIENT_REQUEST.replace('/var/task/src/app/modules/logger/', '/var/task/node_modules/vendor/logger/')],
+      [
+        CLIENT_REQUEST.replace(
+          '/var/task/src/app/modules/logger/',
+          '/var/task/node_modules/vendor/src/app/modules/logger/',
+        ),
+      ],
+      [
+        CLIENT_REQUEST.replace(
+          'at Logger.error (/var/task/src/app/modules/logger/index.js:32:37)',
+          'at buildPolicy (/var/task/src/app/policy.js:12:5)',
+        ),
+      ],
     ]) {
       const context = createTestContext({
         stepResults: { 'query-lambda-errors': messages.map((value) => [{ field: '@message', value }]) },

@@ -14,7 +14,7 @@ export const KNOWN_ERRORS: ReadonlyArray<KnownError> = [
     code: 'SEND_LAMBDA_PB2ALLIEA_JSO-CIR-STR',
     description: 'TypeError di JSON.stringify() su un oggetto con riferimento circolare',
     condition: lambdaLogEvidenceMatches(
-      'TypeError: Converting circular structure to JSON[\\s\\S]*?at JSON\\.stringify \\(<anonymous>\\)',
+      'TypeError: Converting circular structure to JSON[\\s\\S]*?at JSON\\.stringify \\(<anonymous>\\)\\W+at Logger\\.error \\(/var/task/src/app/modules/logger/index\\.js:',
     ),
     title: 'TypeError: Converting circular structure to JSON',
     resolution:
