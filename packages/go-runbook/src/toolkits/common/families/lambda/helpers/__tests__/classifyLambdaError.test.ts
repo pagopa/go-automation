@@ -25,6 +25,8 @@ describe('classifyLambdaError', () => {
         'unknown',
       ],
       ['ERROR downstream connection timed out', undefined, 'application-error'],
+      ['ERROR downstreamStatus: timeout', undefined, 'application-error'],
+      ['ERROR retry after Task timed out', undefined, 'application-error'],
       ['FATAL ERROR: JavaScript heap out of memory', undefined, 'out-of-memory'],
       ['Runtime exited with error: signal: killed', undefined, 'out-of-memory'],
       // Memory saturation is a last-resort OOM signal, never over an explicit error.

@@ -934,6 +934,29 @@ export interface CloudWatchLogsBatchedReadResult extends ExecutedCloudWatchLogsQ
 }
 ```
 
+### `CloudWatchLogsQueryStep` (value)
+
+```ts
+export declare class CloudWatchLogsQueryStep extends OperationalStep<CloudWatchLogsRows> implements Step<CloudWatchLogsRows> {
+    readonly id: string;
+    readonly label: string;
+    readonly kind: StepKind;
+    private readonly logGroups;
+    private readonly query;
+    private readonly emptyResultFallbackQuery;
+    private readonly timeRangeFromParams;
+    private readonly traceMetadata;
+    private readonly logGroupResolutionMode;
+    private readonly paginateResults;
+    constructor(config: CloudWatchLogsQueryConfig);
+    getTraceInfo(context: RunbookContext): Readonly<Record<string, unknown>>;
+    requiredServices(): ReadonlyArray<OperationalServiceName>;
+    accountSelections(): ReadonlyArray<AwsAccountSelection>;
+    logTargets(): ReadonlyArray<LogTarget>;
+    execute(context: OperationalContext): Promise<StepResult<CloudWatchLogsRows>>;
+}
+```
+
 ### `CloudWatchLogsRow` (type)
 
 ```ts

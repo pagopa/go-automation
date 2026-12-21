@@ -66,6 +66,7 @@ export {
 } from '../common/accounts/accountLogGroups.js';
 export { resolveTimeRange } from '../common/time/resolveTimeRange.js';
 export { ALARM_TIME_RANGE } from '../common/time/ALARM_TIME_RANGE.js';
+export { CloudWatchLogsQueryStep } from '../common/steps/aws/cloudwatch-logs/CloudWatchLogsQueryStep.js';
 export type { TimeRangeFromParams } from '../common/time/TimeRangeFromParams.js';
 export { RunbookKinds } from '../common/registration/RunbookKind.js';
 export { RunbookProducts } from '../common/registration/RunbookProduct.js';

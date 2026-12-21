@@ -95,6 +95,12 @@ describe('pn-legalConservationStarter CSost downstream runbook', () => {
     assert.deepStrictEqual(codes(await execute([HTML_ERROR], [KONECTA_503, HTML_ERROR])), [HTML_503]);
   });
 
+  it('scans the rows the alarm counts, not the WARN and INFO of the downstream calls', async () => {
+    const scan = (await execute([CSOST_ERROR], [CSOST_ERROR])).queries[0]?.query ?? '';
+    assert.match(scan, /level = 'ERROR'/);
+    assert.doesNotMatch(scan, /like 'ERROR'/);
+  });
+
   it('leaves the HTML error without the 503 and the fetch failure unknown', async () => {
     assert.deepStrictEqual(codes(await execute([HTML_ERROR], [HTML_ERROR])), []);
     assert.deepStrictEqual(codes(await execute([FETCH_FAILED], [CSOST_TIMEOUT, FETCH_FAILED])), []);

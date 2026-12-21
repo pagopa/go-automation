@@ -38,6 +38,7 @@ import { OIDC_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/p
 import { WARNING_NOTIFICATION_DISPATCHER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-Warning-Notification-Dispatcher-lambda-LogInvocationErrors-Alarm/registration.js';
 import { B2B_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-b2bAuthorizerLambda-LogInvocationErrors-Alarm/registration.js';
 import { LEGAL_CONSERVATION_STARTER_C_SOST_DOWNSTREAM_DETECTION_ALARM_REGISTRATION } from './lambda/pn-legalConservationStarter-CSost-downstream-detection-Alarm/registration.js';
+import { DELIVERY_VERSIONING_V1V21_SENDNEWNOTIFICATION_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-delivery-versioning-v1v21-sendnewnotification-lambda-LogInvocationErrors-Alarm/registration.js';
 // downstream
 import { EMD_DOWNSTREAM_DETECTION_REGISTRATION } from './downstream/emd-downstream-detection-Alarm/registration.js';
 import { EXTERNAL_REGISTRIES_ONE_TRUST_REGISTRATION } from './downstream/pn-external-registries-OneTrust-downstream-detection-Alarm/registration.js';
@@ -93,6 +94,7 @@ export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   WARNING_NOTIFICATION_DISPATCHER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   B2B_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   LEGAL_CONSERVATION_STARTER_C_SOST_DOWNSTREAM_DETECTION_ALARM_REGISTRATION,
+  DELIVERY_VERSIONING_V1V21_SENDNEWNOTIFICATION_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   // downstream
   EMD_DOWNSTREAM_DETECTION_REGISTRATION,
   EXTERNAL_REGISTRIES_ONE_TRUST_REGISTRATION,

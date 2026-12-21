@@ -2,7 +2,8 @@ import type { LambdaErrorCategory } from '../types/LambdaErrorCategory.js';
 import type { LambdaReportInfo } from './parseLambdaReportLine.js';
 
 // Only the runtime says the invocation timed out: a timeout in an application message is a downstream's.
-const TIMEOUT_RE = /Status:\s*timeout|Task timed out|"type"\s*:\s*"platform\.\w+"[^\n]*"status"\s*:\s*"timeout"/i;
+const TIMEOUT_RE =
+  /^\s*REPORT\s+RequestId:[^\n]*\bStatus:\s*timeout|(?:^|\s)Task timed out after [\d.]+ seconds|"type"\s*:\s*"platform\.\w+"[^\n]*"status"\s*:\s*"timeout"/i;
 const OOM_RE = /OutOfMemory|JavaScript heap out of memory|Runtime exited with error:\s*signal:\s*killed/i;
 const THROTTLE_RE = /Rate Exceeded|TooManyRequestsException|SlowDown|Please reduce your request rate|throttl/i;
 const APPLICATION_ERROR_RE = /\bERROR\b|Exception|Status:\s*error/;
