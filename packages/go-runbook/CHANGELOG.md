@@ -1,5 +1,31 @@
 # @pagopa/go-runbook
 
+## 1.0.0-next.16
+
+### Minor Changes
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`1f590af`](https://github.com/pagopa/go-automation/commit/1f590aff88abbe497e324d35b428e6e6c61f8e84) - Nuovo runbook pn-b2bAuthorizerLambda-LogInvocationErrors-Alarm: riconosce il TypeError di JSON.stringify() su un oggetto con riferimento circolare, nelle varianti ClientRequest e Socket.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`dc44670`](https://github.com/pagopa/go-automation/commit/dc44670b09b443d524ccee4de642e0d061fe62d7) - Nuovo runbook pn-bff-WEB-noextension-UserConsents-comp-5xx-ApiGwAlarm: riconosce nei log di pn-bff l'errore di connessione verso un microservizio interno, i retry esauriti per read timeout e il timeout sulla GET dei consensi TOS, oltre ai casi comuni dell'authorizer.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`82ab1c9`](https://github.com/pagopa/go-automation/commit/82ab1c9d584dcc99a40c447ba9869a313c95406f) - Nuovo runbook per l'allarme pn-delivery-versioning-v1v21-sendnewnotification-lambda-LogInvocationErrors-Alarm: legge solo ciò che l'allarme conta (righe FATAL e invocazioni fallite) e riconosce il timeout sporadico della Lambda nella chiamata a pn-delivery. Il toolkit SEND esporta CloudWatchLogsQueryStep, per i runbook che usano una query degli errori propria.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`96a97f6`](https://github.com/pagopa/go-automation/commit/96a97f6893408905be46861e9153aa31d4081bb6) - Nuovo runbook per l'allarme pn-legalConservationStarter-LogInvocationErrors-Alarm: riconosce l'host di CSost non risolto che manda la Lambda in timeout e il timeout di connessione verso CSost di Konecta, con o senza il timeout della Lambda, e legge l'ora che precede l'allarme. Nelle Lambda con log JSON le righe di piattaforma del runtime restano nell'invocazione a cui si riferiscono, non prendono il posto del messaggio d'errore e il loro `platform.report` dà durata e memoria dell'invocazione; i runbook Lambda possono dichiarare una finestra di analisi propria.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`05fbf7c`](https://github.com/pagopa/go-automation/commit/05fbf7c092bffb747fcc78ab3742462bcd854b8d) - Nuovo runbook per l'allarme pn-legalConservationStarter-CSost-downstream-detection-Alarm: riconosce l'errore del servizio CSost di Konecta, il timeout E_GEN_9999 e il 503 con pagina HTML. Le Lambda che scrivono log in JSON ora si ricostruiscono per requestId, e il timeout della Lambda si riconosce solo dai segnali del runtime, non più dalla parola «timeout» in un messaggio applicativo.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`95a4129`](https://github.com/pagopa/go-automation/commit/95a4129979c26fb8c1e683d25b2c9b8dbf3a4b46) - Nuovo runbook pn-oidc-api-ErrorAlarm: riconosce il parametro Origin mancante, lo stato OIDC non trovato e l'origin non consentito, leggendo i log di pn-oidcLambda per integrationRequestId. Il toolkit API Gateway accetta ora una Lambda di integrazione (`integrationLambda`) al posto del microservizio di ingresso, e la lettura dei log Lambda per richiesta (`QueryApiGwLambdaLogsStep`) è condivisa.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`5571c27`](https://github.com/pagopa/go-automation/commit/5571c279a3fba5893444b9e674031be2095a4a71) - Nuovo runbook k8s-interop-be-tenant-process-errors: riconosce l'evento duplicato su events_stream_id_version_key, l'errore nel recupero della chiave pubblica, la connessione chiusa durante l'invio dei messaggi, la connessione terminata da un comando amministrativo, il timeout del lock Kafka, il membro non riconosciuto dal coordinator Kafka (prod) e i JSON non validi nelle richieste (test e prod).
+
+### Patch Changes
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`e386a17`](https://github.com/pagopa/go-automation/commit/e386a17702ea8d21d6239782275bd2f8f800bf33) - Aggiorna i client AWS SDK alla 3.1195.0 in go-aws e go-runbook.
+
+- [#344](https://github.com/pagopa/go-automation/pull/344) [`87e16a5`](https://github.com/pagopa/go-automation/commit/87e16a5cbd6d306e1ef753e5bfd2b5d56913facc) - Nel runbook k8s-interop-be-one-trust-notices-errors-prod l'analisi dell'errore SSL riporta che il legame con l'allarme resta da approfondire, l'errore SSL non si confonde più con un TypeError e la card PIN-6760 è tra i riferimenti.
+- Updated dependencies [[`e386a17`](https://github.com/pagopa/go-automation/commit/e386a17702ea8d21d6239782275bd2f8f800bf33)]:
+  - @pagopa/go-aws@1.0.0-next.14
+
 ## 1.0.0-next.15
 
 ### Patch Changes
