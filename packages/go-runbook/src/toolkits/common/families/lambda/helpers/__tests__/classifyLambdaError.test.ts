@@ -14,6 +14,17 @@ describe('classifyLambdaError', () => {
     const cases: ReadonlyArray<readonly [string, LambdaReportInfo | undefined, string]> = [
       ['REPORT ...', { status: 'timeout' }, 'timeout'],
       ['2026-... Task timed out after 10.00 seconds', undefined, 'timeout'],
+      [
+        '{"time":"2026-11-28T11:38:20.153Z","type":"platform.report","record":{"requestId":"3f4c9ad0-e96e-42ce-9d7a-024d79288805","metrics":{"durationMs":180000.0},"status":"timeout"}}',
+        undefined,
+        'timeout',
+      ],
+      [
+        "WARN [DOWNSTREAM] Service CSost Ingestion returned errors { res: { code: 'E_GEN_9999', message: 'Timeout expired.' } }",
+        undefined,
+        'unknown',
+      ],
+      ['ERROR downstream connection timed out', undefined, 'application-error'],
       ['FATAL ERROR: JavaScript heap out of memory', undefined, 'out-of-memory'],
       ['Runtime exited with error: signal: killed', undefined, 'out-of-memory'],
       // Memory saturation is a last-resort OOM signal, never over an explicit error.

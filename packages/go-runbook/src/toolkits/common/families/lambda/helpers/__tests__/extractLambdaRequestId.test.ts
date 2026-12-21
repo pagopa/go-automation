@@ -41,6 +41,21 @@ describe('extractLambdaRequestId', () => {
     );
   });
 
+  it('extracts the id of a JSON structured line from its top-level fields only', () => {
+    assert.strictEqual(
+      extractLambdaRequestId(
+        '{"timestamp":"2026-12-17T17:12:04.583Z","level":"ERROR","requestId":"cf7186bb-4e61-4237-96d9-44514194502d","message":{"errorType":"Error","errorMessage":"CSOST Service error"}}',
+      ),
+      'cf7186bb-4e61-4237-96d9-44514194502d',
+    );
+    assert.strictEqual(
+      extractLambdaRequestId(
+        '{"timestamp":"2026-12-17T17:12:04.583Z","level":"WARN","message":{"requestId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}}',
+      ),
+      undefined,
+    );
+  });
+
   it('returns undefined when no request id is present', () => {
     assert.strictEqual(extractLambdaRequestId('just a log line'), undefined);
   });
