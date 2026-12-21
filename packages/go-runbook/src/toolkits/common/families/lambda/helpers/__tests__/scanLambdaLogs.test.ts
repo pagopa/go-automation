@@ -22,6 +22,17 @@ const REPORT_ERROR =
   'REPORT RequestId: 11111111-2222-3333-4444-555555555555 Duration: 1234.00 ms Billed Duration: 1300 ms ' +
   'Memory Size: 256 MB Max Memory Used: 120 MB Status: error';
 
+// The rows of a timed-out invocation of a Lambda with JSON logs (pn-legalConservationStarter, 10/12/2026).
+const JSON_REQUEST_ID = 'b0f7fd5d-0404-43ea-9150-6d34d286a931';
+const JSON_ERROR = JSON.stringify({
+  timestamp: '2026-12-10T22:21:01.759Z',
+  level: 'ERROR',
+  requestId: JSON_REQUEST_ID,
+  message: { errorType: 'Error', errorMessage: 'CSOST Service error' },
+});
+const JSON_RUNTIME_DONE = `{"time":"2026-12-10T22:21:16.422Z","type":"platform.runtimeDone","record":{"requestId":"${JSON_REQUEST_ID}","status":"timeout","metrics":{"durationMs":180000.601,"producedBytes":0}}}`;
+const JSON_PLATFORM_REPORT = `{"time":"2026-12-10T22:21:16.521Z","type":"platform.report","record":{"requestId":"${JSON_REQUEST_ID}","metrics":{"durationMs":180000.0,"billedDurationMs":180000,"memorySizeMB":128,"maxMemoryUsedMB":118},"status":"timeout"}}`;
+
 describe('scanLambdaLogs', () => {
   it('returns undefined for no rows', () => {
     assert.strictEqual(scanLambdaLogs([]), undefined);
@@ -110,5 +121,26 @@ describe('scanLambdaLogs', () => {
       [1, 2].map(() => scanWithSignatures(rows, signatures)?.category),
       ['downstream', 'downstream'],
     );
+  });
+
+  it('keeps the application error as the message of a JSON scan sorted newest first, with the platform report', () => {
+    const scan = scanLambdaLogs([
+      messageRow(JSON_PLATFORM_REPORT, '2026-12-10T22:21:16.521Z'),
+      messageRow(JSON_RUNTIME_DONE, '2026-12-10T22:21:16.422Z'),
+      messageRow(JSON_ERROR, '2026-12-10T22:21:01.759Z'),
+    ]);
+    assert.ok(scan !== undefined);
+    assert.strictEqual(scan.message, JSON_ERROR);
+    assert.strictEqual(scan.category, 'timeout');
+    assert.strictEqual(scan.requestId, JSON_REQUEST_ID);
+    assert.strictEqual(scan.report?.durationMs, 180000);
+    assert.strictEqual(scan.report.memorySizeMb, 128);
+    assert.strictEqual(scan.report.maxMemoryUsedMb, 118);
+  });
+
+  it('falls back to the platform report when a JSON scan has only runtime records', () => {
+    const scan = scanLambdaLogs([messageRow(JSON_RUNTIME_DONE), messageRow(JSON_PLATFORM_REPORT)]);
+    assert.strictEqual(scan?.message, JSON_PLATFORM_REPORT);
+    assert.strictEqual(scan.category, 'timeout');
   });
 });
