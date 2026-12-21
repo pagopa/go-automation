@@ -197,7 +197,7 @@ describe('QueryApiGwLambdaLogsStep', () => {
       row({ status: '400', integrationRequestId: ID, path: '/token' }),
       row({ status: '400', integrationRequestId: OTHER_ID, path: '/token' }),
     ];
-    const read = async (_groups: unknown, query: string) => {
+    const read = async (_groups: unknown, query: string): Promise<never[]> => {
       await Promise.resolve();
       queries.push(query);
       return [];

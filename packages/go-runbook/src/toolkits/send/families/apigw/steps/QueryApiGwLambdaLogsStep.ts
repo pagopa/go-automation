@@ -136,7 +136,12 @@ export class QueryApiGwLambdaLogsStep extends OperationalStep<CloudWatchLogsRows
         const field = this.config.requestIdField === 'authorizerRequestId' ? 'authorizerStatus' : 'status';
         const status = Number(readRowField(row, field));
         const id = readRowField(row, this.config.requestIdField) ?? '';
-        if (!(status >= 400) || !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(id)) continue;
+        if (
+          Number.isNaN(status) ||
+          status < 400 ||
+          !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(id)
+        )
+          continue;
         ids.add(id);
         const gatewayRequestId = readRowField(row, 'requestId');
         if (gatewayRequestId !== undefined && !gatewayRequestIds.has(id)) gatewayRequestIds.set(id, gatewayRequestId);
