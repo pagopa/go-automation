@@ -34,6 +34,7 @@ import { METADATA_STATUS_UPDATER_ESM_REGISTRATION } from './lambda/pn-MetadataSt
 import { JWT_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-jwtAuthorizerLambda-LogInvocationErrors-Alarm/registration.js';
 import { OIDC_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-oidcLambda-LogInvocationErrors-Alarm/registration.js';
 import { WARNING_NOTIFICATION_DISPATCHER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-Warning-Notification-Dispatcher-lambda-LogInvocationErrors-Alarm/registration.js';
+import { B2B_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION } from './lambda/pn-b2bAuthorizerLambda-LogInvocationErrors-Alarm/registration.js';
 // downstream
 import { EMD_DOWNSTREAM_DETECTION_REGISTRATION } from './downstream/emd-downstream-detection-Alarm/registration.js';
 import { EXTERNAL_REGISTRIES_ONE_TRUST_REGISTRATION } from './downstream/pn-external-registries-OneTrust-downstream-detection-Alarm/registration.js';
@@ -85,6 +86,7 @@ export const SEND_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   METADATA_STATUS_UPDATER_ESM_REGISTRATION,
   OIDC_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   WARNING_NOTIFICATION_DISPATCHER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
+  B2B_AUTHORIZER_LAMBDA_LOG_INVOCATION_ERRORS_ALARM_REGISTRATION,
   // downstream
   EMD_DOWNSTREAM_DETECTION_REGISTRATION,
   EXTERNAL_REGISTRIES_ONE_TRUST_REGISTRATION,
