@@ -53,6 +53,7 @@ import { SELFCARE_ONBOARDING_CONSUMER_REGISTRATION } from './k8s/k8s-interop-be-
 import { K8S_INTEROP_BE_ONE_TRUST_NOTICES_ERRORS_PROD_REGISTRATION } from './k8s/k8s-interop-be-one-trust-notices-errors-prod/registration.js';
 import { K8S_INTEROP_BE_SIGNED_OBJECTS_PERSISTER_ERRORS_PROD_REGISTRATION } from './k8s/k8s-interop-be-signed-objects-persister-errors-prod/registration.js';
 import { K8S_INTEROP_BE_TENANT_KIND_HISTORY_CONSUMER_ERRORS_PROD_REGISTRATION } from './k8s/k8s-interop-be-tenant-kind-history-consumer-errors-prod/registration.js';
+import { K8S_INTEROP_BE_TENANT_PROCESS_ERRORS_REGISTRATION } from './k8s/k8s-interop-be-tenant-process-errors/registration.js';
 
 export const INTEROP_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   // API Gateway
@@ -100,4 +101,5 @@ export const INTEROP_MANIFEST: ReadonlyArray<RunbookRegistration> = [
   K8S_INTEROP_BE_ONE_TRUST_NOTICES_ERRORS_PROD_REGISTRATION,
   K8S_INTEROP_BE_SIGNED_OBJECTS_PERSISTER_ERRORS_PROD_REGISTRATION,
   K8S_INTEROP_BE_TENANT_KIND_HISTORY_CONSUMER_ERRORS_PROD_REGISTRATION,
+  K8S_INTEROP_BE_TENANT_PROCESS_ERRORS_REGISTRATION,
 ];
