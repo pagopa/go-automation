@@ -338,7 +338,7 @@ catalogs:
       version: 1.13.1
     node-forge:
       specifier: ^1.4.5
-      version: 1.4.5
+      version: 1.5.0
     openapi-typescript:
       specifier: 7.13.0
       version: 7.13.0
@@ -1172,7 +1172,7 @@ importers:
         version: link:../../../packages/go-aws
       node-forge:
         specifier: 'catalog:'
-        version: 1.4.5
+        version: 1.5.0
       unzipper-esm:
         specifier: 'catalog:'
         version: 0.13.3
@@ -3272,8 +3272,8 @@ packages:
     resolution: {integrity: sha512-Z3lTE9pLaJF47NyMhd4ww1yFTAP8YhYI8SleJiHzM46Fgpm5cnNzSl9XfzFNqbaz+VlJrIj3fXQ4DeN1Rjm6cw==}
     engines: {node: '>=18'}
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -3300,6 +3300,7 @@ packages:
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: ^5.x
@@ -5892,7 +5893,7 @@ snapshots:
       emojilib: 2.4.0
       skin-tone: 2.0.0
 
-  node-forge@1.4.5: {}
+  node-forge@1.5.0: {}
 
   node-int64@0.4.0: {}
 
